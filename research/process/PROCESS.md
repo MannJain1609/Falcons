@@ -61,7 +61,7 @@ Goals and non-goals · context diagram + container diagram (C4 levels 1–2 only
 
 ### Phase 4 — User flows (~20, depth first) [expert: story mapping, walking skeleton, BDD]
 - Example-mapping pass per feature area, then flows written as declarative Given-When-Then.
-- **Flow 1 is the complete happy path** (request → preview → approve → scheduled start → verify → expiry → removal proposal → record). Flows 2–20 widen: rejection, self-approval refused, expiry edits, conflicts with manual dashboard edits, restart recovery, inventory of pre-existing overrides, customer view, multi-user customers, value-typed flags, etc.
+- **Flow 1 is the complete happy path** (promotion request → plan diff → approve → apply → verify → undo available → ledger). Flows 2–20 widen: rejection, self-approval refused, expiry edits, conflicts with manual dashboard edits, restart recovery, inventory of pre-existing overrides, customer view, multi-user customers, value-typed flags, etc.
 - Each flow is numbered, has preconditions, and will run as an automated acceptance test.
 
 ### Phase 5 — Build, test-first [expert + case data, per evidence summary above]
@@ -76,13 +76,13 @@ Goals and non-goals · context diagram + container diagram (C4 levels 1–2 only
 All ~20 acceptance flows green against real local Flagsmith + the sample app, in one command, from a clean database. Pass/fail table reported.
 
 ### Phase 7 — Edge cases [controlled: exploratory testing evidence]
-1. Systematic: boundary values on dates and expiries; decision table over (environment × approver × state); state-transition sneak paths (approve twice, approve after expiry, cancel after start). [expert: ISTQB techniques]
+1. Systematic: boundary values on plan age, version tokens and batch sizes; decision table over (environment × approver × state); state-transition sneak paths (approve twice, approve after expiry, cancel after start). [expert: ISTQB techniques]
 2. Mutation testing (mutmut) on the approval and state-machine modules only; no coverage target. [case data: coverage is a weak quality proxy]
 3. Two chartered exploratory sessions (60–90 min): one adversarial-requester charter (prompt-injection attempts through flag names and reasons; agent trying to approve), one operations charter (restarts, clock skew, Flagsmith down mid-apply).
 4. Fix, re-run all flows.
 
 ### Phase 8 — Package
-README (setup, judging-criteria mapping, what the agent does alone vs. waits for), demo script (three scenes: trial with expiry; refused self-approval; inventory of unexplained overrides), demo video, repo public, submit.
+README (setup, judging-criteria mapping, what the agent does alone vs. waits for), demo script (three scenes: batch plan→approve→apply→verify; refused self-approval + drift refusal; undo restoring production), demo video, repo public, submit.
 
 ## Timeline against the deadline (submissions close Sat 29 Nov, 20:00 IST)
 

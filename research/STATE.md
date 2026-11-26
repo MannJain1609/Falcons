@@ -36,7 +36,7 @@ Phase 0 (feasibility gate). Nothing is built; no Docker containers created; no c
 ## Resume checklist
 
 1. Start Docker Desktop (daemon was down; disk was 4.8 GB free — clearing space helps).
-2. Re-check tripwire: Flagsmith issue #8289 and any new PRs touching identity overrides (`gh issue view 8289 -R Flagsmith/flagsmith`).
+2. Re-check tripwire: Flagsmith issues #542 and #7072, plus any new PRs touching compare/copy/promote (`gh issue view 542 -R Flagsmith/flagsmith`).
 3. Read `research/phase1/JOB2-ANALYSIS.md` (master) + `S-D` day-one list + `S-F` foundations.
 4. Phase 0 gate: compose up → admin + API key (git-ignored) → S-D's write-path tests (__future__ PATCH/PUT, priorities, value typing, v1 vs v2 envs) → `mcp` 2.3.0 skeleton handshakes with Claude Code.
 5. Then Phase 2: short product + tech docs distilled from JOB2-ANALYSIS → AI reviewer pass → user sign-off → walking skeleton (flow 1).
