@@ -39,7 +39,7 @@ Rules: REJECTED (reviewer, reason required) ≠ WITHDRAWN (author). Terminal sta
 25. **No-op plan.** Identical envs → "No changes", exit 0, no approvable plan created; a plan that becomes no-op after approval reports "already in desired state" and still verifies.
 26. **Apply lock per target env.** Second concurrent apply waits then fails naming holder + start time; plan/diff never blocked; unreadable lock store → refuse (fail closed).
 27. **Stuck lock recovery.** `unlock <id>` shows holder, age, last journal row; confirms; ledgers; fresh-heartbeat locks need `--force`.
-28. **Two plans, one flag.** Planning a flag that has a pending plan into the same target warns with a link; either apply voids the other.
+28. **Two plans, one flag — DECIDED: block.** Planning a flag that already has a pending plan into the same target is refused with a link to the existing plan; the first author may `withdraw` to free it. (Settled by the lead, 27 Nov.)
 29. **Verify tolerates kept/skipped.** Verify checks planned changes only; kept (no prune) and skipped (pipeline-managed) items are informational, not contradictions.
 30. **Empty-target guard.** A plan removing all of a flag's overrides triggers an extra typed confirm naming flag and count.
 31. **Post-apply re-diff.** After apply, the diff engine re-runs; any leftover difference (value typing, normalisation) is reported as a plan-accuracy bug, never swallowed.
