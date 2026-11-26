@@ -1,0 +1,3128 @@
+[
+  {
+    "id": "S5-01",
+    "title": "Mocking flags in unit tests and Storybook is hand-rolled",
+    "problem": "A developer writing unit tests or Storybook stories for flagged code needs to force each flag value without calling the vendor. Official mock helpers cover one SDK and one test runner (React with Jest), so teams hand-roll mocks for server SDKs, Vitest and newer SDK generations. Where override APIs exist there is often no reset, so one test's override leaks into the next.",
+    "who": "Front-end and back-end engineers writing tests; team size not stated in the issues",
+    "frequency": "per flag",
+    "current_workaround": "Hand-written jest/vi mocks of the SDK module, importing the SDK's internal React context, copying the vendor's mock library into their own monorepo and renaming jest to vi, tracking override state by hand between tests.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/30",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-05",
+        "signal": "Asks for a MockedProvider so Storybook and tests can supply flag values without contacting LaunchDarkly; 21 thumbs-up, 22 comments, closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/jest-launchdarkly-mock/issues/12",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-09",
+        "signal": "Asks for mocking of the Node server SDK; 30 thumbs-up, 8 comments, open since Sept 2021; commenters say they need it and one has been fighting it for days.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/jest-launchdarkly-mock/issues/56",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2023-04",
+        "signal": "Asks for Vitest support; author ported the library into their monorepo by renaming jest to vi; 9 thumbs-up, 6 comments, open since Apr 2023.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/jest-launchdarkly-mock/issues/13",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-10",
+        "signal": "Asks for mocking of the JS client SDK; 6 thumbs-up, 6 comments, open (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-core/issues/538",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-08",
+        "signal": "After moving to the new SDK packages all test cases failed because no mock exists; another user says they wrote a small mock themselves; 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/flutter-client-sdk/issues/10",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-11",
+        "signal": "Cannot instantiate or mock LDClient in unit tests; 3 thumbs-up, 11 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/python-sdk/issues/11",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2022-10",
+        "signal": "No way to remove overrides, so one test case's override leaks into all others and causes flakiness; 3 comments, fixed in a later release.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/node-js-server-sdk/issues/41",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-02",
+        "signal": "Engineers write 'feature on / feature off' tests and must track override state by hand; asks for a reset; 3 thumbs-up, 9 comments; reporter contributed the fix.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/1",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-05",
+        "signal": "After SDK migration the override methods and localMode used for tests and Storybook were missing; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'SDK Test Mode Overrides' 6 votes, 'Source Unit / Integration / E2E Testing for diff Variations' 4, 'Jest Testing Support' 1, 'Cypress Testing Support' 1; all in backlog.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-04",
+        "signal": "Reflag shipped a Node SDK testing API with layered override methods aimed at Jest and Vitest tests.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Highest reaction counts in LaunchDarkly's SDK trackers (30, 21, 9), open for years, and the same request appears independently at Statsig and DevCycle.",
+    "small_team_relevance": "high - any team that tests flagged code hits it; no platform team needed",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "Reflag"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Checked docs.flagsmith.com/best-practices/testing-with-flags and the JavaScript SDK page: no mock provider, test helper or unit-test guidance. SDKs accept default flags and a preloaded state object, which can be used to fake values.",
+    "competitor_solutions": "LaunchDarkly: jest-launchdarkly-mock (React + Jest only) and test data sources in server SDKs. Statsig: localMode / disable_network plus override and clear-override APIs. Reflag: testing API with layered overrides (Apr 2026). ConfigCat: flag override data sources.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A tool could read the project's flags through the Flagsmith CLI (`flagsmith eval --js` or the API) and generate a typed test fixture or mock provider for the repo's test runner; an agent could then add both-branch tests for each flag touched in a PR. Nothing is written to Flagsmith, so normal PR review is the approval."
+  },
+  {
+    "id": "S5-02",
+    "title": "Local and CI test runs still depend on the vendor cloud",
+    "problem": "A team running Playwright or Cypress suites wants each test to flip flags without calling the vendor's cloud and without parallel workers changing each other's flag state. Vendor dev servers still phone home at start-up, keep state in a binary file that has to be committed, and share one state across workers. Local development with a dummy key still makes network calls or behaves differently from release builds.",
+    "who": "Engineers who own end-to-end tests and CI; team size not stated",
+    "frequency": "continuous",
+    "current_workaround": "Commit the dev server's SQLite database to the repo; point each worker at a separate state directory through an environment variable; run a single worker; keep a dedicated vendor environment (or one per developer) for tests; wrap the SDK hook to read localStorage or cookie overrides.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/564",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-06",
+        "signal": "Parallel Playwright workers across several services need independent flag state; otherwise limited to one worker; workaround was a state-directory environment variable; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/632",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-10",
+        "signal": "Dev server started with --sync-once still calls LaunchDarkly; reporter does not want CI to reach the vendor cloud; open, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/634",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-11",
+        "signal": "Reporter commits the dev server's SQLite database to the repo so CI can start it offline; asks for a diffable text file instead; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/943",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "A CLI release changed the dev server's bind address without clear notes and broke the reporter's docker-compose development setup; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/53",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-10",
+        "signal": "Wants localStorage or cookie overrides for headless-browser and Cypress tests and for local dev; vendor suggested one environment per developer; 2 thumbs-up, 17 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/6",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2021-06",
+        "signal": "Adding IDs to gate rules by hand does not work for automated testing flows; asks for temporary overrides; 12 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/go-sdk/issues/6",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2021-09",
+        "signal": "Local development with a placeholder key still makes a round-trip network call; wants local defaults instead; 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/422",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-09",
+        "signal": "Node server SDK could not connect to the local dev server during local setup; 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-native-client-sdk/issues/236",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2023-11",
+        "signal": "Flags unavailable only when running a local development build on Android; 5 thumbs-up, 16 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/launchdarkly-cypress-plugin",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs publishes an unofficial Cypress plugin for flag-aware test runs (4 stars), which shows the gap in the official tooling.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Several first-hand reports, but three of the most specific ones come from one reporter; reaction counts are low.",
+    "small_team_relevance": "high - small teams lean on end-to-end suites and cannot afford a vendor environment per developer",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "CLI page documents `flagsmith environment document` and `flagsmith eval --js`, and SDKs support local evaluation and preloaded state, but no local dev server or per-test override mechanism is documented (CLI and JS SDK pages checked; server-side offline mode not checked).",
+    "competitor_solutions": "LaunchDarkly: ldcli dev-server (local flag server with overrides and a UI). Statsig: localMode / disable_network. ConfigCat: flag overrides from a local file or map. Reflag: fallback provider and testing API.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A tool could serve a local Flagsmith-compatible flag source seeded from `flagsmith environment document`, namespaced per test worker, and an agent could write the per-test override fixtures from the flags each spec touches. Everything is local and nothing is written to Flagsmith, so no approval step is needed."
+  },
+  {
+    "id": "S5-03",
+    "title": "Seeing a variation yourself in a shared environment means editing targeting",
+    "problem": "A developer or QA tester wants to see a specific variation for themselves in a shared environment without flipping the flag for everyone. They add their own ID to a targeting rule by hand, or build an in-house override panel; the override is then forgotten and nobody can list who has overridden what.",
+    "who": "Developers and QA on teams that share staging or production; one reporter describes 'a larger team', others not stated",
+    "frequency": "per flag",
+    "current_workaround": "Add your own user ID to a targeting rule in the dashboard; in-app admin override panels or home-made 'devtools'; a vendor environment per developer; URL parameters; the vendor's toolbar where one exists.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/ld-vscode/issues/117",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-02",
+        "signal": "On a larger team the reporter can rarely change the global flag state while developing and wants one-click 'target only me'; says toggles with no confirmation feel risky; 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/6",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2021-06",
+        "signal": "Wants to set a gate value for the current user from their own web app, as previous employers' internal admin tools allowed; 12 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/30",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2022-09",
+        "signal": "Asks for APIs to list, patch and delete gate overrides so they can offer self-serve client debugging; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/node-js-server-sdk/issues/33",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2023-08",
+        "signal": "Reporter is building in-house 'statsig devtools' for Next.js server components; overrides do not persist across navigation; 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/521",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-04",
+        "signal": "Wants to change the evaluation context while the dev server runs, without a restart; 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Multiple IDs for Self-Targeting' 2 votes, 'Audience Based Self-Targeting' 2, 'Chrome Extension Debugger' 2, 'Vercel Toolbar Provider' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/devcycle-docs/blob/main/docs/platform/testing-and-qa/self-targeting.md",
+        "source_type": "docs",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle documents Self-Targeting: per-person overrides per environment without touching targeting rules, with a view of which teammates have active overrides.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-08",
+        "signal": "Statsig shipped 'Feature Gate User Override' (Aug 2026), 'Audit Overrides' (Jul 2026) and single-override DELETE endpoints (Jun 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-01",
+        "signal": "LaunchDarkly documented developer toolbar usage (Jan 2026) and toolbar safe domains (Apr 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/example-launchdarkly-toolbar-url-overrides",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs example app adds URL-shareable flag overrides on top of the toolbar, so a tester can be sent a link.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Four first-hand issues with low reaction counts, but every vendor in the slice shipped an override feature, three of them in the last 12 months.",
+    "small_team_relevance": "high - small teams share one staging environment and have no internal admin tooling",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "Reflag"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Identity overrides exist in the dashboard, API and CLI (research/01), but the MCP server cannot read or write them, and no toolbar, self-targeting shortcut, expiry or 'who has overrides' view is documented (JS SDK page checked: no local override mechanism).",
+    "competitor_solutions": "DevCycle Self-Targeting; LaunchDarkly developer toolbar and dev-server overrides; Statsig user overrides with audit; Reflag toolbar; Vercel Flags Explorer.",
+    "agent_addressable": "yes",
+    "agent_angle": "Given 'show me variant B of checkout in staging for two hours', an agent resolves the requester's identity, sets an identity override through the Flagsmith API or CLI, records it, and removes it on expiry; it can also list lingering overrides and offer to clear them. Non-production overrides are applied without asking; production overrides wait for approval."
+  },
+  {
+    "id": "S5-04",
+    "title": "Flag keys are untyped strings; typos and deleted flags compile",
+    "problem": "Flag keys are plain strings, so a typo or a reference to a deleted flag compiles and silently returns the default. Teams hand-maintain an enum or interface of flag names that drifts from the platform. Where the vendor offers generated types, running the generator in CI or a monorepo is fiddly.",
+    "who": "TypeScript developers; includes small product teams (a Reflag customer generating types in CI; an Nx monorepo with one React client and one Node server)",
+    "frequency": "per flag",
+    "current_workaround": "Hand-written union types, interface merging or enums of flag names; wrapper functions; running the vendor's type generator by hand on a laptop.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/js-sdk-common/issues/32",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-11",
+        "signal": "Team uses interface merging for autocompletion, but unknown keys still resolve to any, so deleting a flag easily leaves references behind; 11 thumbs-up, 14 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/react-sdk/issues/14",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2023-11",
+        "signal": "Wants the type checker to catch a mistyped gate ID; maintainer replies that many people maintain their own enums of gate names; open since Nov 2023.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-core/issues/285",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2023-09",
+        "signal": "Asks for a type-safe API for TypeScript consumers; 4 comments; vendor added typed variation methods.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/javascript/issues/402",
+        "source_type": "github_issue",
+        "vendor": "Reflag",
+        "date": "2025-04",
+        "signal": "Type generation needed a browser login, so it could not run in CI or repo setup; asks for token auth; 3 comments; shipped later.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/javascript/issues/461",
+        "source_type": "github_issue",
+        "vendor": "Reflag",
+        "date": "2025-08",
+        "signal": "Type generation fails when run through nx run-many in a two-package monorepo; open, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/cli/issues/538",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-11",
+        "signal": "Generated TypeScript constants did not match what the CLI's diff looks for, because the team reads flags through wrapper functions shared across two monorepos; 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-server-core/issues/36",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-02",
+        "signal": "Python type stubs miss public methods; 1 thumbs-up, open (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/type-safety.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's docs present generated flag types so that flag key typos become build errors, generated in CI with an API key.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-developers",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl markets a type generator that keeps code in step with the dashboard to prevent typos and runtime errors in flag names.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "First-hand requests at four vendors over five years, and three startup-focused vendors made type generation a headline feature.",
+    "small_team_relevance": "high - TypeScript startups are the stated audience of Reflag and Tggl",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "Reflag",
+      "Tggl"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "JS SDK docs show manually declared generics (`type FlagOptions = 'font_size' | 'hero'`); the CLI page documents no type or constant generation command (both pages checked).",
+    "competitor_solutions": "Reflag `reflag flags types`, DevCycle CLI type generation, Tggl type generator, Vercel Flags (flags declared in code). LaunchDarkly added typed variation methods only.",
+    "agent_addressable": "yes",
+    "agent_angle": "A tool reads flag definitions through the Flagsmith CLI or API and generates typed constants or a typed hook, runs in CI with FLAGSMITH_API_KEY or OIDC, and fails the build on references to unknown or archived flags. The agent part is reconciliation: for each mismatch it proposes either creating the flag in Flagsmith (needs approval) or removing the reference (a PR)."
+  },
+  {
+    "id": "S5-05",
+    "title": "Code-reference scanners miss flags behind constants and wrappers",
+    "problem": "The vendor's code-reference scanner searches for the literal flag key, so flags used through constants, wrapper functions, camelCased properties or generated key maps show zero references. Engineers then cannot trust 'no references' when deciding to archive a flag. On monorepos and large repos the scan is hard to scope, slow, or fails outright.",
+    "who": "Engineers who run the scanner in CI or clean up flags; one is doing cleanup through an agent on LaunchDarkly's MCP server; team sizes not stated",
+    "frequency": "per flag",
+    "current_workaround": "Alias configuration with regexes or custom commands; code comments that contain the raw key; patching the scanner's source to run a local dry run; ignore files; grep by hand.",
+    "category": "lifecycle-cleanup",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/ld-find-code-refs/issues/104",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-02",
+        "signal": "Most of the reporter's flag keys are held in constants, so exact-string search misses the real invocations; 1 thumbs-up, 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-find-code-refs/issues/86",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2019-07",
+        "signal": "The React SDK camelCases keys and the scanner cannot find them; a commenter works around it with code comments; 1 thumbs-up, 10 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/80",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "The removal-readiness tool reported zero code references for flags that are actively referenced, giving a false 'safe' verdict and risking premature removal; open, 1 thumbs-up, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-find-code-refs/issues/615",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-08",
+        "signal": "Wants aliases read from a JSON file, because most alias use is looking a key up in a JSON object; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-find-code-refs/issues/231",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-03",
+        "signal": "Wants a local dry run for chosen flag keys without an access token; a commenter patched the scanner source to get it; open since Mar 2022, 2 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/find-code-references-in-pull-request/issues/117",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-04",
+        "signal": "Asks for monorepo support in the pull-request action; another user wants the same; open since Apr 2024.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/find-code-references-in-pull-request/issues/178",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-08",
+        "signal": "A generated JSON file containing flag names has to be excluded from the PR action; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/cli/issues/538",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-11",
+        "signal": "CLI diff did not match flags read through the team's wrapper functions until match patterns were rewritten; 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/cli/issues/35",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2025-02",
+        "signal": "`configcat scan` failed with 'Too many open files' on a front-end monorepo; asks for exclude patterns; 10 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/cli/issues/39",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2025-07",
+        "signal": "Scan operation timed out; 8 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Independent first-hand reports at three vendors from 2019 to 2026, including one where the blind spot produced a wrong 'safe to remove' verdict. Adds to already-evidenced item 2 (knowing whether a flag is safe to remove).",
+    "small_team_relevance": "medium - wrappers and constants exist in any codebase, but it hurts when cleaning up many flags",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "DevCycle",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Code References is filled by a GitHub Action that matches flag names (research/01); alias or wrapper resolution is not described there. Not re-checked on the docs this round.",
+    "competitor_solutions": "LaunchDarkly, ConfigCat and DevCycle support alias or match patterns that the user must write; LaunchDarkly Vega and Reflag use an LLM or the TypeScript compiler for cleanup. None found that verifies the scanner's coverage.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent resolves the indirection a regex scanner cannot (constants, wrappers, generated maps), produces a per-flag list of real read sites with a confidence level, and uploads it through Flagsmith's code-references endpoint or attaches it to a removal check. It runs on its own; a human reviews low-confidence matches before any archive decision."
+  },
+  {
+    "id": "S5-06",
+    "title": "Code reads flags that do not exist yet or were archived",
+    "problem": "Code regularly asks for a flag that is not on the platform: either the code shipped before anyone created the flag, or the flag was archived while code still reads it. The SDK treats both the same (default value and a generic error), so teams either drown in noise or miss real stale-flag bugs. Creating the platform flag to match the code is a separate manual step that automation handles badly.",
+    "who": "Back-end and front-end engineers; team size not stated",
+    "frequency": "per flag",
+    "current_workaround": "Treat every unknown-flag log as an error, or every one as a warning; call the REST API from the evaluation path; create the flag in the dashboard by hand after merging code.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/js-core/issues/2188",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-11",
+        "signal": "The SDK cannot tell 'flag not created yet' from 'flag archived but still evaluated'; the choices are noisy errors, hidden stale-flag bugs, or REST calls on the evaluation path; open, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Automatic Detection of Variables' 4 votes, 'Code-First Variables' 3, 'Code-first Custom Properties' 1; all in backlog.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-sdk-common/issues/32",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-11",
+        "signal": "Says that when a flag is deleted it is easy to leave behind code that still references the key; 11 thumbs-up, 14 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/cli/issues/576",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2026-06",
+        "signal": "In headless mode `features create` ignores variable type and variation arguments, so non-boolean flags cannot be created from CI; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/feature-flag-pr-insights-action",
+        "source_type": "repo",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle maintains a GitHub Action (19 stars) that comments on pull requests with the flags a change adds or removes (repo seen in org listing; README not read).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One detailed first-hand issue from this month plus board votes; the rest is indirect.",
+    "small_team_relevance": "medium - any team shipping code before creating the flag meets it",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "DevCycle"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith SDKs or analytics report evaluations of unknown flags. The CLI page documents no command that compares flags in code with flags in the project.",
+    "competitor_solutions": "Vercel Flags registers code-declared flags on deploy; DevCycle's PR-insights action and CLI diff list flag changes per PR; LaunchDarkly has the request open.",
+    "agent_addressable": "yes",
+    "agent_angle": "On each PR an agent diffs the flag keys in code against the Flagsmith project. For new keys it drafts the flag (name, type, default, tags taken from the PR) and creates it after approval; for keys that are archived or missing it comments on the PR. The comparison runs by itself; creation waits for a click."
+  },
+  {
+    "id": "S5-07",
+    "title": "Hard-coded fallback values drift and take over silently in an outage",
+    "problem": "Every flag read carries a hard-coded fallback, and nobody keeps those fallbacks in line with what the platform serves. When the vendor is slow or unreachable, or the SDK fails to initialise, users silently get the fallback: a fully released feature disappears or an old UI comes back. The app often cannot even tell that initialisation failed.",
+    "who": "Engineers responsible for reliability; examples include a consumer wallet app (MetaMask mobile) and a small team choosing its first flag tool (Thrive); others not stated",
+    "frequency": "per incident",
+    "current_workaround": "Manual review of defaults; bootstrapping from a file at start-up; a relay or proxy with a persistent store; custom callbacks to detect initialisation timeouts; an unofficial LaunchDarkly Labs browser tool that compares fallbacks with environment defaults.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://github.com/MetaMask/metamask-mobile/issues/21085",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-10",
+        "signal": "Production buttons and tabs went missing; suspected cause was the LaunchDarkly dependency failing or slow, with defaults that were not safe; 10 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/ld-flag-health-check",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly staff built an unofficial tool that finds mismatches between code fallback values and environment defaults, because they cause surprises during outages (1 star).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/java-core/issues/34",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-07",
+        "signal": "If the SDK cannot reach LaunchDarkly at start-up every evaluation uses defaults, which the team calls undesirable; wants file bootstrap; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/4",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2021-06",
+        "signal": "Asks what happens when Statsig is down and says their services might not function on defaults alone; asks for a rule cache in their own cluster; 10 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/node-js-server-sdk/issues/24",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2023-04",
+        "signal": "After an initialisation timeout every flag returns false and the app has no signal that it failed; 1 thumbs-up, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/js-sdks/issues/913",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2024-08",
+        "signal": "Client reports itself initialised even with an invalid key or an unreachable API; 9 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-relay/issues/549",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-11",
+        "signal": "Relay pods restarted during a LaunchDarkly outage come up unusable instead of failing; open, 2 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Thrive-feedback/Thrive-monorepo-2/issues/108",
+        "source_type": "github_issue",
+        "vendor": "none",
+        "date": "2026-09",
+        "signal": "A small team's tool-selection criteria include that every flag falls back to a default and the app keeps working if the tool is down; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/devcycle-docs/blob/main/docs/best-practices/tech-debt.md",
+        "source_type": "docs",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle's docs name an unintended fallback to an undesirable value as a risk of leaving finished flags in code.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-04",
+        "signal": "Reflag added fallback storage so newly started processes can load the last saved flag definitions during an outage.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "First-hand reports at three vendors and from two unrelated product teams, one of them a production incident; vendors keep building mitigations.",
+    "small_team_relevance": "high - small teams rarely run a relay or proxy, so SDK defaults are their only safety net",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "Reflag"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The defensive-coding page recommends defaults for all flags and describes cached and last-known flags; it mentions no tool that checks code defaults against dashboard values (page checked).",
+    "competitor_solutions": "LaunchDarkly Labs flag health check (unofficial); Reflag flag fallback providers; LaunchDarkly relay proxy with a persistent store; Statsig data adapters. No vendor found that audits code fallbacks in CI.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent scans each read site for its fallback, compares it with the production value and rollout state in Flagsmith, and reports flags where an outage would change behaviour (for example fallback false on a flag that is on for everyone). It can open a PR that updates fallbacks or regenerates the defaults file, which a human approves. Nothing is written to Flagsmith."
+  },
+  {
+    "id": "S5-08",
+    "title": "Server-rendered apps flicker or block while client flags load",
+    "problem": "In server-rendered apps (Next.js above all) the client SDK fetches flags after hydration, so pages render the default and then flip, or the provider blocks rendering until flags arrive. Passing server-evaluated values to the client is possible but fiddly: static pages, incomplete user context at start-up, missing 'ready' signals, and warnings when values are passed by hand.",
+    "who": "Front-end engineers on Next.js, React and React Native apps; includes a small team choosing a tool (Thrive) and Elastic's Kibana team",
+    "frequency": "continuous",
+    "current_workaround": "Block rendering until the SDK is ready; wait for a change event or a short timeout; evaluate on the server and inject a snapshot; drop the client SDK and serve evaluations from the team's own backend; unofficial Next.js templates.",
+    "category": "sdk-integration",
+    "evidence": [
+      {
+        "url": "https://github.com/DevCycleHQ/js-sdks/issues/489",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2023-05",
+        "signal": "Wants to initialise the client with flags fetched on the server, as LaunchDarkly's bootstrap option allows; says users otherwise wait about 300 ms; 1 thumbs-up, 13 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/126",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-03",
+        "signal": "No loading state to tell whether flags have been fetched; 4 thumbs-up, 17 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/42",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2020-07",
+        "signal": "Next.js users see flickering and could not get a server-side setup working; 1 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-native-client-sdk/issues/267",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-07",
+        "signal": "Flickering UI; the documented ready signals are not present in the React Native SDK; open since Jul 2024.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-core/issues/2250",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-11",
+        "signal": "Cannot tell 'no cached flags' from 'cache not read yet', so the app waits for a change event or a 100 ms timeout; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/5",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-06",
+        "signal": "StatsigProvider will not render children while loading, which breaks static and server rendering in their Next.js app; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/48",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-03",
+        "signal": "Sync-from-cache then async hydration is a common mobile pattern, and the SDK now warns on every check in between; open, 3 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/42",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-02",
+        "signal": "Next.js 16 support in the vendor's Next package; open, 6 thumbs-up, 3 comments (highest in that repo).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/elastic/kibana/issues/302829",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-11",
+        "signal": "Browser re-evaluates flags as its context fills in, so the UI can flicker away from server-rendered values; they moved the browser to server-evaluated values over OFREP; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Thrive-feedback/Thrive-monorepo-2/issues/108",
+        "source_type": "github_issue",
+        "vendor": "none",
+        "date": "2026-09",
+        "signal": "A small team requires evaluation on the server before the page renders 'so nothing flickers' as a selection criterion; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/320",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-10",
+        "signal": "Passing flags by hand as bootstrap data logs warnings about missing metadata; 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-05",
+        "signal": "LaunchDarkly rewrote its bootstrapping docs around server-provided flag data (May 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Recurs across four vendors from 2020 to this month, including two teams outside the vendors' trackers.",
+    "small_team_relevance": "high - Next.js is a default stack for startups and a small team named it as a buying criterion",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "ConfigCat",
+      "Reflag"
+    ],
+    "flagsmith_status": "exists",
+    "flagsmith_note": "Next.js and SSR docs page: isomorphic library, `getState()` / `serverState` hydration and a `next-middleware` entry point. No guidance on static rendering or caching (page checked).",
+    "competitor_solutions": "LaunchDarkly bootstrap option; DevCycle native Next.js SDK; Statsig Next package with bootstrap; Reflag bootstrapped flags (May 2026); Vercel Flags SDK.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A coding agent could audit a Next.js repo for client-only flag reads that affect first paint and rewire them to Flagsmith's server-state hydration, then open a PR. That is a repo codemod; the Flagsmith API or CLI is only used to list flags, so the fit with Track 02 is loose."
+  },
+  {
+    "id": "S5-09",
+    "title": "SDKs stumble when the user is only known after start-up",
+    "problem": "Apps often do not know the user when the SDK starts: login comes later or context loads asynchronously. Moving from anonymous to identified re-evaluates flags mid-session, and developers hit hangs, stale values, hooks that do not re-render and percentage rollouts that reshuffle users. Each SDK handles it differently.",
+    "who": "Front-end and mobile developers; team size not stated",
+    "frequency": "one-off",
+    "current_workaround": "Initialise with a dummy or anonymous user and identify later; delay mounting the provider until the user is known; custom 'is ready' hooks; re-create the client.",
+    "category": "sdk-integration",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/130",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-04",
+        "signal": "SDK does not start if the user is provided later; vendor advice is to pass a dummy user first; 5 thumbs-up, 14 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/flutter-client-sdk/issues/11",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-12",
+        "signal": "Switching environment or user needs close-wait-start; a commenter says identify after login races with widget builds; 5 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/48",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-03",
+        "signal": "Between cached start-up and user hydration every gate check now logs a warning; open, 3 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-sdk-common/issues/64",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-04",
+        "signal": "'Re-bootstrap on identify'; 11 comments (seen in search results only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/react-sdk/issues/85",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2026-03",
+        "signal": "'useFeatureFlag doesn't re-evaluate on default user change'; 4 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/react-sdk/issues/27",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2023-04",
+        "signal": "'useFeatureFlag doesn't re-evaluate on user change'; 6 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/js-sdks/issues/338",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2022-12",
+        "signal": "Title reports that realtime updates stop working when the SDK starts anonymous and later identifies a user; 4 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "The same class of report appears in four vendors' SDK trackers, but most are bug-shaped and several were only seen as titles.",
+    "small_team_relevance": "medium - every app with a login has this, but it is usually solved once",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked, beyond the segments FAQ, which says percentage splits need an identity ID and do not work for unidentified users.",
+    "competitor_solutions": "Each vendor documents its own pattern (anonymous context then identify); none found that solves it generally.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A lint-style check during PR review could point out flag reads that happen before identify, or percentage rollouts on anonymous users. It needs little from the Flagsmith API, so it is a weak fit for Track 02."
+  },
+  {
+    "id": "S5-10",
+    "title": "Events and exposures vanish in serverless and short-lived runtimes",
+    "problem": "An engineer wires up event or exposure logging, runs it, and nothing shows up, because the script, Lambda or edge function exits before the SDK flushes, or React StrictMode drops the queue. In serverless the opposite also happens: an unbounded flush request hangs the invocation. Either way the experiment's data is silently incomplete.",
+    "who": "Engineers instrumenting experiments, especially on serverless or edge; one reporter runs two Node services on AWS Lambda; others not stated",
+    "frequency": "per experiment",
+    "current_workaround": "Add explicit flush or shutdown calls after finding the FAQ; custom timeouts; move logging to another runtime.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/44",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-03",
+        "signal": "Reporter got stuck in onboarding because test events never appeared until a shutdown call was added, which the page did not mention; 4 thumbs-up, open since Mar 2024.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://docs.statsig.com/faq",
+        "source_type": "docs",
+        "vendor": "Statsig",
+        "date": "unknown",
+        "signal": "Statsig's FAQ has an entry on exposures and custom events not showing up; the answer is that short-lived runtimes exit before events are sent.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-server-core/issues/66",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-09",
+        "signal": "No timeout on the event-logging request; over 24 hours of production traffic on AWS Lambda (30 s function timeout) they recorded event-logging calls longer than 10 seconds; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/11",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-08",
+        "signal": "Under React StrictMode (default in recent Next.js) the log queue is never flushed and events are lost; 10 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/javascript/issues/395",
+        "source_type": "github_issue",
+        "vendor": "Reflag",
+        "date": "2025-04",
+        "signal": "A failed bulk event request threw and brought down the reporter's server application; 1 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/node-js-server-sdk/issues/37",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2023-11",
+        "signal": "'Impossible to use cloudflare worker nodejs-compatibility mode due to transitive imports'; 4 thumbs-up, 4 comments, open (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Clear first-hand reports, mostly from Statsig's trackers. Adds to already-evidenced item 6 (broken experiment instrumentation) with a specific cause.",
+    "small_team_relevance": "high - serverless and edge are common at startups, and there is no data team to notice missing exposures",
+    "vendors_affected": [
+      "Statsig",
+      "Reflag",
+      "DevCycle"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The shortlist records that Flagsmith's SDK drops events silently when they are not flushed or are mis-named, and that no pre-launch check exists. Not re-checked this round.",
+    "competitor_solutions": "Statsig documents flush and shutdown in an FAQ and exposed experiment daily checks in its Console API (Aug 2026); LaunchDarkly added experiment exposure validation (Jul 2026).",
+    "agent_addressable": "yes",
+    "agent_angle": "Before an experiment starts, an agent scans the handlers that call trackEvent for a missing flush or await in serverless and edge code, then sends a scripted event and checks that it arrives in the warehouse event list. It reports on its own; starting the experiment waits for approval."
+  },
+  {
+    "id": "S5-11",
+    "title": "Checking each experiment variant before launch is manual",
+    "problem": "Before launching an experiment someone needs to see each variant on a real account and confirm exposures are recorded, without those test sessions counting in the results. Forcing a variant can require knowing its parameter values rather than its name, and checking exposures is a separate manual look-up.",
+    "who": "Engineers and PMs running experiments; team size not stated",
+    "frequency": "per experiment",
+    "current_workaround": "Console overrides for an employee segment; local override adapters with hand-copied parameter values; a run in a lower environment; checking the exposure stream by eye.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/16",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-12",
+        "signal": "Cannot force an experiment group by name in the local override adapter, so the client must know the group's values; vendor declined on principle; 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://docs.statsig.com/guides/testing",
+        "source_type": "docs",
+        "vendor": "Statsig",
+        "date": "unknown",
+        "signal": "Statsig's testing guide tells users to QA with overrides on employee segments or lower environments, and says overrides are excluded from experiment analysis.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "LaunchDarkly added 'Experiment exposure validation', which checks which contexts were included in an experiment (Jul 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-08",
+        "signal": "Statsig shipped 'Results in Lower Environment' (Nov 2025), 'Experiment Daily Checks in API' (Aug 2026) and an assistant that diagnoses stalled experiments (Nov 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Source Unit / Integration / E2E Testing for diff Variations' 4 votes, backlog.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "One first-hand issue; the rest is vendor documentation and changelogs. Adds to already-evidenced item 6.",
+    "small_team_relevance": "medium - matters as soon as a team runs its first few experiments",
+    "vendors_affected": [
+      "Statsig",
+      "LaunchDarkly",
+      "DevCycle"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Identity overrides can force a variant (research/01), and Flagsmith excludes users seen in two variants (shortlist). Whether overridden identities are excluded from experiment results was not checked.",
+    "competitor_solutions": "Statsig: overrides excluded from analysis, lower-environment results, daily checks through the API. LaunchDarkly: exposure validation.",
+    "agent_addressable": "yes",
+    "agent_angle": "For a draft Flagsmith experiment, an agent sets identity overrides for named testers per variant in a staging environment, walks or asks them through the flow, confirms exposures and metric events arrive, then removes the overrides. Starting the real experiment remains a human approval."
+  },
+  {
+    "id": "S5-12",
+    "title": "Moving between flag vendors is mostly manual",
+    "problem": "A team switching flag vendors, or leaving a home-grown system, must move flag definitions, targeting rules and segments, rewrite every SDK call, and rebuild permissions. Vendor importers accept almost only LaunchDarkly as a source, skip multivariate flags or rules they cannot map, and leave the code rewrite and the checking to the team.",
+    "who": "Engineers leading a migration; one requester is moving off an in-house system; a small team (Thrive) lists 'easy to leave' as a buying criterion",
+    "frequency": "one-off",
+    "current_workaround": "Run the vendor's import wizard for definitions and check by hand; write scripts against management APIs; put OpenFeature or an internal wrapper in front of the SDK; run two providers side by side.",
+    "category": "migration-onboarding",
+    "evidence": [
+      {
+        "url": "https://github.com/DevCycleHQ/feature-importer/issues/174",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-08",
+        "signal": "Importer only supports LaunchDarkly; requester is migrating from an in-house system and asks for CSV input; told to script against the management API; 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/advanced/migration-from-launchdarkly.mdx",
+        "source_type": "docs",
+        "vendor": "ConfigCat",
+        "date": "unknown",
+        "signal": "ConfigCat's guide says its wizard migrates flags and segments, and that there is no automation for changing application code or for teams and permissions.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/flag-import.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's LaunchDarkly import skips multivariate flags and rules that explicitly serve false, and approximates some operators.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/migrations",
+        "source_type": "repo",
+        "vendor": "Statsig",
+        "date": "unknown",
+        "signal": "Statsig's open migration script advises testing with 5-10 flags first and includes a delete-by-tag function to clean up after a failed migration.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/statsig-to-ld",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs CLI migrates definitions, metrics and targeting from Statsig and hands the SDK call rewrite to a bundled coding-agent skill.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Thrive-feedback/Thrive-monorepo-2/issues/108",
+        "source_type": "github_issue",
+        "vendor": "none",
+        "date": "2026-09",
+        "signal": "A small team's selection criteria include being easy to leave, through OpenFeature or their own thin wrapper; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/devcycle-docs/blob/main/docs/best-practices/migration.md",
+        "source_type": "docs",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle's migration guide calls migration complex on a large codebase and recommends OpenFeature with the multi-provider, which it notes exists only for Node.js and web.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/ld-project-sync-check",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs tool compares two projects field by field after an instance migration, so 'the target is an exact copy' can be checked.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-05",
+        "signal": "LaunchDarkly published a guide for migrating from Statsig (May 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two first-hand voices; the weight comes from every vendor in the slice shipping an importer and documenting what it leaves out.",
+    "small_team_relevance": "medium - rare per team, but acquisitions and shutdowns in 2025-26 made it topical and small teams have nobody to spare for it",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "ConfigCat",
+      "Reflag"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Import-from-LaunchDarkly page: brings projects, environments, boolean and multivariate flags; segments, targeting rules, tags and permissions are not mentioned; no code rewrite; no other source vendors (page checked).",
+    "competitor_solutions": "ConfigCat, Reflag, Statsig, DevCycle and Flagsmith each import from LaunchDarkly only. LaunchDarkly Labs pairs a Statsig-to-LaunchDarkly CLI with a coding-agent skill for the code rewrite.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent inventories the source vendor through its API, maps flags, segments and rules onto Flagsmith, lists what cannot be mapped, creates everything in a non-production Flagsmith environment, and drafts the SDK swap PR or an OpenFeature shim. Humans approve the rule translation and anything touching production; the agent then verifies by evaluating sample identities on both sides."
+  },
+  {
+    "id": "S5-13",
+    "title": "SDK generation changes and vendor renames force rewrites",
+    "problem": "Vendors replace SDK generations and rename products, and each time the customer rewrites imports, options and test helpers. Features the team relied on (overrides, local mode, mocks) are missing or renamed in the new package, and regressions show up only in CI or production.",
+    "who": "Engineers who maintain the flag integration; includes open-source maintainers (Sentry's Python SDK, Vercel's flags adapters)",
+    "frequency": "one-off",
+    "current_workaround": "Follow the migration guide by hand; pin the old version; write local shims for missing helpers.",
+    "category": "migration-onboarding",
+    "evidence": [
+      {
+        "url": "https://github.com/statsig-io/js-client-monorepo/issues/1",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2024-05",
+        "signal": "After moving to the new JS client the team could not find the override methods or the localMode option they used for tests and Storybook; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-core/issues/538",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-08",
+        "signal": "All tests failed after switching to the new SDK packages because the mock library does not cover them; 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-server-core/issues/5",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2025-04",
+        "signal": "User could not find how to set local mode in the new core SDK; it had been renamed; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/api/cli.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's CLI docs list what changes when moving from the Bucket name: command, generated types file, auth file, config file, sub-command and environment variable, plus scripts and .gitignore.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-09",
+        "signal": "LaunchDarkly published six major-version migration guides in 2026: JavaScript SDK 4.0 (Feb), Rust SDK 3.0 (Mar), React Web SDK 4.0 (Apr), Terraform provider 3.0 (Jul), Node.js client SDK 4.0 (Aug), Vue SDK 3.0 (Sep).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/943",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "A minor CLI release contained a breaking change that broke the reporter's setup; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-server-core/issues/20",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2025-09",
+        "signal": "'core dump after migrating from legacy python SDK, observed in GitHub Actions CI'; open, 3 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/vercel/flags/issues/239",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-01",
+        "signal": "Title asks to move the Statsig adapter from one Statsig server package to its replacement; open (seen in search results only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/getsentry/sentry-python/issues/5432",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-02",
+        "signal": "'Migrate StatsigIntegration from statsig (legacy) to statsig-python-core'; open, 3 comments (seen in search results only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three first-hand reports plus vendor documentation of six major-version migrations in one year at a single vendor.",
+    "small_team_relevance": "medium - a small team absorbs each forced upgrade with no dedicated owner",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "Reflag"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked. The JS SDK page refers to `@flagsmith/cli` as the legacy CLI next to the newer Go CLI, so Flagsmith has at least one such transition of its own.",
+    "competitor_solutions": "Vendors publish migration guides; LaunchDarkly Labs pairs a migration CLI with a coding-agent skill. No vendor found offering automated SDK-upgrade PRs.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A coding agent could apply an SDK major-version migration as a PR and run the tests. Flagsmith API access adds little, so the fit with Track 02 is loose."
+  },
+  {
+    "id": "S5-14",
+    "title": "Flags managed as code in Terraform drift from the dashboard",
+    "problem": "Teams that manage flags in Terraform or OpenTofu want every change reviewed in a PR, but the dashboard stays editable, the provider cannot express every dashboard state, and existing resources are hard to import. A rename in the UI breaks state, plans succeed and applies fail, and parts of the lifecycle still need side scripts.",
+    "who": "Platform-minded engineers; one manages several hundred flags in Terraform, others are just starting (configured in the UI first, then moving to Terraform)",
+    "frequency": "per release",
+    "current_workaround": "Editing the state file by hand; guessing import IDs; side scripts next to Terraform; agreeing not to touch the dashboard.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/482",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-06",
+        "signal": "Provider could not represent a state the dashboard allows (no off variation set); 16 thumbs-up, the most in that repo; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/372",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-12",
+        "signal": "Deleting a flag used as a prerequisite passes plan and then fails apply with a 409, breaking the deployment pipeline; 2 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/215",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-07",
+        "signal": "Cannot deprecate a flag from Terraform; a commenter who manages several hundred flags says they cannot practically use the option; 3 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/terraform-provider-devcycle/issues/174",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-04",
+        "signal": "Changing an environment's name or key in the UI breaks Terraform state with a 404; the fix was manual state surgery; open since Apr 2025.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/terraform-provider-devcycle/issues/175",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-04",
+        "signal": "Provider has no import capability; open since Apr 2025.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/terraform-provider-devcycle/issues/201",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2026-01",
+        "signal": "Wants feature status managed in Terraform; says doing half with Terraform and half with a separate script feels wrong; open, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/terraform-provider-statsig/issues/13",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2026-03",
+        "signal": "Team that configured environments in the UI could not import them; worked around it with an odd numeric ID; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/151",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2023-06",
+        "signal": "Changing the environment list makes every environment show as changed; 14 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/terraform-provider-statsig/issues/9",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2025-07",
+        "signal": "Reusable module needs the provider declared even when unused, and the provider demands a valid API key at init; open, 2 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Gitops Variable and Targeting Management' 1 vote, backlog.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Independent first-hand reports against three vendors' providers, including the most-reacted issue in LaunchDarkly's provider repo.",
+    "small_team_relevance": "medium - flags-as-code is more common on platform-minded teams, though two reporters were small teams just adopting the tool",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The Terraform docs page shows only a `flagsmith_feature` resource with import; segments, per-environment states and handling of dashboard edits are not mentioned (page checked).",
+    "competitor_solutions": "All four vendors ship Terraform providers with the gaps above; LaunchDarkly's v3 provider added a plan-time warning for prerequisite deletion; Vercel Flags keeps definitions in code.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent compares the flag configuration declared in git with live Flagsmith state (CLI `--json`), explains each difference in plain words, and proposes either a PR that updates the files or a Flagsmith change that restores the declared state. It detects and explains by itself; a human picks the direction and approves the write."
+  },
+  {
+    "id": "S5-15",
+    "title": "The reason for a flag change never reaches the audit trail",
+    "problem": "When someone asks why a flag changed, the audit entry shows a diff at best: the reason lives in a PR, ticket or chat thread that the flag tool never sees. Audit logs are per flag or organisation-wide, hard to filter or export, and deletions carry no note.",
+    "who": "Engineers and team leads answering 'who changed this and why'; team size not stated",
+    "frequency": "weekly",
+    "current_workaround": "Mandatory free-text notes on save; reading git history next to the audit log; exporting the log through the API.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/544",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-08",
+        "signal": "Team moving to flags-as-code writes the reason for every change in a reviewed PR, but the audit log only records a hard-coded comment; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Project-Level Audit Log' 17 votes (fourth highest on the board), 'Exportable Audit Logs' 5, 'Feature Versioning' 4, 'Audit Log Filtering & Search Improvements' 0.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/67",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-04",
+        "signal": "Asks for an MCP tool that returns the audit log of a particular flag; open; a commenter notes it shipped a month later.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-06",
+        "signal": "ConfigCat added a note field when deleting a flag (Jun 2026) so the audit log records why, and side-by-side diffs in audit entries (May 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-04",
+        "signal": "Reflag added a 'Changes' view to the targeting timeline because complicated rule versions were hard to compare.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-07",
+        "signal": "DevCycle's July 2025 round-up included clearer audit diffs.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-04",
+        "signal": "LaunchDarkly documented restoring previous flag versions (Apr 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One detailed first-hand issue and a 17-vote board item; three vendors shipped audit improvements this year. Adds to the Flagsmith pain 'hard to see what actually changed' in research/01.",
+    "small_team_relevance": "medium - small teams feel it when a customer or teammate asks who turned something on; the compliance version is enterprise",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "DevCycle",
+      "ConfigCat",
+      "Reflag"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Audit log endpoints exist but there is no MCP tool, diff views are incomplete, and history is effectively unavailable on Free (research/01 and the brief).",
+    "competitor_solutions": "ConfigCat: mandatory notes, delete notes, diff view in audit entries. Reflag: targeting timeline. LaunchDarkly: comments on save and an audit-log MCP tool.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent attaches the PR, ticket and requester to every change it makes (description, tags, linked resource) and writes a weekly 'what changed in production and why' digest by joining Flagsmith's audit log with git and tracker history. It is read-only and needs no approval; on Free it would have to keep its own change log."
+  },
+  {
+    "id": "S5-16",
+    "title": "Approval workflows cannot be driven from CLI, MCP or agent skills",
+    "problem": "Teams that require approval for flag changes find the approval flow lives in the dashboard. When changes come from a CLI, an MCP server or an internal agent skill, there is no way to open an approval request for a segment or a scheduled change, or to see whether a request was applied, so automation either bypasses review or stops halfway.",
+    "who": "Engineers building internal agent skills for flag rollouts; one feeds approvals into ServiceNow change management; one maintains cross-team skills on LaunchDarkly's hosted MCP server",
+    "frequency": "per release",
+    "current_workaround": "Fall back from MCP to the CLI or the dashboard; skills that only draft the request; a human creates the approval by hand.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/89",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Team building cross-team skills for flag rollouts needs approval requests for segment changes through MCP; alternative considered was the CLI; 2 comments, shipped.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/91",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Needs an approval request attached to a scheduled change; says the team steers people to MCP plus an internal skill because it standardises rule setup; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/99",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-11",
+        "signal": "Uses MCP heavily to create and track approval requests but could not see applied ones; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/581",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-07",
+        "signal": "No approval flow in the CLI; their approvals create ServiceNow change records for auditability; 2 comments; shipped in a later CLI version.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/3",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2021-06",
+        "signal": "Asks for teammate review before gate or config changes take effect; 6 thumbs-up, the most in Statsig's feedback repo; shipped.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Approval Workflows' 20 votes (second highest; completed), 'ServiceNow Approvals Integration' 3.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-07",
+        "signal": "Statsig exposed gate reviews through its Console API (Jun 2026) and experiment and autotune reviews through MCP (Jul 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-08",
+        "signal": "ConfigCat launched change requests with approval and scheduled changes (Aug 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three of the MCP issues come from one team, but approvals are the second most-voted item on DevCycle's board and the top item in Statsig's feedback repo.",
+    "small_team_relevance": "medium - approvals matter once more than a couple of people can change production; Flagsmith's Free-plan gap makes it relevant to small users",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "DevCycle",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The MCP server can create and list change requests but cannot approve or publish them; change requests are paid-plan only and Free has one seat (research/01).",
+    "competitor_solutions": "LaunchDarkly: approval-request tools in MCP and CLI v3. Statsig: reviews through Console API and MCP. ConfigCat: change requests. Tggl: reviews.",
+    "agent_addressable": "yes",
+    "agent_angle": "The centre of Track 02: an agent drafts the change, opens a Flagsmith change request (or, on Free, a PR or chat approval), posts the link, follows its status and reports when it is applied. It never publishes by itself."
+  },
+  {
+    "id": "S5-17",
+    "title": "Agent-made flag changes are hard to review before they apply",
+    "problem": "When an agent or script edits a flag, the reviewer sees either nothing or a huge diff: tools rewrite whole rules instead of the one clause that changed, defaults are chosen implicitly, destructive tools look the same as read-only ones, and there is no preview of who will be affected.",
+    "who": "Engineers reviewing agent-proposed flag changes; one team uses LaunchDarkly's MCP server for approval requests; otherwise not stated",
+    "frequency": "per release",
+    "current_workaround": "Read raw JSON; restrict agents to read-only access; rely on the MCP client's per-tool confirmation; make risky edits by hand.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/88",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "The MCP tools removed and re-created a rule clause instead of editing it, producing huge diffs that are hard to review when rules hold many values; shipped fix; 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/96",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "None of the 20 tools exposes read-only or destructive hints, so deleting a flag looks the same to the client as listing flags; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/70",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-04",
+        "signal": "create-flag cannot set the off variation; the API picks the last one, which is unsafe for multivariate flags; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-vscode/issues/117",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-02",
+        "signal": "Says one-click toggles with no confirmation dialog feel risky on a shared project; 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-10",
+        "signal": "Statsig shipped 'Preview Changes' before requesting review (Oct 2026), read-only MCP access (Jun 2026) and conflict safeguards for API and MCP edits (Nov 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-01",
+        "signal": "LaunchDarkly added flag change previews showing the percentage of contexts that will receive each variation (Jan 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-05",
+        "signal": "ConfigCat's 'Review Changes' shows exactly what is about to be saved; the vendor says it is considering putting it in the save flow.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three specific first-hand issues from 2026 on one vendor's MCP server, matched by three vendors shipping previews in the same year.",
+    "small_team_relevance": "high - small teams adopting coding agents have no separate review tooling; the approval step is all they have",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig",
+      "ConfigCat",
+      "DevCycle"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith's MCP tools carry read-only or destructive annotations or return a before/after diff. Change-request diffs for multivariate values were fixed after a 15-comment issue (research/01).",
+    "competitor_solutions": "LaunchDarkly: flag change previews and clause-level updates. Statsig: preview changes and read-only MCP. ConfigCat: review-changes dialog. DevCycle's MCP page describes no safeguards (earlier research).",
+    "agent_addressable": "yes",
+    "agent_angle": "Before any write the agent renders a minimal before/after diff of the Flagsmith flag state and an impact estimate (which segments, and roughly how many identities, change value) and asks for approval; destructive operations always ask. The diff is plain code; the agent's judgment goes into explaining the risk."
+  },
+  {
+    "id": "S5-18",
+    "title": "Vendor MCP servers lack tools that agent workflows need",
+    "problem": "People building agent workflows on a vendor's MCP server keep meeting missing or cut-off tools: no audit log, no code references, no evaluate-for-user, no cleanup-readiness fields, no owning-team field, lists truncated without pagination. They fall back to the CLI or REST API and write private skills to cover the gap.",
+    "who": "Engineers building internal agent workflows on flag tools; team size not stated",
+    "frequency": "continuous",
+    "current_workaround": "Use the CLI or raw REST instead; pin the MCP tool list; write private skills.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/85",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-08",
+        "signal": "List and get tools omit the stale-readiness fields, so MCP clients cannot find flags ready for code removal; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/97",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Hosted get_segment cuts target lists after ten values with no pagination or exact lookup, so membership cannot be verified; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/93",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Wants an 'evaluate flags for a context' tool so customer-success staff can see which flags a customer has on; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/80",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "Asks for a code-reference statistics tool for cleanup workflows; open, 1 thumbs-up, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/67",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-04",
+        "signal": "Asks for an audit-log tool; a commenter mentions pinning MCP tool contracts; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ai-tooling/issues/58",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-05",
+        "signal": "get-flag omits the maintainer team, so flags cannot be filtered by owning team through MCP; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ai-tooling/issues/93",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "No official agent skills for the CLI; the reporter writes their own as a workaround; open, 2 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/29",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-09",
+        "signal": "API-key auth makes the MCP server awkward in an IDE because the key cannot be committed; asks for OAuth; 3 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-08",
+        "signal": "Statsig kept adding MCP tools through 2026: metrics (Feb), segments and layers (Mar), version history and parameter store (Jun), experiment configuration (Aug), a new major version (Oct).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Many specific first-hand requests in 2026, all against LaunchDarkly's servers; other vendors' MCP repos have almost no issues.",
+    "small_team_relevance": "medium - affects teams already building on MCP; it mirrors Flagsmith's own gaps",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Statsig"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith's MCP server has about 54 tools but none for the audit log, identities and overrides, experiment lifecycle, or approving and publishing change requests; the CLI's generic `api <path>` reaches the rest (research/01).",
+    "competitor_solutions": "LaunchDarkly and Statsig add tools release by release; LaunchDarkly groups hosted tools into toolsets (Nov 2026).",
+    "agent_addressable": "yes",
+    "agent_angle": "A Track 02 tool can wrap the Flagsmith CLI's `api` command for the operations MCP lacks (audit log, identity overrides, experiment start and complete) behind typed, paginated, annotated tools. Reads run freely; writes go through an approval prompt."
+  },
+  {
+    "id": "S5-19",
+    "title": "Flag CLIs and APIs behave badly in unattended scripts",
+    "problem": "Engineers who script flag operations in CI find tools built for interactive use: browser-only login, exit code 0 on failure, headless mode that ignores arguments, tokens printed in plain text, and list endpoints that skip or repeat flags while paging.",
+    "who": "Engineers automating flag tasks in CI; one account has about 4,000 active flags (large); one Reflag customer generating types in CI (small)",
+    "frequency": "continuous",
+    "current_workaround": "Wrap the CLI in shell and parse its output; call the REST API directly; run the command by hand.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/554",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-06",
+        "signal": "CLI returned exit code 0 after an authentication failure; 3 comments; fixed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/javascript/issues/402",
+        "source_type": "github_issue",
+        "vendor": "Reflag",
+        "date": "2025-04",
+        "signal": "CLI could only authenticate through a browser, so it could not run in CI; 3 comments; fixed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/cli/issues/576",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2026-06",
+        "signal": "Headless feature creation silently ignores variable, variation and visibility arguments; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-openapi/issues/134",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-06",
+        "signal": "Newer API version pages flag lists by offset, which can skip or duplicate flags when flags are archived during the scan; reporter has about 4,000 active flags; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/644",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-02",
+        "signal": "Plain text output is too thin and JSON too verbose for reviewing flag state; asks for Markdown; 2 comments; shipped in CLI v3.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ldcli/issues/786",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-09",
+        "signal": "'config --list prints the stored access token in full'; closed (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/cli/issues/31",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2024-08",
+        "signal": "'configcat flag-v2 value show --json returns an empty object'; 4 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-02",
+        "signal": "ConfigCat released a GitHub Action that evaluates feature flags inside workflows (Feb 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Several independent first-hand bug reports across four vendors; each is small, the pattern is consistent.",
+    "small_team_relevance": "medium - small teams automate through CI scripts rather than platform tooling",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Reflag",
+      "DevCycle",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "exists",
+    "flagsmith_note": "CLI v2 documents `--json` / `--jq`, OIDC and API-key auth for CI, `eval --test` exit codes and a generic `api` command (CLI page checked). How it behaves on failures and long lists was not tested.",
+    "competitor_solutions": "LaunchDarkly CLI v3 (Markdown and agent-friendly output, approvals); Reflag CLI API-key auth; ConfigCat CLI and GitHub Actions.",
+    "agent_addressable": "no",
+    "agent_angle": "Not an agent problem by itself. It is a checklist for anything built on the Flagsmith CLI: non-interactive auth, real exit codes, stable JSON, complete pagination."
+  },
+  {
+    "id": "S5-20",
+    "title": "Support staff cannot see which flags a customer has, or why",
+    "problem": "Support and customer-success staff need to know which features a given customer or user has on, and why, but the flag dashboard is built for engineers. They ask a developer or get lost in targeting rules, and truncated segment member lists mean membership cannot be confirmed.",
+    "who": "Customer-success and support staff, and the engineers they interrupt; one LaunchDarkly customer is rolling the dashboard out to non-engineering teams",
+    "frequency": "weekly",
+    "current_workaround": "Ask an engineer; read targeting rules by hand; internal admin pages; the vendor's per-user page where one exists.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/93",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Says the dashboard is overwhelming for teams with one narrow need; customer-success wants to see which flags a customer has turned on; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/97",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Segment target lists are cut after ten values, so a client cannot verify whether a target is a member; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-03",
+        "signal": "Reflag added a per-user page showing enabled flags and first and last exposure, to help with support requests and debugging.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-08",
+        "signal": "DevCycle added evaluation reasons to every variable evaluation, to show why a user got a value.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/31",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2022-09",
+        "signal": "Asks for an SDK method that lists every experiment and group a user is in, without a server call; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Organization Wide Evaluation Lookup' 1 vote, backlog.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-operations-and-customer-success",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl markets to operations and customer-success teams that otherwise wait on developers for simple configuration changes such as plan updates or enabling beta features.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One clear first-hand request and three vendors shipping per-user views. Matches an organizer starter idea; the new point is that the asker is often not an engineer.",
+    "small_team_relevance": "high - at a startup the support team is often a founder or a first CS hire with no dashboard training",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "Reflag",
+      "DevCycle",
+      "Statsig"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "CLI `flagsmith evaluate --identity` shows the flags an identity resolves (CLI page checked); the MCP server cannot read identities or overrides (research/01); the segments FAQ says a segment's identities can be listed in the UI.",
+    "competitor_solutions": "Reflag user and company pages; DevCycle evaluation reasons and lookup; ConfigCat 'Test with User'; LaunchDarkly evaluate-for-context API.",
+    "agent_addressable": "yes",
+    "agent_angle": "A chat bot takes 'what does acme@example.com see?', evaluates the identity through the Flagsmith CLI or API, and explains each value by naming the segment override, identity override or default behind it. It is read-only, so no approval; a follow-up such as 'turn it on for them' goes to approval."
+  },
+  {
+    "id": "S5-21",
+    "title": "Cannot ask which flags use a segment, attribute, team or repo",
+    "problem": "Engineers need answers the flag list cannot give: which flags target this segment or attribute, which flags does this team own, which repos use this flag, which flags have a rule naming this customer. Search and filters work on flag names, so they open flags one by one or export everything.",
+    "who": "Engineers and leads managing a growing flag list; team size not stated",
+    "frequency": "weekly",
+    "current_workaround": "Open flags one at a time; export through the API and grep; rely on naming conventions and tags.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Filtering UX (Features & Variables)' 13 votes (planned), 'Reverse Lookup Feature Flags for Specific Targeting Rule Definition' 3, 'Favourite / Pinned Features & Variables' 3, 'Organization Wide Feature Search' 2, 'Audience Usage Matrix/Snapshot' 2, 'Searchable Targeting Rules Containing Custom Property or Particular Definitions' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ai-tooling/issues/58",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-05",
+        "signal": "Cannot filter flags by owning team through MCP because the team field is not returned; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/80",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "A commenter says their team wants to know which repos a flag is used in 'for various reasons'; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/vscode-extension-configcat/issues/42",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2025-11",
+        "signal": "'Search for flag in the list'; 1 thumbs-up, 4 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-05",
+        "signal": "DevCycle added sorting features by creation date because finding old flags was hard.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Mostly board votes whose descriptions could not be read, plus two short issue comments.",
+    "small_team_relevance": "medium - grows with flag count; a 30-flag project rarely needs it",
+    "vendors_affected": [
+      "DevCycle",
+      "LaunchDarkly",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith can search flags by segment or rule content.",
+    "competitor_solutions": "DevCycle has filtering planned; LaunchDarkly exposes code references per flag; none found with a rule-content search.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent answers free-form questions by pulling features, segments and feature states through the Flagsmith CLI or API (`--json`) and joining them, for example 'which flags have an override for the enterprise segment in production?'. Read-only; no approval."
+  },
+  {
+    "id": "S5-22",
+    "title": "Targeting a whole customer account or plan is awkward",
+    "problem": "B2B products release to customer accounts, not individual users: 'turn it on for Acme', 'only the Business plan gets export'. Most flag tools model a single user, so teams copy the company and plan onto every user as attributes, keep plan segments in step with billing by hand, and operations or customer-success staff wait on a developer to enable a feature for one customer.",
+    "who": "B2B SaaS teams; a small team (Thrive) lists targeting 'by Workspace and by person' as a selection criterion, so that one company can get a feature first",
+    "frequency": "weekly",
+    "current_workaround": "Company ID and plan stored as user traits; one segment per plan or per customer list; hard-coded plan checks; a separate billing or entitlement service.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://github.com/Thrive-feedback/Thrive-monorepo-2/issues/108",
+        "source_type": "github_issue",
+        "vendor": "none",
+        "date": "2026-09",
+        "signal": "A small team choosing a flag tool requires targeting by workspace as well as by person, so a feature can go to one company first; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/feature-entitlements/README.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's docs say most flagging services focus on end users rather than company accounts, and describe gating by subscription plan with company attributes and company-level segments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/",
+        "source_type": "other",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's home page presents company-level targeting (a company ID set alongside the user ID) together with launch monitoring of exposure and adoption.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-operations-and-customer-success",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl says operations staff otherwise wait on developers for plan updates or enabling beta features for a customer.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'CSV Audience Imports' 8 votes, 'Org-Level Reusable Audiences' 4, 'Contexts' 3; all in backlog.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/93",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Customer-success wants to see which flags a customer has on; open.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One first-hand statement from a small team; the rest is positioning by the two vendors that target B2B startups, and board votes.",
+    "small_team_relevance": "high - B2B startups are exactly who Reflag and Tggl aim this at",
+    "vendors_affected": [
+      "Reflag",
+      "Tggl",
+      "DevCycle",
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Identities, traits and segments can express company or plan targeting, but there is no first-class company entity, and the segments FAQ gives no guidance on account-level targeting or entitlements (page checked).",
+    "competitor_solutions": "Reflag: company is a first-class object with company-level segments and exposure counts. LaunchDarkly: multi-kind contexts. Statsig: custom ID types.",
+    "agent_addressable": "yes",
+    "agent_angle": "Given 'enable bulk export for Acme', an agent finds the account's identities or the trait that marks them, proposes the smallest change (add to a segment, or a segment override), shows who is affected, and applies it after approval. A scheduled variant compares plan segments with the billing system and reports differences."
+  },
+  {
+    "id": "S5-23",
+    "title": "Beta and early-access lists are copied from trackers by hand",
+    "problem": "Running a beta or early-access programme means tracking which customers asked for a feature (in Jira, Linear or a CRM), enabling it for them, letting users opt in or out, and telling them it is on. The list of who should have access lives in the tracker or a spreadsheet and is pasted into targeting rules by hand.",
+    "who": "PMs, customer-success staff and engineers at B2B SaaS companies; team size not stated",
+    "frequency": "per release",
+    "current_workaround": "Paste IDs into targeting rules; CSV uploads; an opt-in settings page backed by a custom table; Jira or Linear links kept up by hand, or with curl calls in CI.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Updating DVC Targeting from JIRA' 12 votes (joint sixth), 'CSV Audience Imports' 8, 'Linear Integration' 5 (planned), 'Embed JIRA Epic into Associated Feature' 3, 'CSV Import DevCycle Users' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/find-code-references-in-pull-request/issues/121",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-06",
+        "signal": "Wants the Jira custom field for feature flags updated automatically from PRs; says it can be done today by adding curl calls; open since Jun 2024.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-09",
+        "signal": "Reflag shipped end-user opt-in so users or whole companies can opt into beta features from inside the product.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/integrations/linear.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's Linear integration lets someone mention the agent on an issue to create a flag or release to the customers that requested it.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-developers",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl describes adding user IDs to a hard-coded list as needing a full pull request and deployment.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "A 12-vote board item and one first-hand issue; two startup-focused vendors built features for it.",
+    "small_team_relevance": "high - design-partner and beta programmes are how early-stage B2B companies ship",
+    "vendors_affected": [
+      "DevCycle",
+      "Reflag",
+      "LaunchDarkly",
+      "Tggl"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Jira, GitHub and GitLab integration pages and a CSV cohort-import page exist in the docs sitemap (pages not read); no end-user opt-in feature was found.",
+    "competitor_solutions": "Reflag: end-user opt-in hooks and a Linear agent. DevCycle: Jira integration. ConfigCat: Jira, Trello and monday.com apps.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent reads the tracker for customers attached to a feature request, proposes the Flagsmith segment or identity changes that give them access, applies them after approval, and comments back on each ticket. It can also remove beta access once the flag is on for everyone."
+  },
+  {
+    "id": "S5-24",
+    "title": "Flag tools show evaluations, not whether the feature was adopted",
+    "problem": "After a feature is switched on, the team wants to know whether the customers who got it actually used it and what they think. Flag tools report evaluations, not usage, so someone joins flag exposure with product analytics by hand for each feature.",
+    "who": "PMs and engineers at product-led B2B companies; team size not stated",
+    "frequency": "per release",
+    "current_workaround": "Send the flag state to Amplitude, Mixpanel or Segment as a property; ad-hoc warehouse queries; an in-app feedback widget from another vendor.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/launch-monitor/README.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's launch monitor shows, per flag, the companies exposed, the companies that used the feature, and in-app feedback.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Segment Integration' 8 votes, 'Amplitude Integration' 5, 'Google Analytics Integration' 5, 'Exportable List of Users in Experiment/Variations' 2, 'Number of Users in Variations Graph on Feature Page' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/31",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2022-09",
+        "signal": "Needs the experiment group IDs a user is in so they can be sent to a third-party tool for reporting; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/",
+        "source_type": "other",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's home page lists adoption tracking and in-app feedback collection next to flags.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Vendor positioning and board votes without descriptions; one loosely related first-hand issue.",
+    "small_team_relevance": "high - small teams have no analyst to do the join",
+    "vendors_affected": [
+      "Reflag",
+      "DevCycle",
+      "Statsig"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flag analytics shows evaluation counts; analytics integrations and the new Experimentation metrics exist (docs sitemap). No per-feature adoption view was found; not checked in depth.",
+    "competitor_solutions": "Reflag: launch monitor with exposure, adoption and feedback per company. Statsig: product analytics alongside gates.",
+    "agent_addressable": "maybe",
+    "agent_angle": "With warehouse access an agent could write a note two weeks after rollout for each flag: identities exposed (Flagsmith) against identities that fired the feature's usage event (warehouse), by segment. Read-only; no approval."
+  },
+  {
+    "id": "S5-25",
+    "title": "Every new flag needs the same conventions applied by hand",
+    "problem": "Creating a flag properly means choosing a key format, a type, default values per environment, tags, an owner and the standard targeting for each stage, every time. People skip steps or do them differently, automation picks unsafe defaults, and the inconsistent flags that result are harder to clean up later.",
+    "who": "Engineers creating flags and leads who want consistency; team size not stated",
+    "frequency": "per flag",
+    "current_workaround": "Wiki checklists; cloning an existing flag; internal agent skills that enforce the rule setup; fixing the flag after creation.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Customizable Feature Defaults' 10 votes (planned Q1 2026), 'Configurable Key Format' 3, 'Simple Feature Type (ON/OFF)' 2, 'Ability to Assign Feature \"Owners\"' 2, 'Feature Templates' 1 (planned).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/91",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Team encourages people to create change requests through MCP and an internal skill because it forces more standardised rule setup; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/70",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-04",
+        "signal": "Creating a multivariate flag through MCP leaves the off variation to an implicit default (the last variation), which the reporter calls unsafe; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/cli/issues/576",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2026-06",
+        "signal": "Headless feature creation always scaffolds a boolean with default variations regardless of the arguments passed; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-11",
+        "signal": "LaunchDarkly added environment release plans so engineers select a saved plan instead of configuring each release setting (Nov 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/concepts/release-stage.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's release stages store app-wide targeting rules per environment that can be applied to a new feature in one step.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-02",
+        "signal": "ConfigCat added predefined variations so values are picked from a list (Feb 2026) and flag cloning that copies rules, values and tags (Jun 2025).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "A 10-vote board item now planned, two first-hand MCP issues, and three vendors shipping templates or stages.",
+    "small_team_relevance": "medium - small teams have fewer flags but also nobody enforcing conventions",
+    "vendors_affected": [
+      "DevCycle",
+      "LaunchDarkly",
+      "Reflag",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "A naming-conventions best-practice page exists in the docs sitemap (not read); enforcement, templates and per-environment defaults were not checked.",
+    "competitor_solutions": "LaunchDarkly: flag templates and environment release plans. Reflag: release stages. ConfigCat: predefined variations and clone. DevCycle: customizable defaults planned.",
+    "agent_addressable": "yes",
+    "agent_angle": "From a ticket or PR an agent drafts the flag using the team's conventions (key pattern, type, tags, owner, per-environment defaults, a removal note) and shows the plan; after approval it creates the flag through the Flagsmith MCP server or CLI. This is the 'feature request to flagged rollout' starter idea; the evidence says the useful part is the conventions."
+  },
+  {
+    "id": "S5-26",
+    "title": "Remote-config values are published without validation",
+    "problem": "A remote-config value, often JSON, is edited in a dashboard text box and published straight to production. A typo, a missing field or the wrong type breaks the app at runtime, and people re-type the same values across environments and rules.",
+    "who": "Engineers and non-engineers who edit configuration values; team size not stated",
+    "frequency": "per release",
+    "current_workaround": "Paste the JSON through a validator first; defensive parsing with defaults in code; restrict who may edit; duplicate values by hand.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-07",
+        "signal": "ConfigCat added optional JSON validation for text settings so invalid JSON cannot be published (Jul 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-02",
+        "signal": "ConfigCat's predefined variations entry opens with 'You asked for a structured way to reuse feature flag values' and lists preventing typos and invalid values.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-09",
+        "signal": "DevCycle added AI-drafted variable schemas built from a feature's current values (Sep 2025).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Array Custom Data Type' 4 votes, 'Reusable Variable Schemas' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/type-safety.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's generated types also check that a remote-config payload's shape matches what the code expects.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-developers",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl describes anyone being able to set a bad value as a risk and offers constraints on which values are allowed.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/terraform-provider-statsig/issues/10",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2025-08",
+        "signal": "'[statsig_dynamic_config] default_value type is incorrect'; open (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Vendor changelogs and marketing; no first-hand issue was read in full. One vendor says customers asked for it.",
+    "small_team_relevance": "medium - common wherever non-engineers edit config; severity depends on how much config lives in flags",
+    "vendors_affected": [
+      "ConfigCat",
+      "DevCycle",
+      "Reflag",
+      "Tggl"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith validates JSON or typed values before saving.",
+    "competitor_solutions": "ConfigCat: JSON validation and predefined variations. DevCycle: variable schemas. Reflag: typed payloads. Tggl: allowed-value constraints.",
+    "agent_addressable": "yes",
+    "agent_angle": "Before publishing a value change, an agent validates it against a schema inferred from how the code reads the flag (or a stored JSON Schema), diffs it against the current value in each environment, and warns or blocks. The check runs by itself; publishing waits for approval."
+  },
+  {
+    "id": "S5-27",
+    "title": "Comparing and copying flag settings between environments",
+    "problem": "Flag settings are configured per environment. Moving a tested configuration from staging to production, or checking that two environments or two projects match, is done by eye or with an unsupported script.",
+    "who": "Engineers releasing through several environments; team size not stated",
+    "frequency": "per release",
+    "current_workaround": "Copy rules by hand with two tabs open; unsupported sync scripts; per-flag 'copy to' dialogs.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-05",
+        "signal": "ConfigCat added 'Compare between environments' as a new feature (May 2026) and config-wide copying of flag rules across environments (Jun 2025).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Environment View of Features' 7 votes (planned).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/sync-ld-flags",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs keeps an unsupported Node script (9 stars) that synchronises flag rollout rules between two environments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly-labs/ld-project-sync-check",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly Labs tool reports whether two projects are in sync field by field, with a drift-check view.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-04",
+        "signal": "DevCycle shipped copying targeting rules (Apr 2025; title only on the changelog index).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Already-evidenced item 3; recorded only because two vendors shipped compare or copy features in the last 18 months and a third has it planned. No new first-hand voice.",
+    "small_team_relevance": "medium - any team with staging and production does this, but small teams have few flags to compare",
+    "vendors_affected": [
+      "ConfigCat",
+      "DevCycle",
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The dashboard has Compare Environments (brief); applying one environment's settings to another has been an open request since 2021 (research/01).",
+    "competitor_solutions": "ConfigCat: compare and copy across environments. LaunchDarkly: compare and copy per flag, plus Labs scripts. DevCycle: copy targeting rules.",
+    "agent_addressable": "maybe",
+    "agent_angle": "This is the dropped 'environment drift' idea: an agent could turn Flagsmith's comparison into a reviewed promotion plan and apply it after approval. Flagsmith already shows the comparison itself."
+  },
+  {
+    "id": "S5-28",
+    "title": "Timed flag and experiment changes need someone at the keyboard",
+    "problem": "Flag and experiment changes often have to happen at a set time: a launch, the end of an experiment, a customer go-live. Someone has to be online to do it, or remember to check that the scheduled change fired. Channel notifications are all-or-nothing, so people either miss changes or mute the channel.",
+    "who": "Engineers and PMs coordinating launches and experiments; team size not stated",
+    "frequency": "per release",
+    "current_workaround": "Calendar reminders; someone online at launch time; a noisy Slack channel; cron scripts against the API.",
+    "category": "rollout-release",
+    "evidence": [
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-10",
+        "signal": "Statsig's 'Schedule Experiment Stop' entry says stopping at a specific moment used to mean 'someone had to be at the keyboard'.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Feature Flag Start / Schedule Hit Notification' 5 votes, 'Automatic Triggers for Feature Statuses' 2 (planned), 'Experiment Winner Automation' 1, 'Feature Update Slack Notifications' 1, 'Allowed Schedule Time Windows' 1, 'Time-Restricted Feature Rollouts' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/91",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "Team needs to schedule a flag change together with its approval request through MCP; open, 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2026-08",
+        "signal": "ConfigCat added scheduled changes (Aug 2026) and, after customer feedback, more control over what Slack notifications show (Jan 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/changelog",
+        "source_type": "changelog",
+        "vendor": "Reflag",
+        "date": "2026-03",
+        "signal": "Reflag added notification policies because not every targeting change needs the same visibility in Slack or Linear.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Mostly vendor changelogs and low-count board votes; one first-hand issue.",
+    "small_team_relevance": "medium - a small team has nobody on call for a midnight launch",
+    "vendors_affected": [
+      "Statsig",
+      "DevCycle",
+      "ConfigCat",
+      "Reflag",
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Scheduled flags exist on paid plans (brief), and Slack and webhook integrations exist (docs sitemap). Scheduling the end of an experiment and 'schedule fired' notifications were not checked.",
+    "competitor_solutions": "Statsig: scheduled experiment stop. ConfigCat and LaunchDarkly: scheduled changes with approval. Reflag: notification policies.",
+    "agent_addressable": "yes",
+    "agent_angle": "An agent holds the schedule: at the agreed time it re-checks the preconditions (experiment healthy, no open incident), asks for a final go in chat, makes the change through the Flagsmith API and posts the result. It matters most on Free, where native scheduling is not available."
+  },
+  {
+    "id": "S5-29",
+    "title": "Edits collide with running rollouts, experiments and dependent flags",
+    "problem": "A flag is often part of something in progress: a gradual rollout, a running experiment, or another flag that depends on it. Editing its rules, deleting a prerequisite, or starting a second experiment on the same users can bias results or break a deploy, and the tool reports it after the fact, if at all.",
+    "who": "Engineers changing flags while rollouts or experiments run; team size not stated",
+    "frequency": "per experiment",
+    "current_workaround": "Tribal knowledge; naming conventions; 'do not touch' notes; finding the conflict when the apply fails.",
+    "category": "rollout-release",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/372",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2025-12",
+        "signal": "Deleting a flag that another flag uses as a prerequisite passes plan and fails at apply with a conflict; 2 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-10",
+        "signal": "LaunchDarkly now blocks reordering targeting rules while a guarded or progressive rollout is active (Oct 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Prerequisites for Feature Flags' 5 votes, 'Mutually Exclusive Features / Experiments' 4, 'Global Holdouts' 2, '\"Master\" Flag' 1, 'Connected Features Across Projects within Org' 1, 'Ability to Identify & View Feature Dependencies' 0, 'Code Path Simulation (Feature/Variable/Variation Change Safety)' 0.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://docs.statsig.com/faq",
+        "source_type": "docs",
+        "vendor": "Statsig",
+        "date": "unknown",
+        "signal": "Statsig's FAQ explains that layers are frozen once an experiment starts, to keep results valid.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "One first-hand issue; the rest is vendor behaviour and low-count votes.",
+    "small_team_relevance": "low - needs several rollouts or experiments running at once",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "DevCycle",
+      "Statsig"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith warns when a flag with a running experiment or release pipeline is edited.",
+    "competitor_solutions": "LaunchDarkly: blocks rule reordering during rollouts; Terraform provider v3 warns at plan time. Statsig: freezes layers for running experiments.",
+    "agent_addressable": "yes",
+    "agent_angle": "Before applying any change the agent checks whether the flag is in a running Flagsmith experiment or release pipeline, or is read together with other flags in code, and says so in the approval request, for example 'this changes the split of experiment X, nine days in'."
+  },
+  {
+    "id": "S5-30",
+    "title": "People, scripts and agents overwrite each other's flag edits",
+    "problem": "Two people, or a person and a script or agent, edit the same flag at the same time and the last save wins. A dashboard edit made between a script's read and its write is lost, and nobody is told.",
+    "who": "Teams where more than one person or tool changes flags; team size not stated",
+    "frequency": "unknown",
+    "current_workaround": "Announce edits in chat; stay out of the dashboard while automation runs; re-apply lost changes.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-11",
+        "signal": "Statsig added conflict safeguards to Console API and MCP edits so scripts and agents do not overwrite teammates' changes (Nov 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Multiplayer/Collaboration Support for Feature Changes' 5 votes, 'Commenting, Tagging Team, & Following Feature' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/terraform-provider-devcycle/issues/174",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2025-04",
+        "signal": "An edit made in the UI silently invalidated what Terraform held and broke the next plan; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/ld-openapi/issues/134",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-06",
+        "signal": "A script listing flags can skip or repeat flags when someone archives flags during the scan; 3 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "No first-hand report of a lost dashboard edit was found; the evidence is one vendor's fix, five board votes and two adjacent issues.",
+    "small_team_relevance": "medium - becomes real the moment an agent writes to flags alongside people",
+    "vendors_affected": [
+      "Statsig",
+      "DevCycle",
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith's API offers version checks or conflict detection on feature-state writes.",
+    "competitor_solutions": "Statsig: conflict safeguards on API and MCP writes (Nov 2026).",
+    "agent_addressable": "yes",
+    "agent_angle": "Any Track 02 tool should re-read the flag state immediately before writing, compare it with the state the human approved against, and stop and ask again if it changed. It is a design requirement more than a product."
+  },
+  {
+    "id": "S5-31",
+    "title": "Finished flags stay in the platform and the code",
+    "problem": "Flags that have done their job stay in the platform and in the code. Someone has to notice, confirm removal is safe, delete the code path and archive the flag.",
+    "who": "Engineers who shipped the feature; includes an engineer at Product Hunt quoted on Reflag's site and a Terraform user with several hundred flags",
+    "frequency": "per flag",
+    "current_workaround": "Reminder emails and Slack messages; cleanup days; CLI-assisted edits; the vendor's AI cleanup PR where offered.",
+    "category": "lifecycle-cleanup",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Stale Feature Reminders' 22 votes (highest on the board; completed Apr 2025), 'Customizable Feature Flag Lifecycle Rules' 8, 'Variable Delete' 8, 'Automatic Cleanup PRs' 6, 'Reminders or Auto-Clean Up depending on Feature Type' 5, 'Unarchive Feature' 4, 'Add CLI Code Cleanup to All SDK Types' 3, 'Code Cleanup from Dashboard' 3, 'Feature Flag Health Scoring' 2, 'AI-Based Code Cleanup' 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/85",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-08",
+        "signal": "MCP clients could not find flags marked ready for code removal because the fields were not returned; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/mcp-server/issues/80",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2026-07",
+        "signal": "User runs flag cleanup through MCP and needs to know whether a flag is still referenced in code before archiving; open.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/terraform-provider-launchdarkly/issues/215",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2024-07",
+        "signal": "A team managing several hundred flags in Terraform cannot mark flags deprecated there; 3 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://reflag.com/",
+        "source_type": "other",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag's home page quotes an engineer at Product Hunt on automatic stale-flag cleanup: 'It's always such a chore.'",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/reflagcom/docs/blob/main/product-handbook/feature-clean-up-and-archival-beta/README.md",
+        "source_type": "docs",
+        "vendor": "Reflag",
+        "date": "unknown",
+        "signal": "Reflag requires three checks before archive (stale, removed from code in GitHub, no access checks for a while) and can open the cleanup PR and archive automatically.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2025-12",
+        "signal": "Statsig shipped AI stale gate cleanup (Dec 2025) and stale dynamic config management (Sep 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-03",
+        "signal": "LaunchDarkly documented a Copilot flag cleanup agent and Vega cleanup through GitHub (Mar 2026) and the cleanup PRs Vega creates (Jul 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/news.mdx",
+        "source_type": "changelog",
+        "vendor": "ConfigCat",
+        "date": "2025-06",
+        "signal": "ConfigCat improved its zombie-flags report: a dashboard page, ignore-by-tag for permanent flags, 'stale in all environments' and an API endpoint.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Already-evidenced items 1 and 2. Recorded for new evidence: it is the top-voted request on DevCycle's board, and four vendors shipped AI cleanup in 12 months, so the space is crowded.",
+    "small_team_relevance": "medium - earlier rounds found small teams often shrug; the board votes do not show who voted",
+    "vendors_affected": [
+      "DevCycle",
+      "LaunchDarkly",
+      "Statsig",
+      "Reflag",
+      "ConfigCat"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Stale tag and lifecycle stages (paid), code references, and an endpoint that opens a GitHub cleanup issue; no removal PR (research/01).",
+    "competitor_solutions": "Reflag, LaunchDarkly (Vega, Copilot agent) and Statsig generate cleanup PRs; DevCycle and ConfigCat stop at reminders, reports and CLI help.",
+    "agent_addressable": "yes",
+    "agent_angle": "Covered by the team's idea 3. The new angle from this slice is honesty about the evidence: check that code-reference and evaluation data are trustworthy (see S5-05, S5-33) before calling a flag safe."
+  },
+  {
+    "id": "S5-32",
+    "title": "Flag changes are not visible next to monitoring data",
+    "problem": "When errors rise, the on-call engineer wants flag changes on the same timeline as the error graph, and ideally a rollout that stops itself. Without an integration they open the flag tool's audit log in another tab and line up timestamps by hand.",
+    "who": "On-call engineers; team size not stated",
+    "frequency": "per incident",
+    "current_workaround": "Audit log in a second tab; Slack change notifications; webhooks into the monitoring tool; asking in chat who changed something.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'DataDog APM Integration' 12 votes (joint sixth), 'New Relic Integration' 2, 'Grafana Integration' 2, 'Specific Rollout Triggers' 2, 'Webhook for Feature Evaluations' 1, 'Observability Platform Integrations (Dynatrace, Sentry)' planned, 'Flag Triggers on Observability Data' 0, 'PagerDuty Integration' 0.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/devcycle-docs/blob/main/docs/cli-mcp/mcp-guides/mcp-incident-investigation.md",
+        "source_type": "docs",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle documents asking an AI client, during an incident, for recent production flag changes from the audit log and reverting one from the client.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/changelog",
+        "source_type": "changelog",
+        "vendor": "DevCycle",
+        "date": "2025-09",
+        "signal": "DevCycle shipped a Dynatrace integration that sends feature changes and evaluation traces, because teams could not easily see how flags affect performance.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-08",
+        "signal": "Statsig added a PagerDuty integration (Aug 2026) and topline metric alerts (Nov 2025).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://launchdarkly.com/docs/home/changelog/archive.md",
+        "source_type": "changelog",
+        "vendor": "LaunchDarkly",
+        "date": "2026-06",
+        "signal": "LaunchDarkly documented regression detection in guarded rollouts (Jun 2026), investigating guarded rollout errors (Nov 2025) and Release Autopilot (Nov 2026).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Already-evidenced items 4 and 5. New evidence is a 12-vote board item and three vendors shipping integrations; no new first-hand account.",
+    "small_team_relevance": "low - earlier rounds found cross-team incident triage is mainly a large-company pain; the board votes do not show who voted",
+    "vendors_affected": [
+      "DevCycle",
+      "Statsig",
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Datadog, Dynatrace, Grafana, New Relic and Sentry integration pages and a Feature Health page exist (docs sitemap); the audit log has no MCP tool and little history on Free (research/01).",
+    "competitor_solutions": "DevCycle: Dynatrace integration and an MCP incident guide. Statsig: PagerDuty and alerts. LaunchDarkly: guarded rollouts with regression detection.",
+    "agent_addressable": "yes",
+    "agent_angle": "Covered by the team's ideas 4 and 5: an agent lists recent Flagsmith changes for an incident window and proposes a revert for approval."
+  },
+  {
+    "id": "S5-33",
+    "title": "Client SDKs fetch every flag, hiding which ones are really used",
+    "problem": "Client SDKs download and evaluate every flag in the environment at start-up, even when a screen uses a handful. With hundreds of flags this slows mobile start-up and bloats storage, and it makes every flag look recently evaluated, so usage data cannot show which flags are still in use. On mobile, old app versions keep reading flags the team would like to archive.",
+    "who": "Mobile and web engineers at companies with hundreds of flags (one reports about 450 active flags with 90 used by the client)",
+    "frequency": "continuous",
+    "current_workaround": "Archive aggressively; SDK options that limit which evaluations send events; split flags across projects.",
+    "category": "sdk-integration",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/android-client-sdk/issues/166",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-05",
+        "signal": "About 450 active flags while the client uses about 90; all are evaluated and stored (about 150 KB); archiving is harder on mobile; open since May 2022, 3 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/js-client-sdk/issues/292",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2023-10",
+        "signal": "With hundreds of flags and only a few used per page, they cannot tell when a particular flag was really requested; 2 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Two first-hand issues, both from one vendor and from accounts with hundreds of flags.",
+    "small_team_relevance": "low - needs hundreds of flags",
+    "vendors_affected": [
+      "LaunchDarkly"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith's evaluation analytics count only flags the code actually reads.",
+    "competitor_solutions": "LaunchDarkly: an SDK option to send events only on variation calls; client-side availability toggles per flag.",
+    "agent_addressable": "maybe",
+    "agent_angle": "An agent could cross-check Flagsmith evaluation analytics against code references to separate 'fetched' from 'actually read', which makes stale-flag verdicts more reliable. Read-only."
+  },
+  {
+    "id": "S5-34",
+    "title": "Finding what drives metered usage takes custom scripts",
+    "problem": "Plans are metered by requests, monthly users or contexts, and teams learn they are near the limit from an email or an invoice. Working out which app, SDK setting or code pattern drives the volume (re-initialising the SDK, short polling intervals, hot-reload loops) takes custom scripts.",
+    "who": "Whoever owns the vendor bill, usually an engineer on a small team; not stated in sources",
+    "frequency": "unknown",
+    "current_workaround": "Read the usage page; ad-hoc scripts against the vendor's APIs; trial and error with polling settings.",
+    "category": "cost-usage",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly-labs/ld-context-explorer",
+        "source_type": "repo",
+        "vendor": "LaunchDarkly",
+        "date": "unknown",
+        "signal": "LaunchDarkly staff built an unofficial tool for investigating client-side monthly context counts and which attributes drive the volume.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/docs/blob/master/website/docs/advanced/troubleshooting.mdx",
+        "source_type": "docs",
+        "vendor": "ConfigCat",
+        "date": "unknown",
+        "signal": "ConfigCat's troubleshooting page, drawn from customer reports, lists creating the SDK more than once, over-frequent polling and a hot-reload case that causes 'too many requests'.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Alerts for Approaching MAU Contract Limit' 1 vote.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://docs.statsig.com/faq",
+        "source_type": "docs",
+        "vendor": "Statsig",
+        "date": "unknown",
+        "signal": "Statsig's FAQ has entries on what counts as a billable event and how to monitor billable volume.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "No first-hand issue found; inferred from vendor documentation and one unofficial tool. Pure pricing complaints were left out.",
+    "small_team_relevance": "high - free and low tiers have hard caps (Flagsmith Free allows 50,000 requests a month)",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "ConfigCat",
+      "DevCycle",
+      "Statsig"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "An efficient-API-usage best-practice page exists (docs sitemap, not read). Usage alerts or a per-SDK breakdown were not checked.",
+    "competitor_solutions": "ConfigCat documents the common causes; LaunchDarkly Labs has an unofficial explorer. No vendor found that points at the code causing the volume.",
+    "agent_addressable": "maybe",
+    "agent_angle": "An agent could read usage figures through the Flagsmith API, scan the repo for patterns that multiply requests (a client created per request, short polling, no local evaluation) and propose a PR. Read-only on Flagsmith."
+  },
+  {
+    "id": "S5-35",
+    "title": "Fine-grained permissions for people, keys and agents",
+    "problem": "Teams want finer control over who, or which API key or agent, can change which flags in which environment. It is among the most-voted requests on DevCycle's board and a steady stream of Statsig releases.",
+    "who": "Team leads and admins; team size not stated",
+    "frequency": "one-off",
+    "current_workaround": "Separate projects; trust and convention; a limited-permission user for the agent.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://devcycle.productlane.com/request",
+        "source_type": "other",
+        "vendor": "DevCycle",
+        "date": "unknown",
+        "signal": "DevCycle public feature-request board (viewed 2026-11; titles and upvote counts only, no descriptions): 'Custom Roles and Permissions' 18 votes (third highest on the board), backlog.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://www.statsig.com/updates",
+        "source_type": "changelog",
+        "vendor": "Statsig",
+        "date": "2026-09",
+        "signal": "Statsig shipped entity-level permissions and self-serve RBAC for MCP (Sep 2026), entity-level create permissions (Oct 2026) and a config delete permission (Jul 2026).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/statsig-io/statsig-feedback/issues/40",
+        "source_type": "github_issue",
+        "vendor": "Statsig",
+        "date": "2023-10",
+        "signal": "'Role Based Access Control on Individual Created Feature Gates Or Rules'; 2 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://tggl.io/solutions/for-operations-and-customer-success",
+        "source_type": "docs",
+        "vendor": "Tggl",
+        "date": "unknown",
+        "signal": "Tggl lists custom roles so each person gets only the permissions their role needs.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Recorded once because it is the third most-voted item on the one public board in this slice; otherwise an enterprise checkbox.",
+    "small_team_relevance": "low - mostly an enterprise need, though the full-admin API key on Flagsmith Free matters for agent safety",
+    "vendors_affected": [
+      "DevCycle",
+      "Statsig",
+      "Tggl"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "RBAC and role-scoped API keys are Scale-Up and above; a Free-plan API key is full organisation admin (research/01).",
+    "competitor_solutions": "Statsig: entity-level permissions and MCP roles. LaunchDarkly: custom roles and role scopes. ConfigCat: permission groups.",
+    "agent_addressable": "no",
+    "agent_angle": "Not something an agent solves. It is a constraint on Track 02 designs: on Free the agent's key can do anything, so the tool itself must enforce what the agent may do without asking."
+  },
+  {
+    "id": "S5-36",
+    "title": "One client SDK cannot read several projects or environments",
+    "problem": "An app sometimes needs flags from more than one project or environment at once: micro-frontends, shared platform flags, or a QA build with an environment switcher. Client SDKs assume a single key, so switching means tearing the client down and starting it again, with race conditions.",
+    "who": "Front-end and mobile engineers at companies with more than one flag project; team size not stated",
+    "frequency": "one-off",
+    "current_workaround": "Create a second raw client by hand next to the React provider; close, wait and restart the client to switch environments.",
+    "category": "sdk-integration",
+    "evidence": [
+      {
+        "url": "https://github.com/launchdarkly/react-client-sdk/issues/127",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2022-03",
+        "signal": "Team has several projects and wants one React SDK to read from them; vendor suggested instantiating the JS SDK by hand; 3 thumbs-up, 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/launchdarkly/flutter-client-sdk/issues/11",
+        "source_type": "github_issue",
+        "vendor": "LaunchDarkly",
+        "date": "2021-12",
+        "signal": "Only way to switch environments is close, wait a few seconds and start again, which races; 5 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/configcat/react-sdk/issues/54",
+        "source_type": "github_issue",
+        "vendor": "ConfigCat",
+        "date": "2024-08",
+        "signal": "'Error 1001 when using configcat provider in micro-frontend'; 4 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/DevCycleHQ/js-sdks/issues/532",
+        "source_type": "github_issue",
+        "vendor": "DevCycle",
+        "date": "2023-07",
+        "signal": "'Is there any ability to switch Env Key?'; 2 comments (seen in issue list only; body not read).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Two first-hand issues read, two seen as titles; an SDK feature request rather than a workflow problem.",
+    "small_team_relevance": "low - needs several projects or a QA environment switcher",
+    "vendors_affected": [
+      "LaunchDarkly",
+      "ConfigCat",
+      "DevCycle"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked. The Next.js docs page shows `createFlagsmithInstance()`, which suggests more than one client instance is possible.",
+    "competitor_solutions": "LaunchDarkly mobile SDKs support multiple environments; ConfigCat supports one client per SDK key.",
+    "agent_addressable": "no",
+    "agent_angle": "An SDK design matter; no agent angle."
+  }
+]

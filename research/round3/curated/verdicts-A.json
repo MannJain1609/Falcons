@@ -1,0 +1,479 @@
+[
+ {
+  "id": "A1",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Flagsmith tags stale flags (paid only) and notifies nobody; the gap is real, but it only passes test 4 if the tool computes staleness itself from evaluation data and code references instead of the paid Stale tag.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Same request on four vendors' trackers (GrowthBook #2051, 7 thumbs-up; Unleash #3898; Flipt discussion 3042, 7 upvotes; PostHog #32163). Flagsmith-specific first-hand evidence is one open Jira-automation request (flagsmith-jira-integration #37, open, 0 comments) plus staff admissions that the tag is crude (#8705). Most voices are not Flagsmith users."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Small teams have few flags and often shrug at debt, but a weekly digest that costs nothing to receive suits a team with nobody whose job is hygiene."
+  },
+  "flagsmith_today": "Stale tag after N days (default 30) with no change in any environment; Scale-up and Enterprise only and needs feature versioning (https://docs.flagsmith.com/managing-flags/stale-flags). Lifecycle tab with New/Live/Permanent/Stale/To Monitor/To Remove, docs PR #9098 still open as of today (https://github.com/Flagsmith/flagsmith/pull/9098). An endpoint opens a GitHub cleanup issue but needs a server-side token. Source search of api/features/tasks.py shows webhooks only for FLAG_UPDATED/FLAG_DELETED; no notification when a flag becomes stale was found.",
+  "remaining_gap": "Push to a person: nobody is told, no owner assigned, no digest. On Free the Stale tag and the three stages that depend on it do not exist, so the candidate list itself has to be computed by the tool.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "Flagsmith does real work as the source of flags, owners, per-environment state, evaluation counts and code references; delivery (chat, Jira, GitHub) is outside Flagsmith. A scheduled digest is the weakest-looking agent shape unless it carries judgement (which flags are really removable) - which is the A2/A4 verdict logic."
+  },
+  "what_the_agent_does": "On a schedule (or on a FLAG_UPDATED webhook that takes a flag to 100 percent) the agent lists features, computes its own staleness from last-modified date, per-environment state, evaluation counts and code references, and checks that the data is trustworthy. It posts a short digest per owner with the evidence and the reason each flag is or is not a candidate. Opening a ticket or issue for an owner is the only autonomous write; snooze, mark permanent (a tag write) or archive are one-click human approvals. The human reads the digest and the ticket body.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "MCP",
+    "name": "list_project_features",
+    "used_for": "flags with owners, tags, environment state, lifecycle_stage, code_references_counts",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "get_feature_evaluation_data",
+    "used_for": "per-day evaluation counts per environment",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "get_feature_code_references",
+    "used_for": "where the flag is read",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "API",
+    "name": "POST /api/v1/projects/{project_pk}/features/{id}/add-owners/",
+    "used_for": "assign an owner to ownerless flags after approval",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "webhook",
+    "name": "Environment webhook FLAG_UPDATED",
+    "used_for": "trigger when a flag reaches 100 percent",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/api/features/tasks.py"
+   }
+  ],
+  "plan_gating": "Stale tag, To Monitor and To Remove stages are paid; whether the Lifecycle tab or lifecycle_stage returns anything but new/live/permanent on Free is unconfirmed. Design computes staleness itself. Audit log is empty on Free, so last-change must come from last_modified_in_any_environment or the tool's own snapshots.",
+  "demo": "Seed a project with 12 flags in varied states (rolled out, kill switch, abandoned, in-use), a sample repo with some references, and scripted SDK traffic with analytics on for some flags. Run the tool; show the digest, the kill switch excluded, and a ticket opened for one flag.",
+  "rescope": "A scheduled removal-candidate digest that does not depend on the paid Stale tag: staleness from evaluation data plus code references plus per-environment state, with the owner named and one-click snooze / mark permanent / open ticket. Build it as the front end of the A2/A4 verdict, not as a separate notifier.",
+  "combine_with": [
+   "A2",
+   "A4",
+   "A8"
+  ],
+  "crowding": "Directly overlaps the organisers' starter idea (agent that removes stale flags). Prior art: Unleash stale events/Slack, Reflag Slack reminders, PostHog and GrowthBook skills. kcprabin/Flagsmith_Agent is a release-readiness agent, adjacent.",
+  "unknowns_to_test": [
+   "Does lifecycle_stage or the Lifecycle tab return anything useful on Free?",
+   "Is last_modified_in_any_environment populated without versioning?",
+   "Evaluation-data retention and delay on Free."
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "A2",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Plain 'find stale flags and open a removal PR' is a starter idea Flagsmith is itself moving toward (test 2 and crowding); the version that passes is the removal-impact check that decides the surviving branch and hold-on-delete from Flagsmith data.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Cleanup stopping at a report is evidenced by GrowthBook #2051, PostHog #101996 (staff), DevCycle's top-voted request (22 votes), and first-hand accounts of deleting a flag that turned a feature on (dev.to). No Flagsmith-user complaint about unsafe deletion was found (earlier deep dive); the Flagsmith-specific case is built from source code."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Cleanup is a chore at any size, but the loudest evidence is from DoorDash/Uber scale; one small-team incident (deleted off flag with true fallback)."
+  },
+  "flagsmith_today": "Lifecycle stages up to To Remove (paid, depends on Stale tag) per https://github.com/Flagsmith/flagsmith/pull/9098; Code References via GitHub Action (GitHub only, regex); POST /organisations/{id}/github/create-cleanup-issue/ writes an issue listing file/line permalinks and tells the reader to delete the check so the code path is no longer guarded, without saying which branch survives (source read in research/ideas/3-removal-readiness.md; body text from api/integrations/github/constants.py). Flagsmith's blog calls an LLM-written removal PR a possible next step.",
+  "remaining_gap": "No removal PR; no check of which branch survives; no fallback-versus-served comparison; 'not evaluated' is read as 'no use' even when analytics are off; nothing on Free.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "Strong: the verdict needs about five Flagsmith reads (state per environment, overrides, evaluations, references, tags/dependencies/experiments) and the surviving value comes only from Flagsmith. Writes (tag permanent, archive, link PR) go through the API/MCP; human approves PR merge, archive and delete."
+  },
+  "what_the_agent_does": "Triggered on demand for a flag, on a digest from A1, or when an experiment completes. It reads the flag's state in every environment, overrides, evaluations, dependencies and code references, searches the repo itself for read sites and their fallbacks, and applies code-defined verdict rules (blocked / caution / safe). For safe flags it opens a PR that keeps the value Flagsmith serves; for others it prints the reason. A person merges, then confirms archive; delete is never done by the agent, it prints the command. The human reads one report per flag plus the PR.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "MCP",
+    "name": "list_project_features / get_feature_evaluation_data / get_feature_code_references / list_feature_segments",
+    "used_for": "readiness inputs",
+    "verified": true,
+    "source": "research/ideas/3-removal-readiness.md section 5.3 (checked against https://api.flagsmith.com/api/v1/swagger.yaml)"
+   },
+   {
+    "surface": "MCP",
+    "name": "update_feature",
+    "used_for": "tag permanent or archive after approval",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "API",
+    "name": "POST /api/v1/projects/{project_pk}/features/{feature_pk}/feature-external-resources/",
+    "used_for": "link the PR to the flag",
+    "verified": false,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "CLI",
+    "name": "flagsmith feature list --include-archived; flagsmith api <path>",
+    "used_for": "reads and gaps the MCP lacks",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md"
+   }
+  ],
+  "plan_gating": "Stale tag stages are paid; design computes staleness from evaluations. Free API key is full admin so the tool must self-limit. Evaluation data needs SDK analytics on (off by default) and, self-hosted, an analytics store. DELETE refuses only for dependencies and segment conditions, not code references or recent evaluations.",
+  "demo": "Seed two flags: one off in production with a true fallback in code, one on everywhere; naive removal would switch the first on. Show the tool refusing/holding the first, opening a PR for the second, and the hold on delete until evaluations stop.",
+  "rescope": "Removal-impact check first (what each read site does now and after deletion, surviving value from Flagsmith, three-state verdict, delete hold), PR second. Not a generic stale-flag PR bot.",
+  "combine_with": [
+   "A1",
+   "A3",
+   "A4",
+   "A5",
+   "A6"
+  ],
+  "crowding": "Starter idea 'agent that opens PRs to remove stale flags' will be submitted many times. LaunchDarkly Vega/removal-readiness, PostHog skill, Reflag, Statsig, GrowthBook. Flagsmith's own Lifecycle feature and a community clawhub skill naming Flagsmith.",
+  "unknowns_to_test": [
+   "Scanner blind spots (getValue, useFlags([...]), constants) on a seeded repo.",
+   "update_feature PUT semantics and archive reversibility on Free.",
+   "Whether API refuses delete of permanent-tagged flag.",
+   "Feature-external-resources without GitHub App."
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "A3",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Scanner blind spots are real and confirmed by Flagsmith staff (Flagsmith/ci #9), but a standalone scanner is a code tool; it only passes test 3 as the reference-coverage input to the removal check.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Five first-hand issues on LaunchDarkly/DevCycle scanners (2019-2026) and Flagsmith staff issue Flagsmith/ci #9 (open): the scan is a regex and misses indirect references. No Flagsmith user report found; the performance members (S8-04) are all on competitors' tools and low reaction."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Any team with a wrapper hits it, but it matters at cleanup time; the GitLab/Bitbucket members depend on VCS and have no Flagsmith demand evidence."
+  },
+  "flagsmith_today": "Code References: GitHub Action Flagsmith/ci regex scan, GitHub only (https://docs.flagsmith.com/managing-flags/code-references); issues #9 (indirect references) and #10 (no GitLab template) still open as of today. POST /api/v1/projects/{project_pk}/code-references/ accepts uploads from anywhere (spec).",
+  "remaining_gap": "Wrapper/constant/enum-aware references; verification of scan coverage; non-GitHub CI.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "The upload goes into Flagsmith and feeds lifecycle_stage and the dashboard, so Flagsmith is a real destination, but the work is mostly code analysis. An agent adds value by resolving indirection with a confidence level; a deterministic AST scanner would otherwise do."
+  },
+  "what_the_agent_does": "On push to main or on demand, the agent lists feature names through the CLI, finds wrappers, constants, enums and camelCased accessors that resolve to each key, and builds an alias map. It uploads the full reference list through the code-references endpoint with a confidence level. A person approves the alias map once and any low-confidence matches before they influence a removal verdict. Output is a per-flag table of real read sites and the diff against Flagsmith's own scan.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "CLI",
+    "name": "flagsmith feature list --json",
+    "used_for": "feature names to search for",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md"
+   },
+   {
+    "surface": "API",
+    "name": "POST /api/v1/projects/{project_pk}/code-references/",
+    "used_for": "upload fuller list",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "get_feature_code_references",
+    "used_for": "compare with Flagsmith's own scan",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   }
+  ],
+  "plan_gating": "Code references reported available to all customers (blog) but not confirmed on Free; whether an upload overwrites the official scan, and whether it needs the GitHub App, is unknown.",
+  "demo": "Sample repo where flags are used via constants, a wrapper and useFlags(['x']); show Flagsmith's own scan finding some, the agent finding all, upload, and the flag moving from 'safe' to 'caution' because of a missed site.",
+  "rescope": "Build the wrapper-aware reference resolver as the coverage layer of the removal-impact check (A2/A4), not as a standalone scanner, not GitLab templates, not performance work.",
+  "combine_with": [
+   "A2",
+   "A4"
+  ],
+  "crowding": "Not a starter idea. Flagsmith staff suggested ast-grep in #9, so the vendor may fix it. LaunchDarkly Vega uses an LLM/compiler; aliases are user-written config elsewhere.",
+  "unknowns_to_test": [
+   "Does an upload to code-references replace the Action's scan?",
+   "Does Lifecycle read the latest scan only?",
+   "Scanner blind spots on seeded repo."
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "A4",
+  "verdict": "keep",
+  "one_line_reason": "Passes all tests: a 'safe to remove' verdict is wrong when analytics are off or no scan exists, Flagsmith's lifecycle code reads that as safe, and a tool can check input health from public endpoints on Free.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Three first-hand reports at LaunchDarkly (mcp-server #80 false safe verdict, #85) and PostHog ai-plugin #195. The Flagsmith case is inferred from source and docs: SDK analytics are off by default (https://docs.flagsmith.com/managing-flags/flag-analytics) and lifecycle treats no usage as not evaluated; no Flagsmith user report found."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Small teams are the least likely to have analytics on or the scanner installed, so empty data is the common case."
+  },
+  "flagsmith_today": "Lifecycle computes stage from scan, evaluation data and tags (source api/features/feature_lifecycle/services.py, docs PR https://github.com/Flagsmith/flagsmith/pull/9098 open); no check that the inputs are alive. Delete is refused only for dependent features and segment conditions.",
+  "remaining_gap": "Reporting 'unknown' instead of safe when evaluations are not arriving or no scan ran; checking that other flags in the same environment have counts; scan recency.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "The check is a set of Flagsmith reads and the output is a verdict with trust levels; human decides on anything not clearly safe."
+  },
+  "what_the_agent_does": "Before any removal judgement, the agent checks whether evaluation counts are arriving for the environment (other flags have rows), the date of the last code scan, and whether the scanner pattern covers the code. It returns safe, caution, blocked or unknown per flag with the evidence and which input is missing. It also checks dependents, segment overrides and experiments. A person decides on anything except a clean safe. The human reads the per-flag report.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "MCP",
+    "name": "get_feature_evaluation_data",
+    "used_for": "are evaluations arriving",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "get_feature_code_references",
+    "used_for": "last scan date and counts",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "API",
+    "name": "GET /api/v1/environments/{key}/features/{id}/dependents/",
+    "used_for": "dependents",
+    "verified": true,
+    "source": "research/ideas/3-removal-readiness.md"
+   },
+   {
+    "surface": "MCP",
+    "name": "list_experiments",
+    "used_for": "running experiment on the flag",
+    "verified": false,
+    "source": "research/ideas/3-removal-readiness.md"
+   }
+  ],
+  "plan_gating": "Evaluation data needs SDK analytics enabled and an analytics store on self-hosted; Flagsmith SDK counts appear 30-60 minutes after sending. Demo needs a short window or backfilled rows on self-hosted.",
+  "demo": "One flag with zero evaluations because analytics are off, one with zero because it is truly dead; Flagsmith lifecycle and a naive tool call both 'safe', the tool says unknown versus safe.",
+  "rescope": "Ignore S5-33 (needs hundreds of flags) and the delete-dependency members S8-28 and S3-43: Flagsmith already refuses deleting a flag with dependents or segment-condition references.",
+  "combine_with": [
+   "A2",
+   "A3",
+   "A1"
+  ],
+  "crowding": "Part of the crowded removal space; LaunchDarkly get-removal-readiness; none found that reports input completeness.",
+  "unknowns_to_test": [
+   "Evaluation data retention and max period on Free.",
+   "Can analytics rows be seeded without a real SDK?",
+   "Does lifecycle_stage on Free reveal anything?"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "A5",
+  "verdict": "keep",
+  "one_line_reason": "Passes all tests: nothing for Flagsmith compares in-code fallbacks with what each environment serves, the failure is documented with first-hand incidents from small teams, and it needs only reads plus a PR.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Two first-hand production incidents (dev.to deleted flag fell back to true; Building Radar flags all went false), MetaMask mobile #21085 and Statsig/DevCycle/Unleash SDK issues. Not Flagsmith users, but the mechanism is mechanically true for Flagsmith SDKs."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Small teams rarely run a relay or proxy; SDK defaults are their only safety net."
+  },
+  "flagsmith_today": "SDK defaults and cached flags are documented (https://docs.flagsmith.com/best-practices/defensive-coding) and the SDKs time out to default flags. Missing-flag behaviour per research/ideas/3-removal-readiness.md: JavaScript hasFeature returns false and getValue null unless a fallback option is given; Python raises FlagsmithFeatureDoesNotExistError without default_flag_handler. Nothing compares code defaults with served values.",
+  "remaining_gap": "Audit of every read site's fallback against each environment's value and the per-flag consequence of deletion or outage; flags where an outage turns a launched feature off.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "Flagsmith is the reference side of the comparison and the evaluation (flagsmith evaluate) is real; the fallback extraction is code analysis. Needs an LLM for default-handler functions that decide fallbacks centrally."
+  },
+  "what_the_agent_does": "Triggered on a pull request or before any flag deletion, the agent finds each read site and its fallback (including central default handlers), reads each environment's value from Flagsmith, and builds a table of what happens per flag if the flag is deleted or the service is down. It marks dangerous rows (fallback on while production off; launched feature whose JavaScript default is false). It opens a PR or comment proposing fixed fallbacks; a human approves. Nothing is written to Flagsmith. The human reads the table.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "CLI",
+    "name": "flagsmith evaluate --identity",
+    "used_for": "what the SDK resolves per environment",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md"
+   },
+   {
+    "surface": "CLI",
+    "name": "flagsmith feature list --json",
+    "used_for": "flag inventory",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md"
+   },
+   {
+    "surface": "MCP",
+    "name": "list_project_features",
+    "used_for": "state per environment",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "SDK",
+    "name": "default flag handler / defaultFlags / fallback option",
+    "used_for": "fallback semantics",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/best-practices/defensive-coding"
+   }
+  ],
+  "plan_gating": "none found.",
+  "demo": "Sample app (JS and Python) with three flags: off in prod with true fallback, on with false default, one with no default handler; run the audit, then delete a throwaway flag to show the predicted behaviour.",
+  "rescope": "Exclude S2-26 (SDK readiness/retry issues in other vendors; Flagsmith SDKs already have default handlers, offline mode and local evaluation) and treat S7-17 as the same problem. Core: fallback-versus-served audit before deletion and for outage risk.",
+  "combine_with": [
+   "A2",
+   "A4",
+   "A7"
+  ],
+  "crowding": "LaunchDarkly flag-drift skill and a Labs health check; Reflag fallback providers. Not a starter idea. Part of A2's removal check, which is crowded.",
+  "unknowns_to_test": [
+   "What Node, Java, Go and Flutter SDKs do on missing flags.",
+   "flagsmith evaluate output reasons on Free."
+  ],
+  "confidence": "high"
+ },
+ {
+  "id": "A6",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Leftover overrides, orphan segments and finished-experiment flags are real and unsolved in Flagsmith (issue #7468 open), but the PostHog/GrowthBook experiment members are not Flagsmith evidence; keep a narrow post-rollout cleanup inventory.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith first-hand: #7468 (orphan feature-specific segment, open, maintainer says not on roadmap), #3502 (fixed), #2094 (no bulk identity delete, open, 1 thumbs-up); #4837 closed by clear-out. Experiment-closeout members (PostHog 14 thumbs-up, GrowthBook) are other vendors."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Shows up once percentage rollouts are routine; a small product team running tests produces one dead flag per test."
+  },
+  "flagsmith_today": "Archiving leaves overrides in place and orphan segments remain (https://github.com/Flagsmith/flagsmith/issues/7468 open). Experiments complete with a rollout choice (v2.295, per earlier notes, not re-verified here) but nothing prompts removal of the flag or its code.",
+  "remaining_gap": "Inventory and bulk clearing of segment overrides on archived or rolled-out flags, unused feature-specific segments, identity overrides equal to default; close-out follow-up after an experiment completes.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "Flagsmith is the thing being cleaned and every step is API work; no MCP delete for segments or identities, so it goes through the CLI api command. Strongest as a close-out tail of A2."
+  },
+  "what_the_agent_does": "Triggered after a rollout reaches 100 percent or an experiment completes, or on demand. It scans segments with no associated features, overrides on archived or fully rolled-out flags, and identity overrides that equal the default, and presents one cleanup list with the reason for each item. A human ticks items; only those are deleted, and the agent opens a follow-up issue for the flag's code. The human reads the checklist and the executed-change log.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "API",
+    "name": "GET /api/v1/projects/{project_pk}/segments/{id}/associated-features/",
+    "used_for": "find orphan segments",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "API",
+    "name": "DELETE /api/v1/features/feature-segments/{id}/ and /api/v1/projects/{project_pk}/segments/{id}/",
+    "used_for": "remove overrides and segments after ticking",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "API",
+    "name": "/api/v1/environments/{key}/edge-identities/",
+    "used_for": "identity overrides on Edge projects",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "list_feature_segments",
+    "used_for": "segment overrides per flag",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   }
+  ],
+  "plan_gating": "num_identity_overrides is null on Edge-enabled projects, so identity overrides may need per-identity reads; the experiments endpoints did not appear in the swagger copy fetched today (experiments are Beta, MCP lists them). Audit log is empty on Free, so the tool should keep its own change log.",
+  "demo": "Seed four rollouts leaving orphan segments, overrides on an archived flag and identity overrides; run the scan, tick items, show the cleaned project and the generated follow-up.",
+  "rescope": "Post-rollout and post-experiment close-out: inventory leftovers (orphan segments, overrides on archived or 100 percent flags, default-equal identity overrides) and clear the ticked ones, then hand the flag to A2. Drop the generic experiment-flag-lingering members as stand-alone.",
+  "combine_with": [
+   "A2",
+   "A1"
+  ],
+  "crowding": "No competitor found for the override cleanup. PostHog and GrowthBook cover the experiment close-out. Experiment close-out touches starter idea 'roll out winning variant'.",
+  "unknowns_to_test": [
+   "Edge identity-override listing at scale.",
+   "Whether feature-specific segments are identifiable by a marker.",
+   "Experiments endpoint shapes today."
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "A7",
+  "verdict": "drop",
+  "one_line_reason": "Fails test 3: the natural solution is a CI linter or type generator that only reads Flagsmith's list of flag names, deterministic code an agent adds little to, with thin Flagsmith-user evidence (test 1).",
+  "real_problem": {
+   "rating": "weak",
+   "note": "Flagsmith first-hand is one 2023 SDK-contributor request (#2255, open, 1 comment) and a 2020 typings issue. The other members are Flipt, Unleash, LaunchDarkly, Reflag, PostHog (the strong typegen evidence is at TypeScript vendors that ship generators)."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Typos and flags missing from one environment are classic small-team mistakes, but a typed constants file or lint already covers it cheaply."
+  },
+  "flagsmith_today": "No type generation: CLI README lists feature, flag, evaluate and api commands but no codegen (https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md); hand-written generics in the JS SDK; SDK returns defaults for unknown keys and counts no analytics for misses (#2255 open). flagsmith evaluate --test fails on disabled named flags only.",
+  "remaining_gap": "Keys in code absent from the project or an environment or archived; generated typed constants.",
+  "track02_fit": {
+   "rating": "weak",
+   "note": "Flagsmith contributes feature list and a create call; the work is extracting keys from code and diffing. Honest assessment: this is a lint/typegen tool that reads a list of flags, which the brief rates weak. It survives only as a feature inside A5's code scan (ghost keys) or a PR bot that creates the missing flag off-by-default after approval."
+  },
+  "what_the_agent_does": "",
+  "flagsmith_surfaces": [],
+  "plan_gating": "none found.",
+  "demo": "",
+  "rescope": "",
+  "combine_with": [
+   "A5",
+   "A2"
+  ],
+  "crowding": "Typegen is shipped by Reflag, DevCycle, GrowthBook, OpenFeature CLI, Tggl, Vercel Flags; OpenFeature Action; PostHog VS Code extension.",
+  "unknowns_to_test": [],
+  "confidence": "high"
+ },
+ {
+  "id": "A8",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Owners, tags and descriptions already exist in Flagsmith and demand from Flagsmith users is thin (test 1), so only a metadata backfill that supports the removal digest is worth building, and Flagsmith's role is modest (test 3).",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Good first-hand support for scattered flag state and missing owner or expiry (Kin, solo developers, HN), but nearly all from non-Flagsmith users; GrowthBook members are staff-relayed; S3-48 weak."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "With 20 flags, memory works until the first engineer leaves."
+  },
+  "flagsmith_today": "Flags have description, tags and owners; owners can be added (POST /api/v1/projects/{project_pk}/features/{id}/add-owners/) and filtered; Code References and lifecycle stages (paid); no per-flag expiry date and no OpenFeature manifest support found; CLI feature list --json exposes the fields (https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md).",
+  "remaining_gap": "Backfill of owner and purpose from git history and PRs; expiry date; an in-repo manifest that tracks drift; flags held outside Flagsmith.",
+  "track02_fit": {
+   "rating": "weak",
+   "note": "Honest test 3: an agent reads the flag list and git history and writes descriptions and owners back; Flagsmith is a store for metadata, not a core mechanism. It is a feeder for A1 (who to notify) rather than a stand-alone entry."
+  },
+  "what_the_agent_does": "Triggered on demand or by A1's digest, it finds ownerless or undescribed flags, infers purpose from the code and the PR that added each and a suggested owner from git history, and proposes an expiry stored as a tag. A human confirms each description and owner before the agent writes them back to Flagsmith. Output: a register table with proposed metadata.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "CLI",
+    "name": "flagsmith feature list --json",
+    "used_for": "read current metadata",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/blob/main/README.md"
+   },
+   {
+    "surface": "API",
+    "name": "POST /api/v1/projects/{project_pk}/features/{id}/add-owners/",
+    "used_for": "write owner after approval",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   },
+   {
+    "surface": "MCP",
+    "name": "update_feature",
+    "used_for": "write description and tags",
+    "verified": true,
+    "source": "https://api.flagsmith.com/api/v1/swagger.yaml"
+   }
+  ],
+  "plan_gating": "none found for owners, tags and descriptions; lifecycle stages paid.",
+  "demo": "Seed 15 flags with no owners; show the register and write-back for approved rows.",
+  "rescope": "Fold into A1 as owner/purpose/expiry backfill so each cleanup notification names a person; drop the manifest and flags-outside-Flagsmith parts.",
+  "combine_with": [
+   "A1",
+   "A2"
+  ],
+  "crowding": "OpenFeature CLI manifest and expiry proposal; LaunchDarkly and Unleash ownership views. Not a starter idea.",
+  "unknowns_to_test": [
+   "Owner write permission on Free API key.",
+   "Tag count limits."
+  ],
+  "confidence": "low"
+ }
+]

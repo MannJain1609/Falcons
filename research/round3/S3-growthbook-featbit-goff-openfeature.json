@@ -1,0 +1,3346 @@
+[
+  {
+    "id": "S3-01",
+    "title": "Nothing blocks an experiment from launching before it is ready",
+    "problem": "A team lead wants every experiment to have a hypothesis, a description and a completed pre-launch checklist before it goes live. The checklist is advisory: people click 'Start Anyway', or start an experiment by accident because the start toggle is on by default. There is no hard gate and no reviewer step on starting an experiment.",
+    "who": "Experimentation platform owners and analysts. Sources: an enterprise cloud customer, the Wikimedia Foundation experiment platform team, other staff-relayed customers. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "An org-wide checklist that can be bypassed; custom hooks on self-hosted GrowthBook; reminding people.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5898",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open request to disable the Start button until every checklist item is done, because the checklist is 'not a strict restriction'; a Wikimedia Foundation experiment-platform engineer adds support in a comment. 0 thumbs-up, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7315",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise, cloud): hypothesis and description can be put on the checklist but users bypass it with 'Start Anyway'. 1 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2771",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: analysts accidentally start experiments because the 'start experiment' toggle is on by default when saving a rule. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4119",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-05",
+        "signal": "15 thumbs-up, the joint most-upvoted non-SDK issue I saw in the GrowthBook org: scope the pre-launch checklist per project. Closed September 2025 as shipped.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3704",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-02",
+        "signal": "Open, staff-filed: the checklist only applies to new experiments, not to experiment revisions or flag changes. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6811",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff discussion on whether starting an experiment should use the flag approval flow; closed with a note that the related tickets are now on the roadmap. 1 upvote, 2 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Six threads including a 15-thumbs-up issue, but most are relayed by vendor staff from enterprise customers; one direct user voice (Wikimedia).",
+    "small_team_relevance": "medium - the askers are enterprise platform teams; a small team has the same accidental-start risk but less process to enforce",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "Checked this round (docs, create-an-experiment): clicking Create Experiment starts it immediately; no draft state, checklist or approval step is mentioned. Change requests are paid-only and not documented for experiments (research/01).",
+    "competitor_solutions": "GrowthBook has a customisable pre-launch checklist (project-scoped since Sept 2025), custom hooks that can hard-block on self-hosted, an experiment-launch agent skill that pauses for QA and enforces the checklist, and experiment approval on its roadmap. FeatBit 6.0 lists 'experiment planning and run management'.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent builds the experiment config, runs its own checklist (hypothesis present, metric exists, variants keyed, warehouse connected, owner named) and posts the filled checklist for a person to approve; only then does it call create/start. Because Flagsmith's UI starts immediately, the gate has to live in the tool."
+  },
+  {
+    "id": "S3-02",
+    "title": "Experiment design standards are enforced by memory, not by the tool",
+    "problem": "An organisation agrees rules for experiments - one goal metric, a fixed statistics engine, a naming pattern for keys and metrics - but any user can override them when creating or editing an experiment. Templates pre-fill settings without locking them. Someone has to review experiments by eye to catch deviations.",
+    "who": "Experimentation leads at enterprise GrowthBook customers (staff-relayed). Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Templates that pre-fill but do not lock; regex validation on keys (shipped); manual review.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7317",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise): wants an org-level maximum of one goal metric, validated in UI and API. 1 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7316",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise): users override the org default statistics engine; wants admins to lock chosen experiment settings. 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4765",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: enforce a metric naming convention. 3 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6248",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-06",
+        "signal": "Staff-filed: enforce experiment key format by regex, as already possible for feature keys. Closed September 2026 (shipped). 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7556",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open, staff-filed: the AI 'Check hypothesis' button is missing when creating an experiment from a template or from a flag, so PMs get no feedback until the experiment exists. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Five recent issues, all staff-relayed or staff-filed and mostly from enterprise customers; no thumbs-up above 1.",
+    "small_team_relevance": "low - rule enforcement across many experimenters is an enterprise concern; a small team may still want a lint step",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "The create-an-experiment docs page (checked) shows name, hypothesis, flag, rollout, split and one primary metric; no org-level rules or templates are mentioned. Not checked further.",
+    "competitor_solutions": "GrowthBook: experiment templates, key regex validation, custom hooks (soft warnings and hard blockers in v2), an AI hypothesis check in some creation flows.",
+    "agent_addressable": "yes",
+    "agent_angle": "A lint step: the agent checks a proposed or existing Flagsmith experiment against a team rules file in the repo (naming, one primary metric, guardrail present, hypothesis format) and reports violations before launch. It reports on its own; a person decides whether to waive a rule."
+  },
+  {
+    "id": "S3-03",
+    "title": "Working out how long an experiment must run is guesswork",
+    "problem": "Before launch, a PM or analyst needs to know how many users and how many days a test needs to detect a given effect on a given metric. The available calculators are coarse (round to whole weeks, assume flat traffic) or missing, so people export SQL and compute it themselves, or skip the step and stop when the numbers look good.",
+    "who": "Analysts and PMs; one requester says their traffic depends heavily on day of week. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "External calculators, hand-written SQL plus spreadsheets or Python, or no planning at all.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2439",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-04",
+        "signal": "Open, user-filed: asks for a minimum elapsed time before results show because their traffic is day-of-week dependent and nothing should be analysed before a full week. 1 thumbs-up, 3 comments; maintainer agrees.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3136",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: wants fact-metric SQL exported because the real question is how long to run to detect X% on metric Y; a user commented in Nov 2025 that they have the same inconvenience. 2 thumbs-up, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4552",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open, maintainer-filed: the power calculator is 'too coarse' and tells you to run a full week even when a seventh of the traffic would do. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3713",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-02",
+        "signal": "Open, maintainer-filed: the calculator assumes a fixed flow of units although traffic is front-loaded in week one. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/184",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2021-12",
+        "signal": "Original power-calculator request; a user commented in May 2024 that their users want better power calculations inside the tool. Closed September 2024 when power shipped in alpha. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two user voices plus two maintainer admissions that the shipped calculator is inaccurate; low reaction counts.",
+    "small_team_relevance": "high - low-traffic teams are the ones for whom duration planning decides whether a test is worth running; no team size stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "No sample size or power calculator, planned duration or minimum run time in the docs (experimentation index and create-an-experiment pages checked this round; research/ideas/1 says the same).",
+    "competitor_solutions": "GrowthBook has a power calculator (including a warehouse-query-based one) and a target-MDE 'readiness' concept in its Experiment Decision Framework.",
+    "agent_addressable": "yes",
+    "agent_angle": "Given a flag, metric and minimum effect, the agent estimates baseline rate and weekly traffic (from Flagsmith exposure counts, evaluation data or the team's own warehouse), computes the required sample and a duration in whole weeks, and writes the plan into the experiment record. A person approves the plan; the agent later holds the close-out to it."
+  },
+  {
+    "id": "S3-04",
+    "title": "Stopping at the right moment needs someone to keep checking",
+    "problem": "Once a test is live, someone has to keep opening the results to see whether it has enough data, then remember to stop it. A fixed scheduled end date stops it regardless of whether the sample is sufficient, and no schedule at all means tests run on forgotten.",
+    "who": "Experiment owners; sources are staff-relayed GrowthBook customers and GrowthBook's own data scientists. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Calendar reminders, daily manual checks, a fixed end date.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7656",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open, filed by GrowthBook support staff relaying a customer: scheduled actions run at a fixed time without waiting for readiness, so teams 'manually check sample sufficiency and chase experiment stops'; asks for stop-when-ready with a maximum runtime. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4542",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open: schedule an end date; follow-up asks for 'stop after X days' and 'stop after X sample size' at creation; a maintainer notes the optional-stopping risk and says power and runtime should be coupled. 1 thumbs-up, 4 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7655",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open, staff-filed: the decision framework and scheduled auto-ship skip experiments that have only guardrail metrics. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three recent issues, all vendor-filed on behalf of customers; no direct user post found.",
+    "small_team_relevance": "high - a small team has nobody whose job is to watch running tests; not stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "No stopping rule, schedule or auto-stop; guidance is to keep collecting while inconclusive (research/ideas/1). Checked this round: results only update when someone clicks Refresh (at most once every 5 minutes), and ending is a manual End Experiment button (analyse-an-experiment page).",
+    "competitor_solutions": "GrowthBook has a schedule API for experiment start and end, an Experiment Decision Framework with ship/rollback recommendations and scheduled auto-ship; readiness-based stopping is requested, not shipped.",
+    "agent_addressable": "yes",
+    "agent_angle": "On a schedule the agent refreshes results and evaluates the stop rule agreed at launch (minimum days, planned sample, guardrails healthy). It does this on its own and stays silent until the rule is met or the maximum runtime passes, then proposes completion; a person approves the irreversible complete call."
+  },
+  {
+    "id": "S3-05",
+    "title": "Early or misread significance pushes people to call tests too soon",
+    "problem": "Stakeholders see green and red highlights, 'significant' emails or a winner label a couple of days into a test and want to ship. The team had agreed a runtime to cover weekly cycles, but the tool keeps announcing interim results, and readers over-weight a p-value threshold.",
+    "who": "Analysts and experimentation leads dealing with PMs and executives. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Telling people not to look for the first N days; turning alerts off globally; explaining results one by one.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7620",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: repeated significance emails while a test is still running confuse stakeholders even when a planned end date is set; asks to delay them until that date. 1 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4786",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-11",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: alerts fire for experiments two days old with a few thousand users; the team previously never looked at data in the first five days. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4654",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Open, user-filed: their users 'commonly over-index' on p <= 0.05, so they want to switch off green/red colour-coding org-wide. 3 thumbs-up, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2439",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-04",
+        "signal": "User wants results hidden until a minimum elapsed time has passed. 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two direct user requests and two staff-relayed ones, consistent with each other; small reaction counts.",
+    "small_team_relevance": "medium - founders and PMs at small companies peek too, but earlier rounds found small teams often shrug at rigour",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith withholds results until 50 identities and 5 conversions per variant, then shows Winning/Losing labels and a rollout banner at 95% at any time; the docs say peeking is safe; there is no minimum runtime (research/ideas/1).",
+    "competitor_solutions": "GrowthBook: sequential testing, minimum-data thresholds, an AI results summary that can flag premature stopping. Delaying alerts until the planned end date is requested, not shipped.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent is the reporting layer: it posts status in plain language ('day 3 of 14, too early to read') and withholds a verdict until the planned runtime and sample are reached. It reports on its own; the decision to stop early stays with a person."
+  },
+  {
+    "id": "S3-06",
+    "title": "An experiment that collects no data goes unnoticed, or alarms falsely",
+    "problem": "An engineer launches a test and the results stay empty: the tracking call never reaches the warehouse, a query silently returns zero rows, or a data source times out. Nobody is told for days. When a 'no data' alert does exist it fires on the first refresh, before data could have arrived, so people learn to ignore it.",
+    "who": "Engineers and analysts running tests; includes a first-time evaluator. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Opening the results page by hand; reading generated SQL; asking support.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6476",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open, user-filed: BigQuery jobs for single-region datasets return 0 rows with status succeeded, so experiments 'silently show no data' although exposures exist. 0 thumbs-up, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2168",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-02",
+        "signal": "User evaluating GrowthBook created a flag and started an experiment, saw no metric results, and did not know whether a data source was required. Closed after 2 days, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3353",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-11",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: wants a Slack notice when an experiment has run for 24 hours with no data. A 2026-09 triage note says a no-data warning event has since been added.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6575",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open, staff-filed: the no-data Slack warning fires on the first scheduled update after start and is 'usually a false alarm'; asks for a grace period. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5924",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: a customer hit Trino timeouts on experiment queries and was not alerted. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://docs.growthbook.io/kb/experiments/troubleshooting-experiments",
+        "source_type": "docs",
+        "vendor": "GrowthBook",
+        "date": "unknown",
+        "signal": "GrowthBook's troubleshooting page lists four causes of no or little traffic (tracking callback, missing hash attribute, segment or activation filters, assignment query), each checked by hand.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Two direct user reports, three staff-relayed requests and the vendor's own troubleshooting page describe the same failure.",
+    "small_team_relevance": "high - the first-time evaluator in #2168 is the small-team case; adds new evidence to already-known problem 6",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The Exposures panel shows enrolment over time, but nothing alerts; the SDK drops bad events silently and the managed warehouse can sit pending for hours (research/01, research/ideas/1). No notifications are mentioned on the run or analyse pages (checked), and results are computed only on a manual refresh.",
+    "competitor_solutions": "GrowthBook: Health tab, an experiment.warning webhook/Slack event with a no-data type (2026), an experiment-analyze agent skill that runs six data-quality checks first.",
+    "agent_addressable": "yes",
+    "agent_angle": "After launch the agent polls exposures and results on its own, distinguishes 'too early' from 'nothing is arriving', and when nothing arrives works through the known causes (events enabled, identity set, event name present in the warehouse event list, flush). It reports the likely cause; a person approves any pause."
+  },
+  {
+    "id": "S3-07",
+    "title": "Diagnosing a split or multiple-exposure warning is manual detective work",
+    "problem": "The tool warns that traffic is not splitting as configured or that users appear in several variants, and offers a list of possible causes. The engineer then has to compare assignment and tracking code paths, identifiers, cookies and redirects by hand, often by running the generated SQL in the warehouse.",
+    "who": "Engineers and analysts; several community threads are from teams running their first test. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Reading vendor troubleshooting docs, asking in the community Slack, building a controlled reproduction.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6386",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "A contributor built a controlled reproduction to learn why a redirect experiment tripped the SRM check (observed about 10.9/46.7/42.4 against a 10/45/45 design, with roughly 36% more units than Mixpanel counted). Closed after a week, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://docs.growthbook.io/kb/experiments/troubleshooting-experiments",
+        "source_type": "docs",
+        "vendor": "GrowthBook",
+        "date": "unknown",
+        "signal": "Vendor troubleshooting page lists five causes of SRM and two of multiple exposures, with manual steps that include running the generated SQL in your warehouse.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1205",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-04",
+        "signal": "User-filed request for a pre-exposure check to tell real effects from biased populations; closed 'Done' in September 2026. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://linen.growthbook.io/t/26727346/we-re-at-a-loss-facing-multiple-exposure-warning-no-srm-acro",
+        "source_type": "forum",
+        "vendor": "GrowthBook",
+        "date": "unknown",
+        "signal": "Community Slack archive thread whose title says the team is 'at a loss' over a multiple-exposure warning. Seen in search results only; the site returned 403/429.",
+        "first_hand": true,
+        "verified": false
+      },
+      {
+        "url": "https://linen.growthbook.io/t/16149773/i-am-running-my-first-test-in-production-and-am-starting-to-",
+        "source_type": "forum",
+        "vendor": "GrowthBook",
+        "date": "unknown",
+        "signal": "Community Slack archive thread from someone running their first production test, returned by a search for SRM and multiple-exposure problems. Seen in search results only.",
+        "first_hand": true,
+        "verified": false
+      },
+      {
+        "url": "https://linen.growthbook.io/t/16065095/hi-i-have-a-sample-ratio-mismatch-i-m-having-trouble-making-",
+        "source_type": "forum",
+        "vendor": "GrowthBook",
+        "date": "unknown",
+        "signal": "Community Slack archive thread from a user having trouble making sense of a sample ratio mismatch. Seen in search results only.",
+        "first_hand": true,
+        "verified": false
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One verified hands-on investigation and the vendor's own checklist; the many first-hand community threads could not be opened.",
+    "small_team_relevance": "medium - thread titles suggest first-time experimenters hit this, but those threads are unverified; adds new evidence to already-known problem 6",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith shows an SRM warning and excludes users seen in two variants, and lists four generic causes; no root-cause help and no breakdown by browser, country or device (research/ideas/1).",
+    "competitor_solutions": "GrowthBook: Health tab with traffic and activation breakdowns, exposure debugger, DevTools extension, a data-quality step in its agent skill. No vendor in this slice automates the diagnosis.",
+    "agent_addressable": "yes",
+    "agent_angle": "When the warning fires the agent gathers what it can on its own (configured split against observed, exposure curve, recent config changes, where in the code the flag is read and the event is sent) and ranks the usual causes with evidence for each. A person confirms the cause and approves a pause or restart."
+  },
+  {
+    "id": "S3-08",
+    "title": "Experiment and flag notifications cannot be tuned or acknowledged",
+    "problem": "A team pipes flag and experiment events into chat. Messages arrive for every flag and every change, in verbose form, and known-benign health warnings come back every day because they cannot be acknowledged. People either triage the same alerts repeatedly or stop reading the channel.",
+    "who": "Product and engineering teams using Slack or Teams notifications; one FeatBit team, GrowthBook customers via staff. Team size not stated.",
+    "frequency": "continuous",
+    "current_workaround": "Template hacks to drop unwanted webhooks, manual daily triage, muting the channel.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6282",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: the product team passes every unhealthy alert to developers each day and wants to acknowledge and silence a known one, rather than deleting warehouse rows or adding fake data. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5829",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: Slack messages are too verbose for environments with dozens of production flag changes a day; asks for one-line templates. 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/678",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2024-11",
+        "signal": "User-filed: webhooks fire for all flags, so to notify a Teams channel about one flag they wrote a Handlebars conditional that emits an empty body for the rest. Closed after a fix they contributed. 6 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6575",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open, staff-filed: the no-data warning fires before data could exist and is usually a false alarm.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Four threads across two vendors, one direct user with a concrete workaround; the rest staff-relayed.",
+    "small_team_relevance": "medium - a small team with one shared channel feels noise quickly; not stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "FeatBit"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "The four experimentation docs pages opened this round (index, create, run, analyse) mention no experiment notifications at all. Flag-change webhooks and a Slack integration exist; how far they can be filtered was not checked.",
+    "competitor_solutions": "GrowthBook's Slack app (beta, v5.1) has project and experiment filters and event cards; its experiment.warning webhook covers srm, multiple-exposures, no-data and (since July 2026) underpowered. FeatBit added webhook scoping.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent sits between Flagsmith and the channel: it reads state on a schedule or from webhooks, drops repeats and acknowledged items, groups the rest into one short message, and only pings a person when action is needed. Acknowledging or muting an alert is the human step."
+  },
+  {
+    "id": "S3-09",
+    "title": "Metric definitions break silently when warehouse columns are wrong or change",
+    "problem": "An analyst defines a metric on a warehouse table and the sample rows look right, but the analysis returns nothing because a column has the wrong type, or it worked until someone renamed a column upstream. The generated SQL is long, the error is generic, and the fault is hard to trace back to the definition.",
+    "who": "Analysts and data engineers; sources are GrowthBook support staff describing frequent customer cases, plus one direct user. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Reading generated SQL, running it by hand in the warehouse, asking vendor support.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6096",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-06",
+        "signal": "Open, support-staff-filed: 'We frequently see' required columns such as timestamp given the wrong type, which makes all related queries fail and is hard to trace. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4566",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (large enterprise): fact table sample data looked correct but metrics returned no data because a non-timestamp column was used as the timestamp. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6604",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open, staff-filed: renamed columns in the underlying table are not detected; metrics and filters must be fixed by hand through the API. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1198",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-04",
+        "signal": "Open, maintainer-filed: SQL failures surface as a generic 'operation failed' message instead of the engine's error. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4225",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-06",
+        "signal": "Open, user-filed: an activation metric's user filter was ignored, which the user says 'has broken all analysis'. 6 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Support staff say it is frequent and file repeated issues; only one direct user report.",
+    "small_team_relevance": "medium - any team with a self-managed warehouse can hit it; severity grows with the number of metrics",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith metrics are defined on event names, not SQL, so this exact failure is rarer; the analogue is an event name or identifier that does not match, which fails silently (research/01 Part B item 6). Schema checks on a bring-your-own warehouse were not checked.",
+    "competitor_solutions": "GrowthBook v5.2 redesigned metric creation to 'preview and verify the result before you save'; type checks and rename detection are open requests.",
+    "agent_addressable": "yes",
+    "agent_angle": "Before launch and on a schedule the agent checks each metric an experiment uses against what the warehouse actually holds (event name present, recent rows, identifier joins to exposures) and reports the specific mismatch. It runs on its own; fixing a metric definition is proposed for approval."
+  },
+  {
+    "id": "S3-10",
+    "title": "A first experiment stalls on warehouse and assignment wiring",
+    "problem": "A team that wants to run its first A/B test has to connect a data source, understand that an assignment query was auto-generated and may need editing, and match the randomisation attribute to an identifier in the data. Until that is right, results are empty and errors are unclear. Teams that only want flags are pushed into the same setup.",
+    "who": "New adopters, including flag-only teams and evaluators. Team size not stated; the vendor describes it as the main onboarding friction.",
+    "frequency": "one-off",
+    "current_workaround": "Reading docs, trial and error, vendor support, or using a vendor-managed warehouse.",
+    "category": "migration-onboarding",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/releases/tag/v5.2.0",
+        "source_type": "changelog",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Release notes say connecting a warehouse and configuring queries 'has always been a huge point of friction' in onboarding, and that the flow was redesigned from scratch.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1288",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-05",
+        "signal": "Open, staff-filed: after adding a data source 'many users are unaware' the assignment query is editable and may need editing to match their data. 4 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1943",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-12",
+        "signal": "Maintainer-filed: an experiment created from a flag rule has no assignment query selected, which shows up as unclear errors every time. 3 comments; a 2026-09 note says it was later built.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2168",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-02",
+        "signal": "First-time user ran an experiment with no data source connected and could not tell whether one was required.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/58",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open, user-filed: the MCP create_feature_flag tool fails with a 'no data source or assignment query' error in an org that uses GrowthBook only for flags. 1 thumbs-up, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "The vendor states it outright in release notes, and two direct users plus two staff issues describe the same wall.",
+    "small_team_relevance": "high - first-experiment setup is exactly the small-team moment",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith's managed warehouse removes the SQL wiring and an official coding-agent prompt walks through setup, but the warehouse can stay pending for hours after the first event and self-hosted SDKs send events to Cloud by default (research/01).",
+    "competitor_solutions": "GrowthBook: managed warehouse, redesigned data-source flow (v5.2), a gb-setup agent skill. FeatBit 6.0 rebuilt experimentation with one fewer service to run.",
+    "agent_addressable": "yes",
+    "agent_angle": "A setup agent that verifies each link as it goes (warehouse connected, test event visible, identity matches) instead of only issuing the create calls. This overlaps Flagsmith's own agent prompt and the organisers' starter idea, so the new part would be verification, not creation."
+  },
+  {
+    "id": "S3-11",
+    "title": "Experiment shows as running but the flag does not serve it",
+    "problem": "An experiment is marked as running, yet some or all users never receive the variants: the flag's project is not attached to the SDK connection, variants added after linking never reached the flag rule, or linked draft changes were discarded. The UI gives no sign, and the first clue is thin or lopsided data.",
+    "who": "Engineers and analysts setting up flag-backed experiments; staff-relayed GrowthBook customers. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Manual QA in each environment; checking the SDK payload by hand; vendor support.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3616",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-02",
+        "signal": "Open, support-staff-filed after a troubleshooting case: an experiment sat in a project not linked to the SDK connection, so it was never delivered; asks GrowthBook to detect experiments filtered out of the SDK payload. 5 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4856",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-11",
+        "signal": "Open bug; filed by GrowthBook support staff relaying a customer: two variants added after the flag was linked were never added to the rule although the UI showed them. 2 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6542",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open bug, staff-filed: when linking many flags to one experiment, draft revisions were discarded from the 9th flag on (the experiment had 16). 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3613",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-02",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: linking an existing flag to an experiment forces the rule into all environments, to be undone afterwards. 5 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/29",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-01",
+        "signal": "Open, posted by a GrowthBook staff account in a user's words: someone automating experiment setup through the MCP server needs one experiment rule per environment so test engineers can validate in production behind a test-user condition. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Five threads describe distinct ways the served config drifts from the experiment, but four are vendor-filed.",
+    "small_team_relevance": "medium - not stated; a small team without QA would notice late",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Flagsmith ties one experiment to one multivariate flag and locks the flag while it runs, which closes some of these paths. Whether anything checks SDK-side delivery was not checked. An open Flagsmith issue (#8766, title only) says edits to multivariate features in live experiments are not fully restricted.",
+    "competitor_solutions": "GrowthBook: DevTools browser extension, feature simulator, 'Feature Diagnostics' (v4.3) to inspect real flag usage from the warehouse; its launch skill pauses for QA. None verifies delivery automatically.",
+    "agent_addressable": "yes",
+    "agent_angle": "Before start the agent evaluates the flag for a batch of synthetic identities in the target environment (CLI evaluate or an SDK) and checks every variant comes back in about the configured share. It runs on its own in a non-production or test-user scope; a person approves the launch on the evidence."
+  },
+  {
+    "id": "S3-12",
+    "title": "Changing a running experiment means losing data or biasing it",
+    "problem": "Mid-test, a team wants to drop a losing arm, move a little traffic, or add a new variant. The tool either forces a new phase that re-randomises everyone, or makes the change possible only through an advanced path with bias warnings. People are unsure which route is safe and often duplicate the whole experiment instead.",
+    "who": "Experiment owners, including a self-described beginner and teams running long multi-arm tests. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Start a new phase and discard earlier data; duplicate the experiment; ask maintainers.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6730",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "User-filed: moving 1% of traffic between two variants reshuffles users in all variants, 'causing difficult in analytics'. Closed; maintainer says keeping the phase is deliberately hard because it biases results. 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5257",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-02",
+        "signal": "Open, user-filed: wants to add, remove or modify variants at a new phase without duplicating, because duplication loses flag links and needs manual re-linking. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4918",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-12",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: a 4-arm test at 8% traffic where the owner wants to kill two arms without re-randomising. 4 comments; a maintainer says it is on the roadmap.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/711",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-11",
+        "signal": "User new to A/B testing asks the recommended way to test a second variant after the first lost: new flag, new phase or edit in place. Closed with two maintainer answers.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6821",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff 'Ideas' thread lists changing variations on a long-running experiment without re-randomisation among the candidate next changes. 2 upvotes, 3 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Three direct users over four years ask the same question, and the vendor has it on the roadmap.",
+    "small_team_relevance": "medium - the beginner in #711 is a small-team profile; the multi-arm cases are larger programmes",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The flag is locked while an experiment runs; only the rollout percentage can be edited, with a warning that it 'can affect the statistical validity' (run-an-experiment page, checked). One active experiment per flag; changing variants mid-run is not described.",
+    "competitor_solutions": "GrowthBook: phases with optional re-randomisation, a 'Make Changes' flow with warnings, sticky bucketing. No vendor in this slice offers a guided safe path.",
+    "agent_addressable": "maybe",
+    "agent_angle": "The agent explains what each option does to the data and scripts the safe one: complete the current experiment with a recorded reason, create a follow-up with the new variants and the same metric, and start it. It prepares everything on its own; a person approves both the completion and the new start."
+  },
+  {
+    "id": "S3-13",
+    "title": "Re-running or cloning an experiment means rebuilding it by hand",
+    "problem": "A team wants to run a follow-up test with the same flag, targeting and metrics. Duplicating copies only part of the setup, so linked flags, targeting conditions and template settings are re-entered manually each time.",
+    "who": "Experiment owners running iterative tests. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Duplicate, then re-link flags and re-enter targeting by hand; keep a checklist of what gets lost.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2715",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-07",
+        "signal": "Open, user-filed: duplicating an experiment drops flags and attribute targeting; the user calls redoing it by hand very time-consuming. 3 thumbs-up, 5 comments; a 2025 comment says targeting now copies but flags still do not.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5257",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-02",
+        "signal": "User notes duplication does not link the experiment to its flags and needs manual re-linking. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3916",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-04",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: templates only work in the 'create new' flow, not when importing an experiment. 2 thumbs-up, 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3259",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-11",
+        "signal": "Request to make the experiment template editable; closed. 2 thumbs-up, 1 comment (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One clear first-hand complaint with 3 thumbs-up, echoed by a second user; the rest are template requests.",
+    "small_team_relevance": "high - iterating on one flag with follow-up tests is how small teams experiment; not stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "No duplicate, clone or template is mentioned on the create-an-experiment page (checked this round).",
+    "competitor_solutions": "GrowthBook has experiment templates and a partial duplicate. Its launch agent skill can pick a template.",
+    "agent_addressable": "yes",
+    "agent_angle": "Given a finished experiment, the agent reads its configuration through the API and prepares the follow-up: new variant on the flag, same metric and split, new hypothesis drafted from the last result. It prepares on its own; a person approves before anything is created or started."
+  },
+  {
+    "id": "S3-14",
+    "title": "After a winner is declared, the rollout rule and flag linger",
+    "problem": "When a test ends, the winning variant is served through a temporary rollout rule on the flag. The experiment moves to a 'stopped' list, the rule keeps serving everyone, and nobody is prompted to turn it into a permanent change and remove the flag from code. Finding these leftovers means searching or tagging by hand.",
+    "who": "Engineers and PMs responsible for flag hygiene. Team size not stated; one commenter is an enterprise customer.",
+    "frequency": "per experiment",
+    "current_workaround": "Manual tags, periodic sweeps of the stopped list, polling an API for stale flags and creating tickets.",
+    "category": "lifecycle-cleanup",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6236",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-06",
+        "signal": "Open, user-filed: experiments stopped with a temporary rollout sit in the Stopped tab although they still send 100% of traffic to one variant; asks for a separate tab so teams can track what needs cleaning up. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3069",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: no 'has rollout' search field for experiments, so the workaround is tagging, described as error-prone. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2051",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-01",
+        "signal": "Open, 7 thumbs-up, 4 comments: wants a stale notification because the dashboard must be checked from memory; a 2025 commenter wants to auto-create Jira cleanup tickets; a Nov 2026 staff note says an enterprise customer polls the API instead.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/skills/tree/HEAD/skills/experiments/references",
+        "source_type": "repo",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "GrowthBook's experiment-stop agent skill carries a guardrail to always remind the user about the linked flag, because stopping does not remove the experiment rule.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Adds two new threads (#6236, #3069) to an already-known problem; the 7-thumbs-up issue was already in round 1.",
+    "small_team_relevance": "medium - earlier rounds found small teams shrug at flag debt; the per-experiment leftover is more concrete than debt in general",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Completing an experiment sets the flag to control, a variant or disabled. Removing the flag from code afterwards is manual; a GitHub cleanup-issue endpoint and (paid) stale tag exist (research/01).",
+    "competitor_solutions": "GrowthBook: stale detection has a rule for flags whose only live rule is a released variation of an experiment stopped over 30 days ago; a flag-cleanup agent skill exists. Neither removes code.",
+    "agent_addressable": "yes",
+    "agent_angle": "On completion the agent opens the follow-up on its own: an issue or draft PR that inlines the winning value at each code reference, and a reminder with a date. A person reviews and merges the PR; the agent never deletes the flag itself."
+  },
+  {
+    "id": "S3-15",
+    "title": "The decision record at close-out is optional, scattered or skipped",
+    "problem": "When an experiment is stopped, the reason and the learning are meant to be written down. The reason field is optional and hard to find later, custom fields are not shown in the stop flow so they are forgotten, the available outcome labels do not fit ('needs analysis', 'neutral'), and scheduled stops write a canned note. Months later nobody can say why a test ended the way it did.",
+    "who": "PMs, analysts and experimentation leads. Sources include two direct users and several staff-relayed enterprise requests.",
+    "frequency": "per experiment",
+    "current_workaround": "A separate doc or wiki page; custom hooks on self-hosted GrowthBook to force a reason; asking whoever ran the test.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7503",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open, user-filed: custom fields are not shown when stopping an experiment, which 'often leads to forgotten and missing information'. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3382",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Open, user-filed: analysts need a day after stopping to form a recommendation and do not know which conclusion to pick; asks for an 'In Evaluation' option. 1 thumbs-up, 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6529",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open, staff-filed: org setting to make the stop reason required, for documentation and governance; today only possible through a custom hook on self-hosted. 3 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3690",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-02",
+        "signal": "Open, support-staff-filed: the stop reason is only visible under Edit Phases, so it is effectively never seen. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7557",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open, staff-filed: experiments stopped on schedule get a fixed note; a PM must open the stop dialog by hand to get the AI results summary. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4265",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (large enterprise): 'Inconclusive' is confusing for well-powered tests with balanced results; asks for a 'Neutral' status. 5 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Six threads over two years, two from direct users, all about the same step.",
+    "small_team_relevance": "medium - a small team loses the knowledge when the one person who ran the test moves on; not stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "A hypothesis field exists at creation (create-an-experiment page, checked). No readout, notes or reason at completion is documented: the analyse page (checked) describes only an End Experiment button, after which results are frozen and the flag unlocks (see also research/ideas/1).",
+    "competitor_solutions": "GrowthBook: stop dialog with conclusion and analysis text, AI results summary, custom fields, 'Saved Learnings' (v5.1). FeatBit 6.0 lists 'recording experiment decisions and learnings'.",
+    "agent_addressable": "yes",
+    "agent_angle": "At close-out the agent drafts the record on its own from the hypothesis, the plan and the final results: what was tested, what happened, what was decided and why, with the numbers frozen. A person edits and signs it before the agent calls complete, and the record is stored somewhere durable (PR, issue or doc)."
+  },
+  {
+    "id": "S3-16",
+    "title": "People outside the tool only see results when someone hand-reports them",
+    "problem": "Executives and colleagues without an account want to know how tests are going. Someone screenshots the results page into a weekly update, or the information simply does not travel.",
+    "who": "Analysts and PMs reporting to executives; one commenter cites their CEO. Team size not stated.",
+    "frequency": "weekly",
+    "current_workaround": "Screenshots, manual weekly summaries, a shared screen in the office.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/307",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-04",
+        "signal": "Open since April 2022, 5 comments: one user says reviewers without accounts need a daily or weekly report; another says their CEO lacks time to browse the platform but wants to stay in touch. A maintainer said in 2026-09 that summaries are coming in the Slack app.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2302",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-03",
+        "signal": "Open, user-filed: wants an overview of selected or running experiments to show on a monitor near the coffee machine. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/7085",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Slack app beta announcement lists daily/weekly/monthly digests as not yet in the beta. 3 upvotes, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6822",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread on when GrowthBook should notify people lists a results digest as an open option. 1 upvote.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two first-hand voices four and two years old, and the vendor still lists digests as unshipped.",
+    "small_team_relevance": "high - the CEO-wants-a-summary case is typical of a small company",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "None of the four experimentation docs pages opened this round (index, create, run, analyse) mentions a digest, sharing with non-users or notifications. Not checked in the product itself.",
+    "competitor_solutions": "GrowthBook: Slack app (beta) with experiment event cards and an @GrowthBook assistant; digests planned; public shareable reports.",
+    "agent_addressable": "yes",
+    "agent_angle": "A scheduled agent reads all running and recently finished experiments and posts one short digest to chat or email. Fully autonomous and read-only; no approval needed except for who receives it."
+  },
+  {
+    "id": "S3-17",
+    "title": "Getting experiment results out for independent analysis is awkward",
+    "problem": "Data teams want experiment results and metadata in their own warehouse, notebooks or BI tool, to combine with other data or to check the maths. Write-back is missing, some results are not exposed through the API, and exported notebooks break.",
+    "who": "Data scientists and analysts. Sources include several users and an enterprise customer.",
+    "frequency": "per experiment",
+    "current_workaround": "Polling the REST API with scripts, CSV export, re-deriving results from raw data.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/70",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2021-08",
+        "signal": "Open since 2021, 5 comments: write experiments and results back to a SQL data source; users added +1 comments in 2023, 2024 and 2025.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3089",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open: expose impact analysis results through the API; a user explains they want the scaled impact of a sales metric for their own reporting. 2 thumbs-up, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7642",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open bug, user-filed: notebooks downloaded from GrowthBook fail against the stats package on PyPI because the package version was never bumped. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5544",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-03",
+        "signal": "Open, staff-filed for a named enterprise customer: teams need results and metadata outside the tool; write back to Snowflake. 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5812",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise): export an experiment's audit history for meta-analysis of usage. 2 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6831",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread asking whether to invest in results write-back or more connectors. 2 upvotes, 1 comment.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "A five-year-old open request with repeated +1 comments and several related asks; reaction counts are small.",
+    "small_team_relevance": "low - needs a data team; small teams rarely have a second analysis stack",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "A results endpoint returns JSON, but its payload is undocumented and the spec declares the wrong schema (research/00, research/ideas/1). No export, notebook or write-back is mentioned on the analyse page (checked).",
+    "competitor_solutions": "GrowthBook: REST API for results and snapshots, Jupyter notebook export, CSV; write-back still open.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A scheduled job that pulls each experiment's results through the API and appends them to a sheet or warehouse table in a stable shape. Little judgement is involved, so this is a script more than an agent."
+  },
+  {
+    "id": "S3-18",
+    "title": "No overview of what experiments ran, won and taught",
+    "problem": "A product lead wants to see how many tests finished, which ones won, by how much, and what the team learned. The list view shows status only, so they export the list and build the overview elsewhere, and past learnings are not reused when planning new tests.",
+    "who": "Heads of product or growth, analysts. Team size not stated.",
+    "frequency": "weekly",
+    "current_workaround": "Export to CSV or pull from the API and analyse in a spreadsheet or BI tool; a wiki of past tests.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/607",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-10",
+        "signal": "Open, user-filed: the management dashboard is so basic they leave the tool to count experiments; wants finished experiments, time filters and project filters. 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1109",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-03",
+        "signal": "User-filed: export the experiment list (name, project, owner, dates, conclusion) to CSV for analytics. Closed with REST API workarounds.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2850",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-08",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: 'keeping track of experiments that has won' is a challenge; wants to sort by biggest win for idea inspiration. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1132",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-04",
+        "signal": "User-filed: a timeline of experiments with hypothesis and decision visible. Closed June 2025 after a timeline view shipped. 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1485",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-07",
+        "signal": "User-filed: show a key metric's result in the experiment list so analysts need not click into each one. Closed 2024. 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/releases/tag/v5.1.0",
+        "source_type": "changelog",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "v5.1 shipped 'Saved Learnings', including an agent that scans past tests to draft them.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Four direct user requests over several years, some since shipped by the vendor.",
+    "small_team_relevance": "medium - matters once a team has run a dozen tests; not stated in the sources",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "An experiments list endpoint exists per environment (research/01). No programme view, archive of past experiments or learnings feature is mentioned on the four docs pages opened (including analyse); not checked in the UI.",
+    "competitor_solutions": "GrowthBook: experiment timeline, metric-level experiment lists, scaled impact, Saved Learnings with an agent (v5.1), dashboards. FeatBit 6.0: recorded decisions and learnings.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent keeps a learnings log: after each completion it adds one entry (hypothesis, outcome, effect size, decision) and can answer 'what have we tried on checkout?'. It writes on its own; people correct entries."
+  },
+  {
+    "id": "S3-19",
+    "title": "Automation cannot write its findings back onto the experiment",
+    "problem": "A team runs extra analysis in its own pipeline or with an agent and wants the output to appear on the experiment where colleagues look. Comments can only be added through the UI, so the output lives in a separate place.",
+    "who": "Data engineers and teams building workflows around webhooks or agents. One direct user, one enterprise customer via staff.",
+    "frequency": "per experiment",
+    "current_workaround": "Paste by hand; link to an external doc.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4687",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Open, user-filed: runs extra processing from a webhook and wants to post graphics into the experiment's comment section through the back end. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6478",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise): no way to post or manage experiment comments through API or MCP. 3 comments; a community PR was opened for the API half.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6822",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread notes that comments via REST or MCP have been 'asked three times' (#3799, #4687, #6478).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three separate requests acknowledged by the vendor, one from a direct user; no reactions.",
+    "small_team_relevance": "low - it needs a team that already automates analysis; unknown for small teams",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked. No comment or note endpoint for experiments appears in the endpoint list in research/01; a hypothesis field exists.",
+    "competitor_solutions": "None shipped in this slice at the time of the issues; GrowthBook has a community PR in progress.",
+    "agent_addressable": "yes",
+    "agent_angle": "This is a design constraint for any Flagsmith agent: decide where its briefs live. With no comment field, the agent can attach a linked GitHub issue or PR to the flag, or keep a record file in the repo, so its output is findable from the flag."
+  },
+  {
+    "id": "S3-20",
+    "title": "Parallel experiments may interfere, and nobody checks",
+    "problem": "A team runs several tests at once in different parts of the product. Exclusion groups exist but are awkward to plan (drafts invisible, slots not released), and where tests are allowed to overlap nothing tells the team whether they are affecting the same metrics.",
+    "who": "Teams running many concurrent tests; staff-relayed customer plus two direct bug reporters. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "A shared calendar or spreadsheet of running tests; manual namespace bookkeeping; hoping interactions are small.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3817",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-03",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: they frequently run parallel tests in different product areas and want automatic alerts when tests interact. 2 comments, one a Nov 2026 user suggesting a cross-tab check.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1799",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-10",
+        "signal": "Open bug, user-filed: a namespace slot was not released when its experiment stopped. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4246",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-07",
+        "signal": "Open, maintainer-filed: namespaces do not show draft experiments, so planned allocation is invisible. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/54",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2021-08",
+        "signal": "Original request for mutually exclusive experiments, shipped as namespaces in 2021. 2 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One staff-relayed request for detection plus bookkeeping bugs; no strong direct demand.",
+    "small_team_relevance": "low - needs several concurrent tests; though low-traffic teams are the ones who must overlap tests",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "The docs say only that a flag can be in one active experiment at a time (create-an-experiment page, checked); no exclusion groups or interaction check across flags.",
+    "competitor_solutions": "GrowthBook: namespaces for mutual exclusion. FeatBit 6.0: 'experiment layers'. No vendor in this slice detects interactions.",
+    "agent_addressable": "maybe",
+    "agent_angle": "Before a launch the agent lists experiments already running in the environment and flags shared metrics or overlapping audiences. A statistical interaction check needs raw exposures, which Flagsmith's API does not return, so the autonomous part is the overlap warning."
+  },
+  {
+    "id": "S3-21",
+    "title": "Contradictory or unreachable targeting rules are hard to spot by eye",
+    "problem": "As rules accumulate on a flag, one rule can shadow or contradict another (a rule for one country sitting under a rule that already includes it). With several attributes involved, reviewing the order by hand is unreliable.",
+    "who": "Engineers and PMs managing flags with many rules; one large enterprise customer via staff.",
+    "frequency": "per flag",
+    "current_workaround": "Manual review; a simulator, which has gaps.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4501",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (large enterprise): the platform allows overlapping rules, which is hard to review manually once several attributes are used. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4508",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open bug, maintainer-filed: the feature simulator does not take prerequisites (and so holdouts) into account. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7109",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Closed bug: a false-positive rule-conflict warning, which shows conflict detection now exists and can be wrong. 3 comments (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "One staff-relayed request and two related bugs; no direct user voice.",
+    "small_team_relevance": "low - a small team's flags rarely carry enough rules; unknown",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith warns about shadowed segment overrides.",
+    "competitor_solutions": "GrowthBook now warns about rule conflicts (a bug about a false positive was fixed in 2026) and has a simulator.",
+    "agent_addressable": "yes",
+    "agent_angle": "A read-only reviewer: the agent loads a flag's segment overrides in priority order for an environment, reports overrides that can never match or that contradict an earlier one, and suggests a reorder. Changes go through a person."
+  },
+  {
+    "id": "S3-22",
+    "title": "Release-validation ('do no harm') tests are not first-class",
+    "problem": "A team wants to ramp a change gradually and only confirm it does not hurt guardrail metrics, rather than prove a win. Decision automation expects a goal metric, experiments cannot ramp on a schedule, and rollout schedules themselves can misbehave.",
+    "who": "Engineering teams validating releases; enterprise customers via staff, plus GO Feature Flag users.",
+    "frequency": "per release",
+    "current_workaround": "Run it as a normal A/B test with a dummy goal metric; step the percentage by hand.",
+    "category": "rollout-release",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7655",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "Open, staff-filed: release-validation experiments use guardrails without goal metrics, and the decision framework and auto-ship skip them; asks that thin evidence not be read as no harm.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5861",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: can an experiment ramp up to its 50/50 split on a schedule? 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4807",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-11",
+        "signal": "Staff-filed for a large enterprise: ramp traffic automatically over about 60 minutes to help autoscaling. Closed September 2026.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/4630",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-01",
+        "signal": "Bug: a progressive rollout kept increasing its percentage past the configured end date. 2 thumbs-up. Closed in three days.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Recent and consistent, but all vendor-filed; adds to already-known problem 5 (babysitting a rollout).",
+    "small_team_relevance": "medium - earlier rounds found SREs prefer canary deploys; small teams without that tooling lean on flags",
+    "vendors_affected": [
+      "GrowthBook",
+      "GO Feature Flag",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Metrics can carry a 'should not increase' or 'should not decrease' direction, and the rollout percentage can be edited. No ramp schedule on experiments; release pipelines are paid (research/01).",
+    "competitor_solutions": "GrowthBook: Safe Rollouts with guardrails and ramp schedules, also through its REST API. GO Feature Flag: progressive and scheduled rollouts in the flag file.",
+    "agent_addressable": "yes",
+    "agent_angle": "The rollout-ramp idea already in the shortlist: the agent steps exposure up a ladder, reads the guardrail after each soak, and states the smallest harm it could have detected. Every increase and any rollback is approved by a person."
+  },
+  {
+    "id": "S3-23",
+    "title": "Finished experiments' results can vanish when data ages out",
+    "problem": "An organisation with a data retention limit finds that refreshing a finished experiment after the underlying rows have been deleted replaces the stored results with nothing. The results of old tests are only as durable as the raw data.",
+    "who": "The Wikimedia experiment platform team (90-day retention); one customer via staff.",
+    "frequency": "per experiment",
+    "current_workaround": "Avoid clicking update on old experiments; screenshot results.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3752",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-03",
+        "signal": "Open, 4 comments: asks to disable 'Update' on stopped experiments; a Wikimedia analyst says it is 'super important' because of a 90-day retention policy; maintainers suggest locking results a week or two after stop.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "A single thread, though with a named first-hand organisation.",
+    "small_team_relevance": "low - the one voice is a large organisation; unknown for small teams",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "exists",
+    "flagsmith_note": "Checked this round: the analyse page says that on End Experiment 'Results are frozen as final and the flag is unlocked'. While running, results are computed on request.",
+    "competitor_solutions": "GrowthBook has an org setting that freezes results for stopped experiments (referenced in its agent skill).",
+    "agent_addressable": "yes",
+    "agent_angle": "Covered by the close-out record: the agent stores the final numbers in the decision record at completion, so they survive later data deletion."
+  },
+  {
+    "id": "S3-24",
+    "title": "Scripted updates silently wipe or reject experiment and flag configuration",
+    "problem": "A developer automates a small change through the REST API - add a metric, prepend a rule - using the natural read-modify-write pattern. The call either resets unrelated settings to defaults without an error, or starts failing after a schema change. The damage is found later, on a live experiment.",
+    "who": "Developers and data engineers automating against the API; agent builders. Team size not stated.",
+    "frequency": "per release",
+    "current_workaround": "Hand-built payloads that omit risky keys; re-reading after every write; pinning versions.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6258",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "User-filed, 15 comments: a POST to update analysis metrics silently reset an experiment's targeting and split to defaults; maintainers reproduced and fixed it. Closed in a week.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7304",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open, user-filed: their GET, modify, POST workflow on a feature 'worked until a few weeks ago' and now fails on keys the API itself returns. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/cli/issues/18",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "One of about 20 issues opened in July 2026 on GrowthBook's new CLI: agent mode is not detected under Claude Code (title only; 0 comments).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith/issues/7679",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2026-06",
+        "signal": "Open: Flagsmith's OpenAPI schema does not match live responses, breaking strict output validation. 2 thumbs-up (title and counts only; already noted in research/01).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two detailed first-hand reports of real breakage on one vendor, and the same class of defect is on file for Flagsmith.",
+    "small_team_relevance": "high - a team building an agent on any of these APIs hits this directly",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Same class of risk: the OpenAPI schema mismatch (#7679) and an undocumented experiment results payload (research/00). The CLI documents no dry-run flag (research/01).",
+    "competitor_solutions": "GrowthBook v5.2 'Agent API keys' restrict what agents may do and add a human-in-the-loop mode in which risky changes wait for approval in the UI.",
+    "agent_addressable": "yes",
+    "agent_angle": "A rule for the agent's own design, and a possible tool: every write is preceded by a snapshot and followed by a read-back and diff, and the agent stops and reports if anything other than the intended field changed. The diff is what the person approves."
+  },
+  {
+    "id": "S3-25",
+    "title": "Agents cannot finish experiment setup end to end through MCP",
+    "problem": "Someone automating experiment setup with a coding agent gets most of the way, then has to fall back to the UI: the MCP tools cannot set targeting, create rules per environment, work in a flag-only org, or return the metric definitions the agent needs. Install instructions also drift from the client they describe.",
+    "who": "Developers using Cursor or Claude Code with a vendor MCP server. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Finish in the UI or call the REST API directly.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/56",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open, staff-filed: targeting cannot be configured when creating an experiment through MCP, which 'requires users to fall back to the UI or API'. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/29",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-01",
+        "signal": "Open, posted by a GrowthBook staff account in a user's words: someone automating experiment setup with agents cannot create one experiment rule per environment. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/58",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-05",
+        "signal": "Open, user-filed: create_feature_flag fails in an org with no data source. 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/75",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Open, user-filed: get_metrics returns only name and link, not the fact table or SQL needed for analysis. 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6287",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open, user-filed: the documented MCP install commands for Claude Code did not work; staff reproduced it. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6196",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-06",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer (enterprise): holdouts can only be managed in the UI, not the API. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Six small issues from several users within a year, each about a different missing step.",
+    "small_team_relevance": "high - agent-driven setup is how a small team without an experimentation specialist would start",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith's MCP server can create and read experiments and metrics but cannot start, pause, complete, change rollout or refresh results; those need the REST API or the CLI's generic api command (research/01).",
+    "competitor_solutions": "GrowthBook MCP 2.0 (four tools plus about 30 skills, hosted with OAuth), Agent API keys with human-in-the-loop (v5.2). FeatBit 6.0: MCP for experiments. OpenFeature has an MCP server.",
+    "agent_addressable": "yes",
+    "agent_angle": "The tool closes the gap by combining MCP with the CLI's api command for the missing lifecycle calls, and wraps each state-changing call in an approval."
+  },
+  {
+    "id": "S3-26",
+    "title": "Generated flag types go stale and keep archived flags in code",
+    "problem": "A developer generates TypeScript types from the flag platform so flag names and value shapes are checked at compile time. The generator includes archived flags and flags from other projects, and does not always pick up schema changes, so the types neither reveal dead flags nor reject wrong ones. Cleanup by archiving does nothing visible in the codebase.",
+    "who": "Front-end and full-stack developers using a CLI code generator. Team size not stated; several individual developers.",
+    "frequency": "per flag",
+    "current_workaround": "Hand-maintained constants; post-processing the generated file; a fork of the CLI.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook-cli/issues/43",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-03",
+        "signal": "Open since March 2024 with 15 thumbs-up (joint highest non-SDK count I saw in the GrowthBook org), 3 comments: filter archived flags out of generated types, or mark them deprecated; a contributor's PR has waited months; a 2026 commenter notes archiving is the suggested cleanup route but archived flags are still generated.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-cli/issues/45",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Open, 3 comments: the documented project filter for generate-types did not exist in the released CLI; a second user says it makes projects a pain because unrelated flag keys are accepted.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3443",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Open bug; filed by GrowthBook support staff relaying a customer: updating a flag's JSON schema is not reflected in generated types. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1729",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-10",
+        "signal": "Open bug, user-filed: auto-generated types do not work with the React value hook for JSON flags. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/cli/issues/32",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2024-10",
+        "signal": "Open tracking issue by a maintainer: hard-coded flag strings are tedious and error-prone; typed accessors generated from a manifest are the stated goal of the OpenFeature CLI.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/cli/issues/164",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-09",
+        "signal": "Open, 2 thumbs-up, 6 comments: generated accessor names do not follow language conventions; wants an override.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "A 15-thumbs-up issue open for more than two years with repeated user comments, plus matching demand in the OpenFeature CLI.",
+    "small_team_relevance": "high - type generation is a solo-developer habit and the complaints come from individual developers",
+    "vendors_affected": [
+      "GrowthBook",
+      "OpenFeature",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "The Flagsmith CLI v2 command list has no type-generation command (research/01 A2). A flagsmith-cli issue proposes publishing a JSON schema for flagsmith.json (#107, title only).",
+    "competitor_solutions": "GrowthBook CLI: features generate-types. OpenFeature CLI: generate for Go, Node, React, Angular, NestJS, Java, C# and Python from a flag manifest, with pull, push and compare.",
+    "agent_addressable": "yes",
+    "agent_angle": "A generator fed by the Flagsmith API: typed accessors per project, with archived or stale flags marked deprecated so the compiler points at every dead reference. A CI job regenerates and opens a PR when flags change; a person merges. Mostly deterministic tooling, with an agent optional for fixing the call sites."
+  },
+  {
+    "id": "S3-27",
+    "title": "No trustworthy in-repo manifest of flags with owner, type and expiry",
+    "problem": "A developer wants one file in the repository that lists every flag with its type, default, owner, purpose and planned removal date, kept in step with the flag service and reviewed in pull requests. Today that is a hand-maintained side file, or nothing, and the service and the code drift apart.",
+    "who": "Developers adopting OpenFeature tooling; one user describes maintaining a separate metadata file. Team size not stated.",
+    "frequency": "per flag",
+    "current_workaround": "A hand-kept metadata file beside the manifest; wiki pages; nothing.",
+    "category": "dev-experience-testing",
+    "evidence": [
+      {
+        "url": "https://github.com/open-feature/cli/issues/148",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-07",
+        "signal": "User keeps the flag manifest plus a second file holding creation date, domain, owner, flag kind and lifetime per flag, and wants them merged 'to make my life easier'. Closed December 2025, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/cli/issues/186",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-11",
+        "signal": "Open, maintainer-filed: add an expiry field to the manifest, emit deprecation annotations in generated code, highlight expired flags in compare, and add a usage command that searches the codebase. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/cli/issues/150",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-08",
+        "signal": "Maintainer roadmap epic for a flag-driven development workflow (define in manifest, compare, sync with providers, promote across environments), aimed at 'eliminating runtime bugs from flag drift'. 2 thumbs-up; closed March 2026.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/cli/issues/155",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-09",
+        "signal": "Shipped October 2025: a GitHub Action that compares the branch's flag manifest with the upstream one and writes the diff to the PR check summary.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/ofep/issues/90",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2023-10",
+        "signal": "Community proposal for a multipurpose cross-provider CLI: export/import flags, search code for references, find stale flags, help provider migrations. 5 thumbs-up, 12 comments; closed February 2025. Author's affiliation not verified.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/4784",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-02",
+        "signal": "GO Feature Flag implemented the OpenFeature Manifest Management API so the OpenFeature CLI can pull and push against it. Closed May 2026.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Consistent direction across the OpenFeature CLI tracker with one clear user account; most items are maintainer-authored.",
+    "small_team_relevance": "medium - a manifest in the repo suits a small team with no flag admin; not stated in the sources",
+    "vendors_affected": [
+      "OpenFeature",
+      "GO Feature Flag",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith implements the OpenFeature Manifest Management API (openfeature pull/push). Flagsmith has a flagsmith.json project file, feature owners, tags and code references (research/01).",
+    "competitor_solutions": "OpenFeature CLI: manifest add/delete, pull, push, compare, a PR-diff GitHub Action and typed code generation. GO Feature Flag supports the manifest API.",
+    "agent_addressable": "yes",
+    "agent_angle": "The tool generates and refreshes a manifest from the Flagsmith API (key, type, default, owner, tags, lifecycle stage), opens a PR when the service and the file differ, and flags entries past their expiry. It prepares the PR on its own; a person merges."
+  },
+  {
+    "id": "S3-28",
+    "title": "Nothing forces a cleanup decision when a flag outlives its purpose",
+    "problem": "Flags are meant to be short-lived, but nothing in the tool makes anyone decide. Stale status is shown only on a dashboard someone has to remember to open; a flag cannot be given its own expiry or be marked as intentionally permanent; and telemetry cannot show flags that exist but are never evaluated.",
+    "who": "Developers and engineering managers responsible for flag hygiene. Team size not stated.",
+    "frequency": "per flag",
+    "current_workaround": "Remembering to check; polling a stale-flags endpoint; conventions in flag names.",
+    "category": "lifecycle-cleanup",
+    "evidence": [
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6291",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-10",
+        "signal": "Open, user-filed with a working branch: give every flag a time to live after which evaluation fails with an explicit error, 'which forces a clean-up decision'. 1 comment (bot).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2917",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-08",
+        "signal": "Open, user-filed: GrowthBook offers no stale alerting, no way to mark a flag permanent (a kill switch) and no per-flag stale date. 1 comment; a 2026 audit note says part is still missing.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-cli/issues/43",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-01",
+        "signal": "A commenter notes archiving is one of the documented cleanup routes but archived flags still appear in generated types. Issue has 15 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/spec/issues/390",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-06",
+        "signal": "Maintainer proposal: evaluation telemetry cannot show a flag that exists but is never evaluated; asks for a provider-neutral flag inventory. 10 comments, 0 thumbs-up; another maintainer questions the need.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2051",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-01",
+        "signal": "Open with 7 thumbs-up: push notification when a flag goes stale (already cited in round 1).",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "New first-hand evidence from two more tools for an already-known problem (stale flags); no high reaction counts beyond the known issue.",
+    "small_team_relevance": "medium - earlier rounds found small teams often shrug at flag debt; an expiry set at creation is the cheap version",
+    "vendors_affected": [
+      "GO Feature Flag",
+      "GrowthBook",
+      "OpenFeature",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Stale tag after N days without edits (paid plans), lifecycle stages and a permanent tag exist; no push notification and no per-flag expiry date (research/01).",
+    "competitor_solutions": "GrowthBook: stale detection, a stale-features API endpoint and a cleanup agent skill. GO Feature Flag: TTL proposed. OpenFeature CLI: expiry field proposed.",
+    "agent_addressable": "yes",
+    "agent_angle": "At creation the agent asks for (or infers) an intended lifetime and stores it as a tag; on a schedule it lists flags past that date with their evaluation counts and code references and asks the owner to extend, make permanent or remove. It never removes anything on its own."
+  },
+  {
+    "id": "S3-29",
+    "title": "Invalid flag configuration is accepted with a warning, serving wrong values",
+    "problem": "An engineer pushes a flag file or value that does not match the schema. The service logs a warning, loads it anyway, and applications receive defaults or even values from unrelated flags. Validation exists as a separate CLI or library, so it is only run by teams that wired it into CI.",
+    "who": "Platform and backend engineers on flagd and GO Feature Flag; one requester plans for thousands of teams, others are single teams.",
+    "frequency": "per flag",
+    "current_workaround": "Run a linter in CI; write a custom validation step; find out in production.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1487",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2024-12",
+        "signal": "Open, 2 thumbs-up, 3 comments: a config that violates the schema produces a log warning and is accepted 'nevertheless without error'; asks for an option to reject it.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1819",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-10",
+        "signal": "Open bug: flags with unsupported array variants were served anyway and queries returned non-deterministic values from other, unrelated flags. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/2112",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-10",
+        "signal": "Open, maintainer-filed: implementations only warn on invalid config; strict mode exists in Java and JS, not in .NET or Go, and Python has no schema validation. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6351",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-10",
+        "signal": "User-filed: the linter is the only way to validate a flag file, so tools must embed the Go module or shell out; asks for a validation endpoint. Closed November 2026 as implemented. 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/4201",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2025-11",
+        "signal": "User-filed: their team stores flags as JSON and wants programmatic validation before the client loads them, because an invalid flag errors at runtime. Closed with an example. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/2090",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2024-07",
+        "signal": "User-filed bug: when validating a config, the useful YAML error was overwritten by a generic one. Fixed the next day. 4 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Five first-hand reports across two tools over two years, plus a maintainer summary of the inconsistency.",
+    "small_team_relevance": "medium - file-based tools are popular with small teams; the endpoint request comes from a very large organisation",
+    "vendors_affected": [
+      "flagd",
+      "GO Feature Flag",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith is not file-based, so schema-invalid files do not arise, but flag values themselves are unvalidated: 'Feature Value Validation Settings' is among its most thumbs-upped open requests (#3457, per research/01).",
+    "competitor_solutions": "GO Feature Flag: goff-cli lint and a relay-proxy validation endpoint (2026). flagd: published JSON schema, playground. GrowthBook: JSON Schema validation on flag values, extended to string and number flags in v5.0.",
+    "agent_addressable": "yes",
+    "agent_angle": "A pre-change check: before a flag value is saved, the agent validates it against a schema kept in the repo or against the shape of the previous value and of the code's fallback, and blocks or warns. It checks on its own; a person approves overrides."
+  },
+  {
+    "id": "S3-30",
+    "title": "Non-engineers cannot change flags in file-based tools",
+    "problem": "In flagd and GO Feature Flag a flag change is an edit to YAML or JSON plus a pull request. Product owners, SREs and data scientists who need to flip or adjust a flag have to ask an engineer, and maintainers have ruled a UI out of scope (flagd) or have had it in progress for years (GO Feature Flag).",
+    "who": "Product managers and other non-developers at teams using file-based flags. Team size not stated.",
+    "frequency": "per flag",
+    "current_workaround": "Ask an engineer; a hosted editor that still produces a file; third-party CLIs.",
+    "category": "other",
+    "evidence": [
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/1477",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2024-01",
+        "signal": "Open since January 2024 with 9 thumbs-up (the most in that repo's list), 5 comments: a web UI to edit flags instead of editing a file.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/discussions/2431",
+        "source_type": "github_discussion",
+        "vendor": "GO Feature Flag",
+        "date": "2024-09",
+        "signal": "Maintainer proposal for a flag-editing API; a commenter says flags are used by product owners, SREs and data scientists who are not always comfortable changing JSON. 4 upvotes, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/5671",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-07",
+        "signal": "User-filed: product managers need to toggle flags live and cannot perform GitOps operations; asks for create/update/delete/toggle APIs. Closed October 2026. 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1177",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2024-01",
+        "signal": "User asks for a UI so non-technical people can manage flags; maintainers reply a UI is out of scope. 3 thumbs-up, 5 comments; closed.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1383",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2024-08",
+        "signal": "Second user request for a web app so product managers can change flags; closed as out of scope. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/2033",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-07",
+        "signal": "A community author announces flagctl, a CLI for editing flagd files in GitOps workflows, citing the pain of hand-authoring flags.json. Closed, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Repeated first-hand requests in both projects, including the top-voted GO Feature Flag issue; already noted in round 1, with three new threads here.",
+    "small_team_relevance": "high - these tools attract small teams, and the non-engineer who needs a flag changed exists at every size",
+    "vendors_affected": [
+      "GO Feature Flag",
+      "flagd"
+    ],
+    "flagsmith_status": "exists",
+    "flagsmith_note": "Flagsmith has a dashboard, so this specific gap does not apply.",
+    "competitor_solutions": "Flipt v2 added a UI over Git (round 1). GO Feature Flag has a hosted editor and now flag-management APIs on PostgreSQL. flagd points to third-party sync servers.",
+    "agent_addressable": "maybe",
+    "agent_angle": "The same shape on Flagsmith is a chat agent that turns a plain-language request ('turn the new checkout on for the beta segment in staging') into a proposed change with a diff, for a person with rights to approve. Useful, but it is close to the organisers' starter ideas."
+  },
+  {
+    "id": "S3-31",
+    "title": "Flag changes are hard to read and their history is thin",
+    "problem": "Someone sees a 'flag updated' message or audit entry and cannot tell what changed without knowing the flag schema: a rollout moving from 20% to 50% arrives as two JSON-path lines, a reorder of rules shows no detail, an audit event says only that data was updated. File-based tools keep no history at all beyond Git.",
+    "who": "Engineers and PMs following a change channel; operators building an audit page. Team size not stated.",
+    "frequency": "continuous",
+    "current_workaround": "Reading JSON diffs; checking Git history; asking the person who made the change.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6301",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-10",
+        "signal": "Contributor-filed: chat notifications list JSON paths, so a 20% to 50% bump arrives as two entries and a rule reorder shows no details; asks for readable sentences. Closed (shipped) within eight days.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6308",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-10",
+        "signal": "Open, user-filed: needs a persistent history of every flag change, including who made it, for a history page in their front end. 1 comment (bot).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6421",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open bug, staff-filed: the feature.update audit entry shows only 'dataUpdated' instead of the changed fields, which makes the audit log hard to understand. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1388",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2024-08",
+        "signal": "Open, maintainer-filed: no way to trace a flag change from flagd through to consumers; asks for a trace ID on change events. 3 thumbs-up, 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3026",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-09",
+        "signal": "Open: user modification audit logs. 3 thumbs-up, 2 comments (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Two first-hand GO Feature Flag threads and related asks on GrowthBook and flagd; matches a known Flagsmith pain (research/01 Part B item 3).",
+    "small_team_relevance": "medium - a small team reads changes in one chat channel; history depth matters less",
+    "vendors_affected": [
+      "GO Feature Flag",
+      "GrowthBook",
+      "flagd",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Audit-log API exists but history is effectively paid-only, and showing before/after in integrations has been an open request since 2022 (#687) (research/01).",
+    "competitor_solutions": "GO Feature Flag now writes change notifications as sentences (Oct 2026). GrowthBook has revision diffs and audit logs. LaunchDarkly was outside this slice.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent turns each change (webhook or audit entry plus a before/after read) into one sentence saying what changed, for whom and by whom, and keeps its own change log where the plan has no audit history. Fully autonomous and read-only."
+  },
+  {
+    "id": "S3-32",
+    "title": "Flag delivery fails quietly: stale flags served while health checks pass",
+    "problem": "The path that carries flag updates to applications breaks - a sync source times out, streaming stops, a webhook to an edge store fails, a delete misses a region - and the service keeps reporting healthy and serving old values. Teams notice when a flag change has no effect.",
+    "who": "Backend and platform engineers running flag infrastructure or SDKs in production. Team size not stated; several individual reporters.",
+    "frequency": "per incident",
+    "current_workaround": "Restart the app or daemon; call refresh by hand; add a custom alert.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4031",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-05",
+        "signal": "Open, 5 thumbs-up, 7 comments: flag updates were not reflected in a running Node app unless it was restarted or refresh was called; several other users report the same; the maintainer could not reproduce.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1614",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-03",
+        "signal": "Open, user-filed: with an HTTP sync target timing out, flagd refused evaluations but its health endpoint still returned OK; a 2026-09 commenter sees lost S3 sync with old flags still served. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3388",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Open, user-filed: their SDK-connection webhook that updates Cloudflare KV started failing and nothing alerted them. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3350",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-11",
+        "signal": "Open, 4 comments: SDKs should log non-200 responses, null config and flag-key-not-found; customers followed up in 2025 and October 2026 asking for progress.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3257",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-11",
+        "signal": "Open, user-filed: wants SDK usage per hour or day to see whether the SDK is 'being distributed as expected'. 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/1080",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2026-11",
+        "signal": "Open bug, contributor-filed: a flag or segment delete that misses one datacenter's cache is never repaired. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Six first-hand reports across three tools, one with 5 thumbs-up and multiple confirmations.",
+    "small_team_relevance": "medium - any team can hit it; self-hosters and edge deployments more often",
+    "vendors_affected": [
+      "GrowthBook",
+      "flagd",
+      "FeatBit"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked for Flagsmith in this pass.",
+    "competitor_solutions": "GO Feature Flag documents startup behaviour when the retriever is down; FeatBit has an operational-visibility roadmap item (OpenTelemetry). No one in this slice ships an end-to-end delivery check.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A canary: the tool flips a dedicated heartbeat flag on a schedule and checks, through each SDK path or environment, that the new value arrives within a time limit, alerting when it does not. It needs write access to one harmless flag; no approval per run."
+  },
+  {
+    "id": "S3-33",
+    "title": "Common flags are recreated and synced across projects by hand",
+    "problem": "A team with several projects, environments or instances recreates the same flags in each one, sets defaults one at a time, and toggles them one by one for changes that span everything. Copies drift, and copying a rule between environments can have side effects in the others.",
+    "who": "Administrators of multi-project setups; a FeatBit user with separate dev/stage and prod instances. Team size not stated.",
+    "frequency": "per release",
+    "current_workaround": "Manual re-entry; one-off copy functions; scripts against the API.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/issues/1014",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2026-10",
+        "signal": "Open, user-filed: with several projects and environments, common flag keys are recreated and defaulted by hand in each, which is 'repetitive, time-consuming, and error-prone'. 1 thumbs-up.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/1092",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2026-11",
+        "signal": "Open, contributor-filed: for changes spanning applications an admin must find and toggle the same flag in every project and environment; copy-to-environment does not keep copies in sync. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/discussions/680",
+        "source_type": "github_discussion",
+        "vendor": "FeatBit",
+        "date": "2024-11",
+        "signal": "User asks how to copy a flag's targeting users and rules to another environment; maintainers say it is not supported. 2 upvotes, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/496",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2023-09",
+        "signal": "User plans two FeatBit instances (dev/stage and prod) and has no neat way to move flags between them. 1 thumbs-up; closed with a relay-proxy suggestion.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1797",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-10",
+        "signal": "Open bug, user-filed: copying an allocation rule from one environment to another changed the A/B traffic split in all environments; a second user confirms. 1 thumbs-up, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6663",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Open bug, staff-filed: deleting a shared rule from one environment in the UI removes it from every environment. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "strong",
+    "evidence_note": "Four first-hand FeatBit threads plus GrowthBook bugs; this is new evidence for already-known problem 3.",
+    "small_team_relevance": "medium - multi-project sprawl grows with company size; dev/staging/prod drift exists from day one",
+    "vendors_affected": [
+      "FeatBit",
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Compare Environments view, environment clone in the CLI and feature import/export exist; applying changes from one environment to another is still an open request (#542) (research/01).",
+    "competitor_solutions": "FeatBit: copy to environment, relay proxy sync. GrowthBook: environment inheritance (per a 2026 audit note), import/export still open (#443). OpenFeature CLI: compare and push.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent diffs environments or projects, explains each difference, and prepares the promotion as a batch. A person approves the batch; the agent applies it and re-reads to confirm. The shortlist dropped this idea because Flagsmith's dashboard already compares environments."
+  },
+  {
+    "id": "S3-34",
+    "title": "It is too easy to change production by accident",
+    "problem": "The dashboard opens on the production environment, a toggle in a list flips a flag with one click, a save button also starts an experiment. People make a production change they did not intend.",
+    "who": "Anyone with dashboard access; an admin relaying users' worry (FeatBit), GrowthBook customers.",
+    "frequency": "continuous",
+    "current_workaround": "Being careful; restricting who has production rights; approval flows on paid plans.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/discussions/957",
+        "source_type": "github_discussion",
+        "vendor": "FeatBit",
+        "date": "2026-08",
+        "signal": "An admin reports the project opens on Production after login and users worry about changing production flags by mistake; asks to control the default environment. 1 upvote, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1375",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-06",
+        "signal": "Maintainer-filed: it is 'very easy to accidentally click' a feature toggle on the list page; added an org setting to require confirmation. 2 thumbs-up; closed in four days.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2771",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-07",
+        "signal": "Analysts accidentally start experiments because the start toggle defaults to on (staff-relayed). Open.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6663",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "Deleting a rule in one environment removes it from all (open bug).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Four small threads across two vendors describing the same slip; one direct customer voice.",
+    "small_team_relevance": "high - small teams give everyone production access and have no approval flow on free plans",
+    "vendors_affected": [
+      "FeatBit",
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith's dashboard confirms production toggles. Change requests are paid-only, and a kill-switch request (#651) is open (research/01).",
+    "competitor_solutions": "GrowthBook: optional kill-switch confirmation, approval flows, agent keys with human-in-the-loop for production publishes.",
+    "agent_addressable": "maybe",
+    "agent_angle": "If changes go through the agent, every production write gets a stated diff and an explicit confirmation, which gives a free-plan team a lightweight approval step. It does not stop someone clicking in the dashboard."
+  },
+  {
+    "id": "S3-35",
+    "title": "Nobody can explain why a user was or was not enrolled",
+    "problem": "A developer or support person needs to explain a specific user's experience: were they in the test, which variant, and if not, why. The SDK returns the default value without saying whether targeting failed or the user fell outside the traffic share, and 'ready' does not mean experiment assignment has happened.",
+    "who": "Developers building debug panels and evaluation logs; analysts answering questions about individual users. Team size not stated.",
+    "frequency": "per incident",
+    "current_workaround": "Reproduce locally with the user's attributes; read the rules by hand; query exposure tables.",
+    "category": "observability-incident",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6737",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-08",
+        "signal": "User proposal with a draft PR: evaluation collapses 'targeting missed' and 'outside coverage' into the default value, so logs and debug panels cannot explain non-enrolment. 1 upvote, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1570",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-08",
+        "signal": "Open, user-filed: wants to query a user and see which experiments they are in. 1 comment; an audit note says an exposure debugger was added later.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1646",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-09",
+        "signal": "Open, user-filed: the SDK 'ready' flag does not cover experiment assignment, so events were sent without experiment details. 1 thumbs-up, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith-cli/issues/73",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2026-08",
+        "signal": "Closed Flagsmith CLI issue titled 'Add reason, variant to flagsmith eval output' (title and state only).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/2560",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2024-10",
+        "signal": "Maintainer-filed and shipped: a CLI evaluate command to see which variant a given context gets from a flag file. 7 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three first-hand GrowthBook threads; vendors (including Flagsmith) have been adding 'reason' output, which confirms the need.",
+    "small_team_relevance": "medium - support questions about one user arrive at any size; not stated",
+    "vendors_affected": [
+      "GrowthBook",
+      "GO Feature Flag",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "flagsmith evaluate --identity returns the resolved flags, and a closed CLI issue suggests reason and variant were added in August 2026 (title only, not verified in docs). Experiment enrolment reasons were not checked.",
+    "competitor_solutions": "GrowthBook: DevTools, feature simulator, exposure debugger, 'Feature Diagnostics'. GO Feature Flag: goff-cli evaluate. OpenFeature: evaluation details carry a reason.",
+    "agent_addressable": "yes",
+    "agent_angle": "Given an identity, the agent evaluates their flags, reads the segments and overrides, and answers in a sentence which rule matched or why none did, including experiment rollout share. Read-only and autonomous; this is one of the organisers' starter ideas, so expect competition."
+  },
+  {
+    "id": "S3-36",
+    "title": "Large ID lists and bot traffic inflate payload and bill",
+    "problem": "A team targets flags at long lists of user IDs. The lists ship inside the SDK payload to every client, slowing evaluation and raising CDN or edge-storage costs, and a burst of bot traffic can run usage up with no cap or alert.",
+    "who": "Engineers at teams with client-side SDKs and usage-based billing; one user reports tens of millions of CDN requests a month, another evaluates 300,000 IDs across 50+ flags.",
+    "frequency": "continuous",
+    "current_workaround": "Trim lists by hand; preprocess flag files; move membership checks into application code.",
+    "category": "cost-usage",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2385",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-04",
+        "signal": "Open, 6 thumbs-up, 2 comments: wants a size limit on saved groups because large ones raise data-transfer bills; a commenter cites high Cloudflare costs.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4156",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-06",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: wants notifications when CDN usage crosses thresholds to protect against runaway pricing from bots. 2 comments. A sibling issue (#4157) asks for a hard cap.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4788",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-11",
+        "signal": "Open, 1 thumbs-up, 3 comments: a user running tens of millions of CDN requests a month wants usage broken down by SDK connection and time.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6440",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-11",
+        "signal": "Open, 7 comments: a team targeting about 300,000 IDs across many flags finds inline lists slow reloads and evaluation; proposes audience segments resolved outside the flag file.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/releases/tag/v5.2.0",
+        "source_type": "changelog",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "v5.2 shipped Remote Saved Groups: upload CSVs with millions of IDs without growing the client payload.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "A 6-thumbs-up issue and three more first-hand reports; the vendor shipped a fix for the payload half in v5.2.",
+    "small_team_relevance": "medium - usage-priced plans bite small budgets first; the largest lists belong to bigger companies",
+    "vendors_affected": [
+      "GrowthBook",
+      "GO Feature Flag"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked how Flagsmith handles very large identity lists. The Free plan allows 50,000 requests a month, and an organisation usage-data endpoint exists (research/01).",
+    "competitor_solutions": "GrowthBook: Remote Saved Groups (v5.2). GO Feature Flag: audience segments under discussion.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A usage watcher: read the usage endpoint daily, project the month-end figure against the plan limit, and name the environment or SDK key driving growth. Autonomous and read-only; it is a monitor more than an agent."
+  },
+  {
+    "id": "S3-37",
+    "title": "Self-hosted analytics and audit data grows until it hurts",
+    "problem": "A team self-hosting the flag service finds flag-usage events and audit rows accumulate without limit until the database or the app struggles. There is no retention setting; the advice is to write a deletion job.",
+    "who": "Self-hosting operators, typically small teams without a DBA. Team size not stated.",
+    "frequency": "continuous",
+    "current_workaround": "Hand-written deletion scripts; a vendor side-repo for cleanup.",
+    "category": "cost-usage",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/discussions/804",
+        "source_type": "github_discussion",
+        "vendor": "FeatBit",
+        "date": "2025-10",
+        "signal": "User says insights data keeps growing and is 'killing the app'; maintainers confirm no retention limit and manual deletion, later publishing a separate cleanup repo; another user asks in 2026 for it in the product. 2 upvotes, 5 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/discussions/656",
+        "source_type": "github_discussion",
+        "vendor": "FeatBit",
+        "date": "2024-08",
+        "signal": "User asks for retention settings (keep audit logs three months); told there are none and to write a program. 1 upvote, 1 comment.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/1059",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2026-11",
+        "signal": "Open, contributor-filed: audit log rows are never deleted and the table grows without bound. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/531",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2023-11",
+        "signal": "Open, maintainer-filed: teams new to flags lack database space for usage data; proposes a per-flag switch for collection. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Three first-hand FeatBit threads over two years; nothing comparable found for the other tools in this slice.",
+    "small_team_relevance": "high - self-hosting small teams are exactly who runs out of disk",
+    "vendors_affected": [
+      "FeatBit"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked for self-hosted Flagsmith.",
+    "competitor_solutions": "FeatBit published a cleanup-events repository and tracks in-product truncation as planned.",
+    "agent_addressable": "no",
+    "agent_angle": "A scheduled retention job solves this; an agent adds little."
+  },
+  {
+    "id": "S3-38",
+    "title": "Moving flags in from config files or another vendor is manual",
+    "problem": "A team adopting a flag platform has existing flags in configuration files, environment variables or another vendor. Recreating them with their targeting logic, then rewriting every call site, is done by hand.",
+    "who": "Teams migrating; one FeatBit user is moving complex flags from Microsoft.FeatureManagement JSON files. Team size not stated.",
+    "frequency": "one-off",
+    "current_workaround": "Manual recreation; one-off scripts; vendor importers where they exist.",
+    "category": "migration-onboarding",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/discussions/680",
+        "source_type": "github_discussion",
+        "vendor": "FeatBit",
+        "date": "2024-12",
+        "signal": "A commenter is trying to migrate 'very complex' flags from Microsoft.FeatureManagement JSON files with custom contextual filters into FeatBit. Thread has 2 upvotes, 3 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/ofep/issues/90",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2023-10",
+        "signal": "Cross-provider CLI proposal lists flag export/import between providers and help with provider migrations in code among its use cases. 5 thumbs-up, 12 comments. Author's affiliation not verified.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/releases/tag/v4.2.0",
+        "source_type": "changelog",
+        "vendor": "GrowthBook",
+        "date": "2025-11",
+        "signal": "GrowthBook shipped a Statsig importer and code migration tool; the org also has a 'claude-statsig-to-growthbook-sdk-migrator' subagent repository (seen in the repo list).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/443",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-07",
+        "signal": "Open, 6 thumbs-up: export and import features between GrowthBook instances; a 2025 staff comment adds experiments (already cited in round 1).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One first-hand migration account plus vendor investment in importers; thin on direct complaints.",
+    "small_team_relevance": "medium - startups outgrowing config-file flags are the natural case, but only one source says so directly",
+    "vendors_affected": [
+      "FeatBit",
+      "GrowthBook",
+      "OpenFeature",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "A LaunchDarkly importer and feature import/export endpoints exist (research/01). Importers for config files or other vendors were not found; not checked beyond that.",
+    "competitor_solutions": "GrowthBook: Statsig importer plus a coding-agent migrator; LaunchDarkly importer. OpenFeature: provider-neutral SDK reduces code rewrites.",
+    "agent_addressable": "yes",
+    "agent_angle": "The agent reads the existing flag definitions (config file or another vendor's export), proposes equivalent Flagsmith features and segments, and prepares the code changes at each call site as a PR. A person approves the mapping before anything is created, and reviews the PR."
+  },
+  {
+    "id": "S3-39",
+    "title": "Managing the flag platform as code is second-class",
+    "problem": "A platform-minded team wants flags, environments, metrics and the instance's own bootstrap defined in code and applied through CI. Official infrastructure-as-code support is missing or community-run, two-way Git sync is declined, and parts of the product cannot be configured from files.",
+    "who": "DevOps and platform engineers, often self-hosting on Kubernetes. Team size not stated.",
+    "frequency": "continuous",
+    "current_workaround": "Community Terraform providers; REST scripts; clicking through the UI.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3326",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-11",
+        "signal": "User-filed, 7 thumbs-up: a Terraform or Pulumi provider to reduce 'ClickOps'; a 2026 commenter points to a community provider. Closed September 2026 into a discussion.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6814",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread asking whether an official Terraform/Pulumi provider is needed and what people currently do by clicking. 1 upvote, 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4702",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Staff-relayed request for two-way Git sync of flag values; closed September 2026 with the maintainer saying it is not planned and GrowthBook stays the source of truth.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1310",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-05",
+        "signal": "Open, user-filed: deploying on Kubernetes, they cannot bootstrap the organisation declaratively. 2 comments; a 2026 audit note says it is still valid.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4067",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-05",
+        "signal": "User-filed: fact tables, the preferred way to define metrics, cannot be set through config.yml when self-hosting. 1 thumbs-up; closed September 2026.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "A 7-thumbs-up request and three related first-hand asks; the vendor has declined part of it.",
+    "small_team_relevance": "low - infrastructure-as-code for the flag platform is a platform-team habit; small teams usually click",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Flagsmith publishes a Terraform provider (known from earlier work, not re-verified this round), and a 'pure GitOps workflow' request sits in its Discussions (research/01).",
+    "competitor_solutions": "GrowthBook: REST API, new CLI with full API coverage, config.yml for some objects, community Terraform provider. FeatBit has a Terraform provider repository.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A reconciler: desired state in a repo file, the tool computes the plan against Flagsmith and applies it after a person approves the plan. That is conventional tooling; the agent part is only explaining the plan."
+  },
+  {
+    "id": "S3-40",
+    "title": "OpenFeature has no standard for experiment exposure, so teams hand-roll it",
+    "problem": "A team that standardised on OpenFeature wants to run experiments. The standard defines flag evaluation but not what counts as an exposure, which context fields analytics needs, or how experiments are grouped, so each team writes its own hook to log assignments and hopes it matches the analysis tool.",
+    "who": "Engineers using OpenFeature SDKs with an experimentation backend; discussion is among maintainers and vendors.",
+    "frequency": "one-off",
+    "current_workaround": "Custom hooks; vendor-specific SDK calls beside OpenFeature.",
+    "category": "sdk-integration",
+    "evidence": [
+      {
+        "url": "https://github.com/open-feature/spec/issues/371",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-03",
+        "signal": "Open, maintainer-filed after a KubeCon discussion: evaluation metrics for experimentation must be built by each team today; commenters stress that a flag evaluation is not necessarily an experiment exposure. 3 comments, 0 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/spec/issues/370",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-03",
+        "signal": "Open, maintainer-filed: only targetingKey is standard; analytics needs consistent context fields and experiment grouping. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/open-feature/flagd/issues/1739",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2025-08",
+        "signal": "Open, contributor-filed checklist: implement tracking support in flagd, with a sibling issue for a reference tracking backend. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Maintainer and vendor discussion only; no end-user complaint found.",
+    "small_team_relevance": "low - unknown; small teams usually use a vendor SDK directly",
+    "vendors_affected": [
+      "OpenFeature",
+      "flagd"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked whether Flagsmith's OpenFeature providers send experiment exposures or support the tracking API.",
+    "competitor_solutions": "OpenFeature has a tracking API in the spec and a metrics-hook proposal; GO Feature Flag documents the tracking API; DevCycle maintainers are driving the experimentation work.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A code check: the agent finds where a Flagsmith experiment flag is read through OpenFeature and verifies an exposure and a conversion event are sent with the same identity, proposing the missing calls as a PR."
+  },
+  {
+    "id": "S3-41",
+    "title": "Coding agents wire flag SDKs wrongly without vendor guidance",
+    "problem": "Developers increasingly let a coding agent add flags and experiments. Without a vendor-written skill, the agent makes the usual mistakes: evaluating before the provider is ready, wrong hook order, wrong payload shapes for stop or update calls.",
+    "who": "Developers using Claude Code, Cursor or similar. Evidence is from maintainers and vendors, not end users.",
+    "frequency": "per flag",
+    "current_workaround": "Paste docs into the prompt; write project rules by hand.",
+    "category": "ai-agent-tooling",
+    "evidence": [
+      {
+        "url": "https://github.com/open-feature/spec/issues/436",
+        "source_type": "github_issue",
+        "vendor": "OpenFeature",
+        "date": "2026-09",
+        "signal": "Open, maintainer-filed: publish an official OpenFeature skill for coding agents that teaches the abstractions and catches common smells such as evaluating before the provider is ready. 2 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/skills",
+        "source_type": "repo",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "GrowthBook's skills repository (30 stars in the repo list) has four skills with reference files for experiment brainstorm, design, launch, analyze, stop and learnings, and for flag create, cleanup, ramp, review and more.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith-cli/issues/67",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2026-07",
+        "signal": "Open Flagsmith CLI issue titled 'Spike: flagsmith skills' (title and state only; 1 comment).",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/3848",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2025-09",
+        "signal": "Contributor proposes an MCP layer for GO Feature Flag to help understand and extend flags; closed May 2026 after going stale. 6 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Vendors and maintainers are all moving this way, but no end-user complaint was found in this slice.",
+    "small_team_relevance": "high - a small team is the most likely to delegate flag wiring to an agent; inferred, not stated",
+    "vendors_affected": [
+      "OpenFeature",
+      "GrowthBook",
+      "FeatBit",
+      "GO Feature Flag",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "An official experiment-setup prompt exists and a 'flagsmith skills' spike is open in the CLI repo; no public skills repository was found (research/01).",
+    "competitor_solutions": "GrowthBook: about 30 workflows as Agent Skills, shared by its MCP server, plugin and in-app assistant. FeatBit: featbit-skills and a release-decision skills catalogue. OpenFeature: skill proposed.",
+    "agent_addressable": "yes",
+    "agent_angle": "This is Track 04 territory: a skill that encodes Flagsmith's correct call order and failure modes, and a checker that reviews agent-written flag code against it."
+  },
+  {
+    "id": "S3-42",
+    "title": "Scheduled and progressive changes misfire and nobody verifies the outcome",
+    "problem": "A flag change is scheduled or set to ramp. It runs twice, stops short, keeps going past its end, or leaves an unpublished draft, and no one checks because scheduling was meant to remove the need to be there.",
+    "who": "Engineers relying on scheduled flag changes; several bug reporters across four tools.",
+    "frequency": "per release",
+    "current_workaround": "Check by hand at the scheduled time; find out from users.",
+    "category": "rollout-release",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/7359",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-10",
+        "signal": "Open bug, user-filed: two rules with identical schedules on one flag; one ran, the other left a paused schedule with unpublished drafts. 1 thumbs-up, 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/4630",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-01",
+        "signal": "Bug: progressive rollout percentage kept rising past the end date. 2 thumbs-up; fixed in three days.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/5533",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-07",
+        "signal": "Bug: scheduled rollout steps were applied in list order instead of by date. Closed the same day.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/1057",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2026-11",
+        "signal": "Open bug, contributor-filed: with more than one API instance, a due flag schedule can be applied twice, producing duplicate audit entries and change events. 0 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith/issues/8127",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2026-07",
+        "signal": "Closed Flagsmith issue titled 'Enabled features can disagree with the flags actually served after a scheduled change' (title and state only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "The same class of defect reported in four tools within a year, all as bug reports; no feature request for verification was found.",
+    "small_team_relevance": "medium - scheduling is how a small team avoids being online at release time; inferred",
+    "vendors_affected": [
+      "GrowthBook",
+      "GO Feature Flag",
+      "FeatBit",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Scheduled flags exist on paid plans (research/01). A bug of this class was filed and closed in July 2026 (#8127, title only). No post-change verification was found; not checked further.",
+    "competitor_solutions": "None found: each vendor fixed its bug.",
+    "agent_addressable": "yes",
+    "agent_angle": "A verifier: for every scheduled change the agent records the intended end state, evaluates the flag shortly after the due time, and reports a match or a mismatch with the audit trail. Autonomous and read-only; rollback is proposed for approval."
+  },
+  {
+    "id": "S3-43",
+    "title": "Deleting a variation, data source or connection leaves broken references",
+    "problem": "Someone removes an object that other things still point to - a variation used by a rule, a data source behind metrics, an SDK connection with webhooks. The delete succeeds and something else breaks or is orphaned.",
+    "who": "Administrators and API users. Team size not stated.",
+    "frequency": "per flag",
+    "current_workaround": "Check references by hand before deleting; repair afterwards.",
+    "category": "lifecycle-cleanup",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/issues/752",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2025-05",
+        "signal": "Open, user-filed (in Chinese): the API allows deleting a variation that is still referenced, after which the web UI cannot load the flag list. 1 thumbs-up, 0 comments. Already listed in round 1.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3073",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open bug, staff-filed: deleting a data source leaves its fact tables and fact metrics pointing at an unknown source. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3471",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Open bug, staff-filed: deleting an SDK connection leaves its webhooks, which then count against the account's webhook limit. 3 comments.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Three bug reports, two vendor-filed; no reactions beyond one thumbs-up.",
+    "small_team_relevance": "low - unknown",
+    "vendors_affected": [
+      "FeatBit",
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked which Flagsmith deletes are guarded. Flag deletion is irreversible (research/00).",
+    "competitor_solutions": "None found.",
+    "agent_addressable": "yes",
+    "agent_angle": "An impact check before any delete the agent is asked to make: list everything that references the object (segments, overrides, experiments, code references, webhooks) and refuse or ask. This belongs inside the removal-impact idea already in the shortlist."
+  },
+  {
+    "id": "S3-44",
+    "title": "Flag prerequisites are missing, or invisible when testing",
+    "problem": "A child flag should only be on when a parent flag is on. Where the tool lacks dependencies, the rule lives in application code or convention; where it has them, simulators and debug tools ignore them, so a test shows a value the user will not get.",
+    "who": "Engineers modelling dependent features. Team size not stated.",
+    "frequency": "per flag",
+    "current_workaround": "Enforce in application code; naming conventions; manual checks.",
+    "category": "targeting-segments",
+    "evidence": [
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/6297",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-10",
+        "signal": "Open, user-filed: flags are fully independent; a parent/child relation 'has to be enforced by convention or in application code'. 1 comment (bot).",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/thomaspoignant/go-feature-flag/issues/5567",
+        "source_type": "github_issue",
+        "vendor": "GO Feature Flag",
+        "date": "2026-07",
+        "signal": "Open, maintainer-filed design for a 'needs' field declaring flag dependencies. 1 comment.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4508",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open bug, maintainer-filed: the feature simulator ignores prerequisites, and so holdouts. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith/issues/1674",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2022-11",
+        "signal": "Open Flagsmith epic 'Dependent flags' with 4 thumbs-up and 8 comments (title and counts only; already in research/01).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Requests on two tools plus a long-open Flagsmith epic; one direct user.",
+    "small_team_relevance": "low - dependency chains appear as flag counts grow; unknown",
+    "vendors_affected": [
+      "GO Feature Flag",
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "The 'Dependent flags' epic (#1674) is open since 2022; a 2026 bug title mentions 'dependency overrides' (#8628), so some form may have shipped. Not checked.",
+    "competitor_solutions": "GrowthBook: prerequisite flags, with OR logic added in 2026. GO Feature Flag: proposed.",
+    "agent_addressable": "maybe",
+    "agent_angle": "A check the agent runs before enabling a flag: read declared or documented prerequisites and confirm they are on in that environment, warning if not."
+  },
+  {
+    "id": "S3-45",
+    "title": "Metric catalogues sprawl: one-offs, duplicates and no naming rules",
+    "problem": "Each experiment tends to add a metric or two. Over time the list fills with one-off and near-duplicate metrics, there is no review before a metric is treated as official, and housekeeping (archive, group, tag) is done one row at a time.",
+    "who": "Analytics leads; one staff-relayed customer has about 2,000 metrics of which 300 are official. A user says one-off metrics are archived by hand after each test.",
+    "frequency": "weekly",
+    "current_workaround": "Manual archiving after each experiment; conventions; API scripts.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4764",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: about 2,000 metrics, 300 official, and no native way to review a definition before promoting it. 3 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/585",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-09",
+        "signal": "Open, maintainer-filed: one-off metrics add noise to the list; a user replies they track many feature-level metrics and end up archiving them after each experiment. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4495",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-08",
+        "signal": "Open, maintainer-filed: bulk actions on the metric list (group, archive, tag, make official). 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4765",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-10",
+        "signal": "Open, staff-relayed: enforce a metric naming convention. 3 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6833",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread on how official metrics should be governed. 1 upvote, 1 comment.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Several vendor-filed issues and one first-hand comment; the scale cited is enterprise.",
+    "small_team_relevance": "low - a small team has few metrics; the one-off-metric cleanup is the part that applies",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Flagsmith metrics are new (beta); list, create and update exist in the MCP tools (research/01). Governance features were not checked.",
+    "competitor_solutions": "GrowthBook: official metrics, metric groups, tags, project scoping; approval and bulk actions requested.",
+    "agent_addressable": "maybe",
+    "agent_angle": "When setting up an experiment the agent searches existing metrics first and reuses a matching one instead of creating a duplicate, and at close-out lists metrics used by no other experiment for archiving. A person approves archiving."
+  },
+  {
+    "id": "S3-46",
+    "title": "Reading results needs ad hoc cuts the UI does not offer",
+    "problem": "An analyst wants to answer a follow-up question: pool two treatment arms against control, see the effect by country over time, check the variance behind a number. The results page does not offer it, so they recode data in a custom SQL source or recompute in Python.",
+    "who": "Analysts and data scientists. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Custom data-source SQL that recodes variants; CSV export plus Python; asking the vendor.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4622",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-09",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: wants to combine treatment arms against control; the workaround, a custom data source that recodes variations, is called 'very hacky'. 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3902",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-04",
+        "signal": "Open, user-filed: wants standard deviation per variation and type-2 error on the experiment page; shares the Python they use instead. 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5638",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-04",
+        "signal": "Open, staff-filed for a named customer: no time series broken down by a dimension such as browser or country. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/5287",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-02",
+        "signal": "Request to expose the dimension parameter on the snapshot API; closed. 1 thumbs-up, 1 comment (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Several specific asks, one first-hand with a concrete workaround; low reaction counts.",
+    "small_team_relevance": "low - follow-up analysis needs an analyst; small teams rarely go this deep",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "The analyse page (checked) breaks results down by variation only and discusses one metric; the results query reads six fields and no raw-event read exists on the managed warehouse (research/ideas/1).",
+    "competitor_solutions": "GrowthBook: dimensions, metric slices, result drilldowns, custom reports, SQL explorer, notebook export.",
+    "agent_addressable": "maybe",
+    "agent_angle": "With a bring-your-own warehouse the agent can run the follow-up query itself and explain it; on Flagsmith's managed warehouse it cannot, because raw events are not readable."
+  },
+  {
+    "id": "S3-47",
+    "title": "Marketing-site tests need redirect and visual tooling the flag tool lacks",
+    "problem": "A marketer wants to test a redesigned site or page set against the old one across hundreds of URLs and languages. URL redirect tests accept only fixed URLs, so the test cannot be set up without a developer or another product.",
+    "who": "Marketers and growth teams running website tests. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Another tool (one requester names Convert); custom redirect code.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3109",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open, 5 thumbs-up, 3 comments: needs regex in redirect tests to compare a new website with the old across hundreds of pages and languages; says they may have to switch tools. A 2025 commenter calls it a core must-have.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2414",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-04",
+        "signal": "Open bug with 7 comments: redirect URL feature works incorrectly (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "One of the more upvoted open requests in the repo with two first-hand voices, but a single thread.",
+    "small_team_relevance": "medium - marketing-site testing is common at startups; not stated",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "No visual editor or URL redirect test appears in the capability inventory (research/01); docs were not re-checked for this.",
+    "competitor_solutions": "GrowthBook: visual editor (with an AI mode) and URL redirect tests, without regex.",
+    "agent_addressable": "no",
+    "agent_angle": "This is a product capability, not an agent task."
+  },
+  {
+    "id": "S3-48",
+    "title": "No clear owner to contact about a flag or experiment",
+    "problem": "When something looks wrong with a flag or a test, the person looking needs to know whom to ask. The owner field names an individual who may have left, descriptions are optional, and API or agent responses return an ID instead of a name.",
+    "who": "Engineers on call and PMs; staff-relayed GrowthBook customers.",
+    "frequency": "per incident",
+    "current_workaround": "Ask in chat; read the audit log; custom fields.",
+    "category": "governance-audit",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2853",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-08",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: wants a team assigned to experiments and flags because owners leave and they need to know 'which team to page'. 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6369",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: make the flag description required to enforce documentation. 2 thumbs-up, 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/6435",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-07",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: MCP responses return the experiment creator's user ID, not the name. 1 thumbs-up, 3 comments; a community PR was opened.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3393",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-12",
+        "signal": "Staff-filed: experiment owners could not be changed; fixed in two days. 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "All staff-relayed or staff-filed; small counts.",
+    "small_team_relevance": "low - in a small team everyone knows who owns what",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "Features have owners (the API filters by owner) and a CLI spike on required metadata is open (flagsmith-cli #93, title only). Ownership on experiments was not checked.",
+    "competitor_solutions": "GrowthBook: owners, custom fields, required custom fields; team ownership requested.",
+    "agent_addressable": "maybe",
+    "agent_angle": "The agent can fill the gap from Git: suggest an owner for an ownerless flag from who last touched its code references, and include the owner in every report it writes."
+  },
+  {
+    "id": "S3-49",
+    "title": "Teams not on Slack get no first-class notifications",
+    "problem": "A team that works in Microsoft Teams or Mattermost wants the same flag and experiment notifications Slack users get. They build it from generic webhooks and templates.",
+    "who": "Teams on Microsoft Teams or Mattermost, often enterprise. Team size not stated.",
+    "frequency": "one-off",
+    "current_workaround": "Generic webhooks with hand-written payload templates.",
+    "category": "other",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/4267",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2025-07",
+        "signal": "Open, 5 comments: MS Teams notifications like those for Slack and Discord; a user says it matters for enterprise clients; maintainer says it should be easy. A second issue (#2003) asks the same.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6832",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff thread on which integrations deserve first-party support (Teams, Mattermost, Jira and others); one user replies asking for Jira. 1 upvote, 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/678",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2024-11",
+        "signal": "A FeatBit team sends flag notifications to a Teams channel through a webhook with a hand-written Adaptive Card template. 6 comments.",
+        "first_hand": true,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Recurs across two vendors; recorded once as the brief allows for integration checkboxes.",
+    "small_team_relevance": "low - the askers skew enterprise",
+    "vendors_affected": [
+      "GrowthBook",
+      "FeatBit"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked which chat tools Flagsmith integrates with beyond Slack.",
+    "competitor_solutions": "GO Feature Flag has Slack, Discord and Microsoft Teams notifiers. GrowthBook has Slack and Discord webhook formats and a Slack app.",
+    "agent_addressable": "no",
+    "agent_angle": "An integration, not an agent task."
+  },
+  {
+    "id": "S3-50",
+    "title": "Self-hosted upgrades and syncs depend on hand-written scripts",
+    "problem": "A small team self-hosting the flag service has to run database upgrade scripts by hand between versions and, for a time, trigger proxy synchronisation manually or from a cron job they wrote.",
+    "who": "Self-hosting operators; one describes himself as a happy self-hosted user.",
+    "frequency": "per release",
+    "current_workaround": "Cron jobs with curl and jq; reading release notes carefully.",
+    "category": "other",
+    "evidence": [
+      {
+        "url": "https://github.com/featbit/featbit/issues/740",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2025-04",
+        "signal": "User-filed: relay proxy synchronisation had to be triggered manually; the user shares a cron script using curl and jq as a workaround. Fixed in v5.1.0, September 2025. 4 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/featbit/featbit/issues/597",
+        "source_type": "github_issue",
+        "vendor": "FeatBit",
+        "date": "2024-02",
+        "signal": "Open, maintainer-filed: include MongoDB upgrade scripts in the Helm chart so they need not be run manually. 0 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/Flagsmith/flagsmith/issues/7429",
+        "source_type": "github_issue",
+        "vendor": "Flagsmith",
+        "date": "2026-05",
+        "signal": "Open Flagsmith issue: docs gap, no self-hosted upgrade runbook (helm upgrade, rollback, breaking changes). 4 comments (title and counts only).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "One first-hand account and two vendor-side issues.",
+    "small_team_relevance": "high - self-hosting small teams have no platform engineer",
+    "vendors_affected": [
+      "FeatBit",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "An open issue says there is no self-hosted upgrade runbook (#7429, title only). Not checked further.",
+    "competitor_solutions": "FeatBit automated relay proxy sync in v5.1.0.",
+    "agent_addressable": "no",
+    "agent_angle": "Operations work on the service itself; outside what a flag agent would do."
+  },
+  {
+    "id": "S3-51",
+    "title": "Experiment ideas and their priority live outside the tool",
+    "problem": "A growth team keeps test ideas, effort and impact scores in a spreadsheet or issue tracker, and the reason a test was run is not attached to its result, so the backlog and the outcomes are never compared.",
+    "who": "Growth and product teams. Team size not stated.",
+    "frequency": "weekly",
+    "current_workaround": "Spreadsheets, Jira, tags.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/3154",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-10",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: a simple prioritisation tool for A/B tests with effort and impact scoring, linked to results afterwards. 1 comment; a 2026 audit note keeps it pending a product decision.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/1584",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2023-08",
+        "signal": "Open, user-filed: tag experiments with predefined reasons for running them and where the idea came from. 1 comment; an audit note says custom fields now cover it.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/skills/tree/HEAD/skills/experiments/references",
+        "source_type": "repo",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "GrowthBook's agent skills include an experiment-brainstorm reference file (file name seen in the repo tree; content not read).",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "Two low-traffic issues and a vendor skill by name only.",
+    "small_team_relevance": "medium - unknown; a small team's backlog is usually an issue tracker",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "unknown",
+    "flagsmith_note": "Not checked.",
+    "competitor_solutions": "GrowthBook: custom fields, Saved Learnings, a brainstorm agent skill.",
+    "agent_addressable": "maybe",
+    "agent_angle": "The agent turns a backlog item into a draft hypothesis and experiment plan, and after completion writes the result back to the item. A person picks what to run."
+  },
+  {
+    "id": "S3-52",
+    "title": "No cheap end-to-end proof of the pipeline before real traffic",
+    "problem": "Before trusting a test, a team wants to see that assignment, exposure logging and metric calculation agree, using an A/A test or internal test users. The tool treats that as an ordinary experiment, per-environment test rules are awkward to create, and the dedicated support was declined.",
+    "who": "Engineers and analysts launching experiments; the A/A request comes from a user who filed several other experiment-reporting requests. Team size not stated.",
+    "frequency": "per experiment",
+    "current_workaround": "Run an A/A test by hand as a normal experiment; target internal users in production; skip it.",
+    "category": "experimentation",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/608",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2022-10",
+        "signal": "User-filed: A/A tests can be run but need their own handling (marking, conclusions, filters). Closed September 2026 into a discussion. 2 comments.",
+        "first_hand": true,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook/discussions/6809",
+        "source_type": "github_discussion",
+        "vendor": "GrowthBook",
+        "date": "2026-09",
+        "signal": "Staff discussion on a first-class A/A experiment type, classified 'won't work on' for now for lack of interest. 1 upvote, 2 comments.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/growthbook-mcp/issues/29",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2026-01",
+        "signal": "Someone automating setup wants production rules limited to test users so test engineering can validate before real exposure (posted by a staff account in the user's words). 1 thumbs-up.",
+        "first_hand": false,
+        "verified": true
+      },
+      {
+        "url": "https://github.com/growthbook/skills/tree/HEAD/skills/experiments/references",
+        "source_type": "repo",
+        "vendor": "GrowthBook",
+        "date": "2026-11",
+        "signal": "GrowthBook's experiment-launch skill has an explicit 'Pause for QA before /start' step.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "moderate",
+    "evidence_note": "Adds to already-known problem 6; notable counter-signal that GrowthBook declined a first-class A/A type citing low community interest.",
+    "small_team_relevance": "medium - small teams skip this step; the vendor's 'low interest' note supports earlier findings that they shrug",
+    "vendors_affected": [
+      "GrowthBook",
+      "Flagsmith"
+    ],
+    "flagsmith_status": "missing",
+    "flagsmith_note": "No pre-launch check; creating an experiment starts it. The official agent prompt can optionally simulate traffic (research/01, research/ideas/1).",
+    "competitor_solutions": "GrowthBook: QA pause in its launch skill, DevTools, per-environment rules. None automates an end-to-end dry run.",
+    "agent_addressable": "yes",
+    "agent_angle": "The pre-flight in the shortlist: mirror the experiment in a scratch environment, drive scripted users, compare events sent with events recorded, and report mismatches. Autonomous in the scratch environment; starting the real experiment needs approval."
+  },
+  {
+    "id": "S3-53",
+    "title": "Short-lived preview environments need isolated flag configuration",
+    "problem": "A team spins up many temporary environments (per branch or per customer demo) and wants each to have its own flag state without cluttering the dashboard or being set up by hand.",
+    "who": "One staff-relayed GrowthBook customer creating hundreds of environments a month.",
+    "frequency": "continuous",
+    "current_workaround": "Share one environment and accept interference; scripts to clone and delete environments.",
+    "category": "environments-config",
+    "evidence": [
+      {
+        "url": "https://github.com/growthbook/growthbook/issues/2933",
+        "source_type": "github_issue",
+        "vendor": "GrowthBook",
+        "date": "2024-08",
+        "signal": "Open; filed by GrowthBook support staff relaying a customer: they stand up hundreds of short-lived environments every month that need isolated configuration, and doubt the UI copes with more than a few. 1 thumbs-up, 1 comment; a 2026 audit note says part of it has since been built.",
+        "first_hand": false,
+        "verified": true
+      }
+    ],
+    "evidence_strength": "weak",
+    "evidence_note": "A single staff-relayed request.",
+    "small_team_relevance": "medium - preview deployments per pull request are common at startups; inferred, not stated",
+    "vendors_affected": [
+      "GrowthBook"
+    ],
+    "flagsmith_status": "partial",
+    "flagsmith_note": "The CLI has environment create, clone and delete (research/01), so the pieces exist; nothing manages their lifecycle. Not checked further.",
+    "competitor_solutions": "GrowthBook added environment inheritance per a 2026 audit note (not verified).",
+    "agent_addressable": "maybe",
+    "agent_angle": "A CI step more than an agent: clone an environment when a preview deploy starts and delete it when the PR closes, with a report of leftovers."
+  }
+]

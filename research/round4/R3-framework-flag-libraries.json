@@ -1,0 +1,783 @@
+[
+ {
+  "id": "R3-01",
+  "matches_existing": "C1",
+  "title": "Library users have no audit trail and are told to build their own",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "governance-audit",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/930",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2025-06",
+    "signal": "Rails user asks who changed a flag and when; maintainer says OSS only offers ActiveSupport notifications to build your own, or pay for Flipper Cloud.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/164",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2016-09",
+    "signal": "Auditing request (14 thumbs-up); maintainer says OSS will probably not solve it because it is tied to app identity, points to Cloud.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/togglz/togglz/issues/179",
+    "source_type": "github_issue",
+    "vendor": "Togglz",
+    "date": "2016-08",
+    "signal": "Request for feature-state audit/updated_at, open for years (5 thumbs-up).",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/togglz/togglz/issues/589",
+    "source_type": "github_issue",
+    "vendor": "Togglz",
+    "date": "2021-06",
+    "signal": "Team wants enforced reason on toggle, logged change and a Grafana annotation; hacked a callback repository themselves.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/openflagr/flagr/issues/641",
+    "source_type": "github_issue",
+    "vendor": "Flagr",
+    "date": "2025-12",
+    "signal": "Deleted flags leave no record of who deleted them.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "strong",
+  "evidence_note": "Same ask across four libraries over ten years, with maintainers steering users to a paid product.",
+  "small_team_relevance": "high - embedded-library teams are exactly the small teams with no process",
+  "vendors_affected": [
+   "Flipper",
+   "Togglz",
+   "Flagr",
+   "django-waffle"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "Free plan has effectively no audit history (per brief); paid has audit log.",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-02",
+  "matches_existing": "A1",
+  "title": "Teams with ~100 flags in a library cannot see which are no longer referenced",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "lifecycle-cleanup",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/543",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2021-07",
+    "signal": "Vimeo engineer: about 100 flags in OSS Flipper, suspects many unreferenced, asks for a last-accessed-at column; maintainer suggests hacking it via instrumentation.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/492",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2023-11",
+    "signal": "Author with hundreds of flags had forgotten switches left in some environments' databases; wrote a grep-based shell script to find them; maintainer wary of trusting such a command.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/449",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2022-07",
+    "signal": "Proposal for a JSON endpoint exposing counts of stale flags (not toggled for X days) for an audit dashboard.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "strong",
+  "evidence_note": "Three first-hand accounts from library users each hand-rolling a stale-flag finder.",
+  "small_team_relevance": "medium - Vimeo is large, but waffle/Flipper users hit the same thing with far fewer flags",
+  "vendors_affected": [
+   "Flipper",
+   "django-waffle"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-03",
+  "matches_existing": "new",
+  "title": "Creating, renaming and removing flags is done in migrations and seed scripts per environment",
+  "problem": "A developer on a Rails or Django app needs a new flag to exist, with a sensible default, in every environment and every deploy. Because the library stores flags in the app database, they write data migrations, seed YAML or custom adapters, and removal is a separate step that is often forgotten, leaving orphan rows.",
+  "who": "Developers on small Rails/Django teams (Mozilla addons-server and a Vimeo-scale team are among the voices; startup stage not stated)",
+  "frequency": "per flag",
+  "current_workaround": "Data migrations, boot-time seed scripts, custom adapters, shell scripts.",
+  "category": "environments-config",
+  "evidence": [
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/558",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2025-04",
+    "signal": "Mozilla (addons-server) wrote reusable migration classes to add, delete and rename switches; offered upstream; shows flags managed through DB migrations.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/548",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2025-02",
+    "signal": "User wants a delete option in the management command; delete lives in a separate command from create.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/727",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2023-05",
+    "signal": "User seeds flags from a YAML file on every deploy; N DB queries for N flags; maintainer notes import/export and mirroring examples.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/discussions/798",
+    "source_type": "github_discussion",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "Team scripts staging defaults to force flags on; maintainer says Cloud environments removed his own need for this.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/482",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2020-11",
+    "signal": "Developer cloned the Redis adapter to auto-enable flags on first request; GitHub used an enabled-by-default adapter in CI.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Several independent users scripting flag creation and defaults; no single large thumbs count.",
+  "small_team_relevance": "high - this is what a small Rails or Django team does instead of a flag dashboard",
+  "vendors_affected": [
+   "Flipper",
+   "django-waffle"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "Flipper Cloud environments; Unleash/Flagsmith keep flags in a service so there is nothing to seed per deploy.",
+  "agent_addressable": "maybe",
+  "agent_angle": "An agent adding a flag in a PR could also create it in the Flagsmith project and environments with defaults, and later open the removal change; human approves the PR."
+ },
+ {
+  "id": "R3-04",
+  "matches_existing": "D3",
+  "title": "Per-customer actor lists outgrow the library; hitting its guardrail took an app down",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "targeting-segments",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/951",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2025-10",
+    "signal": "Team hit the default 100-actor limit mid-rollout; the raise made health checks fail and all instances left the load balancer; the author then said they removed Flipper entirely, citing this and billing changes.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/837",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2024-02",
+    "signal": "Team migrating a monolith off a homegrown flag system had flags enabled for 100k+ actors; maintainer says to keep under 100 actors and use groups.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/discussions/725",
+    "source_type": "github_discussion",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "User asks whether plan-based permanent entitlements are a supported use; maintainer says he does it, but not thousands of actors per feature.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.flippercloud.io/docs/optimization",
+    "source_type": "docs",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "Docs advise preloading for under about 100 features and 1,000 enabled gates.",
+    "first_hand": false,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "strong",
+  "evidence_note": "First-hand outage and an explicit leave-the-library report, plus maintainer-stated limits.",
+  "small_team_relevance": "high - small teams use flags as customer lists because it is the quickest thing available",
+  "vendors_affected": [
+   "Flipper"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-05",
+  "matches_existing": "new",
+  "title": "Cannot turn a feature off for one account or actor when it is on for everyone",
+  "problem": "An engineer who has a feature on for everyone needs to cut off one abusive or misbehaving customer quickly. The library has no deny rule, so they must restructure the flag or change code.",
+  "who": "Rails developers; maintainer's own example is an API abuser (company stage not stated)",
+  "frequency": "unknown",
+  "current_workaround": "Code change and deploy, or rebuild the flag as a percentage or group.",
+  "category": "targeting-segments",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/514",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2021-04",
+    "signal": "Open since 2021, 19 thumbs-up, 9 comments; maintainer's own use case is cutting off an abusive API customer without a deploy.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/discussions/875",
+    "source_type": "github_discussion",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "User asks why global enable cannot be overridden for one team; told it is intentional and ripples through adapters.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/632",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2022-05",
+    "signal": "Globally enabling a flag deletes existing actor and percentage settings, so a mistake loses the config.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Most-reacted open Flipper issue, but it is a product feature gap rather than a workflow pain.",
+  "small_team_relevance": "medium - suspending one customer's access is a real startup need",
+  "vendors_affected": [
+   "Flipper"
+  ],
+  "flagsmith_status": "exists",
+  "flagsmith_note": "Identity overrides take precedence over environment defaults (from general knowledge; not checked).",
+  "competitor_solutions": "Most platforms evaluate individual overrides before the boolean/default rule.",
+  "agent_addressable": "no",
+  "agent_angle": "Targeting model gap; an agent adds nothing beyond using the platform's override."
+ },
+ {
+  "id": "R3-06",
+  "matches_existing": "E1",
+  "title": "Test and CI setups for flag libraries break on minor upgrades or threads",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "dev-experience-testing",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/990",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2026-03",
+    "signal": "Dependabot bump to 1.4.1 made a spec setup that enables all flags fail in strict mode; 12 thumbs-up.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/849",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2024-02",
+    "signal": "Strict adapter raises NotFound for unknown flags during rspec; 9 comments.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/615",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2022-03",
+    "signal": "In-memory test adapter is invisible to the app thread in system tests; 12 comments.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/344",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2019-07",
+    "signal": "Cache reset inconsistency makes tests depend on order.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "strong",
+  "evidence_note": "Repeated first-hand reports across two libraries and years.",
+  "small_team_relevance": "high - every small team writes tests",
+  "vendors_affected": [
+   "Flipper",
+   "django-waffle"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-07",
+  "matches_existing": "E7",
+  "title": "Enable-at-a-time requests in a library mean a cron job",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "rollout-release",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/208",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2016-12",
+    "signal": "Users want a flag on for two hours or from a date; one wants a release during Thanksgiving while staff are away; maintainer suggests cron.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "One thread with several voices; old.",
+  "small_team_relevance": "high",
+  "vendors_affected": [
+   "Flipper"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-08",
+  "matches_existing": "D2",
+  "title": "Flag UIs list actors as opaque IDs",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "targeting-segments",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/389",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2018-12",
+    "signal": "10 thumbs-up, 11 comments: lists of User:1234567 make it impossible to tell which customers have a feature.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Single issue with solid reactions.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Flipper"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-09",
+  "matches_existing": "B4",
+  "title": "One click in the library admin UI overwrites targeting, with no undo",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "governance-audit",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/654",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2022-08",
+    "signal": "7 thumbs-up: the big Fully enable button has no confirmation and sits beside a subtle add-actor button.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/togglz/togglz/issues/265",
+    "source_type": "github_issue",
+    "vendor": "Togglz",
+    "date": "2017-12",
+    "signal": "Toggling in the console clears the Users-by-name list; open since 2017; maintainer says repositories do not persist strategy when off.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/632",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2022-05",
+    "signal": "Global enable deletes existing configuration.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Three libraries show the same data-loss pattern.",
+  "small_team_relevance": "high - small teams use the admin UI directly in production",
+  "vendors_affected": [
+   "Flipper",
+   "Togglz"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-10",
+  "matches_existing": "C5",
+  "title": "Library users ask for Slack or email notices when a flag changes",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "governance-audit",
+  "evidence": [
+   {
+    "url": "https://github.com/openflagr/flagr/issues/214",
+    "source_type": "github_issue",
+    "vendor": "Flagr",
+    "date": "2019-02",
+    "signal": "9 thumbs-up: teams want to know when and how flags are updated; webhooks suggested.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.flippercloud.io/product/benefits/safety",
+    "source_type": "docs",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "Flipper Cloud sells Slack alerts with who and what changed as part of what OSS lacks.",
+    "first_hand": false,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "One strong request and a vendor page showing it is a paid upsell.",
+  "small_team_relevance": "high",
+  "vendors_affected": [
+   "Flagr",
+   "Flipper"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-11",
+  "matches_existing": "G4",
+  "title": "Flag libraries are shipping agent skills and MCP servers themselves",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "ai-agent-tooling",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper-mcp",
+    "source_type": "repo",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "Official Flipper Cloud MCP server with read-only and read-write tokens; npx install for Claude Code.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/585",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2026-03",
+    "signal": "A user published an agent skill for adding a Waffle flag; maintainer says to mention the custom flag model choice and the separate delete command.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/laravel/pennant/pull/161",
+    "source_type": "github_discussion",
+    "vendor": "Laravel Pennant",
+    "date": "2026",
+    "signal": "Pennant merged Boost guidelines and skills (PR 161); title seen in the PR list only.",
+    "first_hand": false,
+    "verified": false
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Direct signals that the agent-flag space is crowded, but not user pain.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Flipper",
+   "django-waffle",
+   "Laravel Pennant"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "Flagsmith has hosted MCP (about 54 tools); the gap is intent-level workflows.",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-12",
+  "matches_existing": "A7",
+  "title": "OpenFeature CLI users want typed accessors, remote manifests and sync, and find generated code limiting",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "dev-experience-testing",
+  "evidence": [
+   {
+    "url": "https://github.com/open-feature/cli/issues/3",
+    "source_type": "github_issue",
+    "vendor": "OpenFeature",
+    "date": "2024-08",
+    "signal": "Plan for a pull command to fetch a flag manifest from a vendor endpoint; 3 thumbs-up; closed.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/open-feature/cli/issues/163",
+    "source_type": "github_issue",
+    "vendor": "OpenFeature",
+    "date": "2025-09",
+    "signal": "Generated Go accessors hide the client, so no per-provider evaluation, context or tracking.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/open-feature/cli/issues/150",
+    "source_type": "github_issue",
+    "vendor": "OpenFeature",
+    "date": "2025-08",
+    "signal": "Q4 2025 roadmap epic: compare manifests, sync with providers, promote across environments from Git.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Maintainer roadmap and one user critique; the repo has only 67 stars and little user discussion.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "OpenFeature"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-13",
+  "matches_existing": "G1",
+  "title": "Maintainers send outgrowing users to the paid cloud, and some leave the library instead",
+  "problem": "",
+  "who": "",
+  "frequency": "unknown",
+  "current_workaround": "",
+  "category": "migration-onboarding",
+  "evidence": [
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/930",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2025-06",
+    "signal": "Audit need answered with: build it or use Flipper Cloud.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/951",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2025-10",
+    "signal": "User with an outage removed Flipper entirely instead of upgrading.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/discussions/798",
+    "source_type": "github_discussion",
+    "vendor": "Flipper",
+    "date": "unknown",
+    "signal": "Maintainer says Cloud environments removed his need for default-value config.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://dev.to/developerzai/why-we-switched-from-homegrown-feature-flags-to-launchdarkly-and-what-we-learned-1e1",
+    "source_type": "blog",
+    "vendor": "LaunchDarkly",
+    "date": "unknown",
+    "signal": "Search snippet only: homegrown flags cost about half an engineer a month; leaving reasons were segmentation, kill-switch caching and no experiments.",
+    "first_hand": true,
+    "verified": false
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Maintainer statements show what is outgrown; no migration guide or hand-migration account was found.",
+  "small_team_relevance": "high",
+  "vendors_affected": [
+   "Flipper"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "maybe",
+  "agent_angle": ""
+ },
+ {
+  "id": "R3-14",
+  "matches_existing": "new",
+  "title": "Flag library development lags framework releases and blocks upgrades",
+  "problem": "A small team that built on an embedded flag library finds a framework upgrade blocked until the library publishes support, or must judge whether the project is still maintained before depending on it.",
+  "who": "Developers on Rails, Spring Boot or Django apps; stage not stated",
+  "frequency": "unknown",
+  "current_workaround": "Fork or wait; pin old framework versions.",
+  "category": "sdk-integration",
+  "evidence": [
+   {
+    "url": "https://github.com/togglz/togglz/issues/910",
+    "source_type": "github_issue",
+    "vendor": "Togglz",
+    "date": "2022-11",
+    "signal": "Spring Boot 3.0 support question: 32 comments, 5 thumbs-up.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/flippercloud/flipper/issues/894",
+    "source_type": "github_issue",
+    "vendor": "Flipper",
+    "date": "2024-11",
+    "signal": "No Rails 8 support.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/openflagr/flagr/issues/603",
+    "source_type": "github_issue",
+    "vendor": "Flagr",
+    "date": "2025-02",
+    "signal": "User asks whether the project is alive before adopting, needing regular security releases.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/django-waffle/django-waffle/issues/245",
+    "source_type": "github_issue",
+    "vendor": "django-waffle",
+    "date": "2017-06",
+    "signal": "What is the state of this project question.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Recurring across four libraries, but not a flag-workflow problem.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Flipper",
+   "Togglz",
+   "Flagr",
+   "django-waffle"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "Hosted platforms with language-agnostic SDKs and a REST API decouple flags from the framework.",
+  "agent_addressable": "no",
+  "agent_angle": "Not agent-shaped; it is a reason teams migrate."
+ },
+ {
+  "id": "R3-15",
+  "matches_existing": "new",
+  "title": "New users get a different value from the resolver after 'activate for everyone'",
+  "problem": "A Laravel developer who rolls a feature out to everyone finds users who register afterwards get the old resolver value stored, because values are stored per scope. Checking what each user will actually see needs queries on the features table.",
+  "who": "Laravel developers; stage not stated",
+  "frequency": "per flag",
+  "current_workaround": "Change the resolver in code and deploy, or purge stored values.",
+  "category": "rollout-release",
+  "evidence": [
+   {
+    "url": "https://github.com/laravel/pennant/pull/193",
+    "source_type": "github_issue",
+    "vendor": "Laravel Pennant",
+    "date": "2026",
+    "signal": "PR text says activating for everyone only updates existing stored rows; later sign-ups get the resolver value stored; closed.",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://github.com/laravel/pennant/pull/185",
+    "source_type": "github_issue",
+    "vendor": "Laravel Pennant",
+    "date": "2026",
+    "signal": "Open PR for middleware for globally active features because the default scope was used, not the global scope.",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Two PRs from individual contributors, no reactions seen. Pennant has issues disabled, so evidence is only PRs.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Laravel Pennant"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "Platform default values apply to every evaluation without stored per-user state.",
+  "agent_addressable": "maybe",
+  "agent_angle": "Agent notes which flags have stored per-scope rows when a rollout is finished and proposes a purge for human approval."
+ }
+]

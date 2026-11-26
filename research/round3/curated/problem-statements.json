@@ -1,0 +1,2994 @@
+{
+ "clusters": [
+  {
+   "id": "A1",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "Nobody is told when a flag is stale or ready to remove",
+   "problem": "A team finishes a rollout and the flag stays. The platform may mark it stale, but no owner is notified, no ticket is created, and building the list of cleanup candidates takes ad-hoc queries. Cleanup happens as an occasional manual sweep, or never.",
+   "member_ids": [
+    "S2-06",
+    "S2-07",
+    "S3-28",
+    "S4-02",
+    "S8-19",
+    "S1-21",
+    "S6-24",
+    "S8-20"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S6",
+    "S8"
+   ],
+   "members": 8,
+   "evidence_total": 47,
+   "evidence_first_hand": 30,
+   "evidence_first_hand_verified": 29,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 4,
+    "moderate": 4
+   },
+   "small_team_relevance": {
+    "medium": 7,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 8
+   },
+   "agent_addressable": {
+    "yes": 8
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "OpenFeature",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "A2",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "Removing a finished flag from the code and the platform stops at a report",
+   "problem": "Even when a stale flag is identified, someone still has to remove the code path, open the pull request and retire the flag. Tools stop at a list or an issue.",
+   "member_ids": [
+    "S7-15",
+    "S5-31"
+   ],
+   "slices": [
+    "S5",
+    "S7"
+   ],
+   "members": 2,
+   "evidence_total": 14,
+   "evidence_first_hand": 5,
+   "evidence_first_hand_verified": 5,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 2
+   },
+   "small_team_relevance": {
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "partial": 2
+   },
+   "agent_addressable": {
+    "yes": 2
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "A3",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "Code-reference scans miss flags behind wrappers, constants and generated names",
+   "problem": "An engineer asks where a flag is used and gets an incomplete answer, because the scanner only matches literal keys in certain call patterns, is slow or noisy on large repositories, and works with GitHub only. A missed reference can produce a false 'safe to remove'.",
+   "member_ids": [
+    "S5-05",
+    "S8-02",
+    "S4-03",
+    "S8-04",
+    "S8-03"
+   ],
+   "slices": [
+    "S4",
+    "S5",
+    "S8"
+   ],
+   "members": 5,
+   "evidence_total": 31,
+   "evidence_first_hand": 21,
+   "evidence_first_hand_verified": 21,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 2,
+    "moderate": 3
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "low": 1,
+    "unknown": 1
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "exists": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 4,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "A4",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "'Safe to remove' is judged on empty or misleading data",
+   "problem": "Before deleting a flag an engineer needs to know nothing still depends on it. Usage data can be empty (analytics off), inflated (clients fetch every flag), or silent about dependents such as variants, segments and experiments, so a removal verdict can be wrong and the failure shows up late.",
+   "member_ids": [
+    "S7-16",
+    "S5-33",
+    "S8-28",
+    "S3-43"
+   ],
+   "slices": [
+    "S3",
+    "S5",
+    "S7",
+    "S8"
+   ],
+   "members": 4,
+   "evidence_total": 11,
+   "evidence_first_hand": 9,
+   "evidence_first_hand_verified": 9,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 2,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "low": 3
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "unknown": 3
+   },
+   "agent_addressable": {
+    "yes": 3,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "FeatBit",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "A5",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "In-code fallback values disagree with what the platform serves",
+   "problem": "Every flag read has a default in code. Those defaults drift from the dashboard value, and nobody finds out until the flag is deleted or the flag service is unreachable, when the fallback silently takes over.",
+   "member_ids": [
+    "S6-17",
+    "S5-07",
+    "S7-17",
+    "S2-26"
+   ],
+   "slices": [
+    "S2",
+    "S5",
+    "S6",
+    "S7"
+   ],
+   "members": 4,
+   "evidence_total": 25,
+   "evidence_first_hand": 20,
+   "evidence_first_hand_verified": 20,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "unknown": 1,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "missing": 1,
+    "exists": 1
+   },
+   "agent_addressable": {
+    "yes": 3,
+    "maybe": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "A6",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "Leftover segments, overrides, identities and experiment flags pile up after a rollout",
+   "problem": "After a rollout or experiment ends, the temporary pieces stay behind: segment overrides, hand-picked identities, the winning rollout rule, the experiment's flag. Nobody inventories or clears them.",
+   "member_ids": [
+    "S1-20",
+    "S3-14",
+    "S4-04"
+   ],
+   "slices": [
+    "S1",
+    "S3",
+    "S4"
+   ],
+   "members": 3,
+   "evidence_total": 14,
+   "evidence_first_hand": 5,
+   "evidence_first_hand_verified": 5,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 2,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "medium": 2,
+    "high": 1
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "partial": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "A7",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "Flag keys and values are unchecked strings in code",
+   "problem": "Code refers to flags by bare string. A typo, a deleted or archived flag, or a wrong value type compiles and fails silently at runtime. Generated typed clients, where they exist, go stale.",
+   "member_ids": [
+    "S1-38",
+    "S2-23",
+    "S4-14",
+    "S5-06",
+    "S8-07",
+    "S5-04",
+    "S8-06",
+    "S6-19",
+    "S3-26"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S8"
+   ],
+   "members": 9,
+   "evidence_total": 53,
+   "evidence_first_hand": 30,
+   "evidence_first_hand_verified": 27,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "weak": 3,
+    "moderate": 4,
+    "strong": 2
+   },
+   "small_team_relevance": {
+    "high": 5,
+    "medium": 4
+   },
+   "flagsmith_status": {
+    "partial": 4,
+    "unknown": 3,
+    "missing": 2
+   },
+   "agent_addressable": {
+    "yes": 8,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "OpenFeature",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "A8",
+   "theme": "Flag lifecycle and code hygiene",
+   "title": "No trustworthy register of flags: purpose, owner, type and expiry",
+   "problem": "Nobody can answer 'what flags do we have, why, and who owns each' without asking around. There is no in-repo or in-tool register that stays current.",
+   "member_ids": [
+    "S6-22",
+    "S3-27",
+    "S3-48"
+   ],
+   "slices": [
+    "S3",
+    "S6"
+   ],
+   "members": 3,
+   "evidence_total": 19,
+   "evidence_first_hand": 9,
+   "evidence_first_hand_verified": 9,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "medium": 2,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "OpenFeature",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B1",
+   "theme": "Environments, flags as code, validation",
+   "title": "Copying a flag's full configuration between environments is manual",
+   "problem": "To promote a flag from staging to production an engineer retypes its value, state, variant weights and segment overrides by hand, one flag at a time. Some teams keep private scripts for it.",
+   "member_ids": [
+    "S1-01",
+    "S2-02",
+    "S8-14",
+    "S5-27",
+    "S4-06",
+    "S7-20"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S4",
+    "S5",
+    "S7",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 34,
+   "evidence_first_hand": 18,
+   "evidence_first_hand_verified": 16,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 4,
+    "moderate": 2
+   },
+   "small_team_relevance": {
+    "medium": 4,
+    "high": 2
+   },
+   "flagsmith_status": {
+    "partial": 6
+   },
+   "agent_addressable": {
+    "yes": 5,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B2",
+   "theme": "Environments, flags as code, validation",
+   "title": "Flag config drifts between separate projects or instances",
+   "problem": "Teams that run several projects or several flag-server instances recreate shared flags and segments in each by hand and compare them by eye before a release.",
+   "member_ids": [
+    "S2-01",
+    "S3-33",
+    "S1-18"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "members": 3,
+   "evidence_total": 14,
+   "evidence_first_hand": 10,
+   "evidence_first_hand_verified": 10,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 2,
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "medium": 3
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B3",
+   "theme": "Environments, flags as code, validation",
+   "title": "Flags managed as code drift from dashboard edits",
+   "problem": "A team keeps flags in Terraform or Git for review, but people still edit in the dashboard, so state and reality diverge. Short of Terraform there is no light flags-as-code workflow with a preview step, and bringing existing flags under Terraform means hand-writing definitions.",
+   "member_ids": [
+    "S1-04",
+    "S5-14",
+    "S8-11",
+    "S8-13",
+    "S2-05",
+    "S3-39",
+    "S8-12"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S5",
+    "S8"
+   ],
+   "members": 7,
+   "evidence_total": 45,
+   "evidence_first_hand": 33,
+   "evidence_first_hand_verified": 33,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 3,
+    "strong": 4
+   },
+   "small_team_relevance": {
+    "medium": 5,
+    "high": 1,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 6,
+    "exists": 1
+   },
+   "agent_addressable": {
+    "yes": 5,
+    "maybe": 2
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B4",
+   "theme": "Environments, flags as code, validation",
+   "title": "No snapshot, point-in-time view or undo for an environment's flag configuration",
+   "problem": "Nobody can see what an environment's flags looked like at a past moment, take a snapshot before a risky change, or roll the whole environment back. Export and import do not round-trip reliably enough to serve as a backup.",
+   "member_ids": [
+    "S1-39",
+    "S2-21",
+    "S2-03"
+   ],
+   "slices": [
+    "S1",
+    "S2"
+   ],
+   "members": 3,
+   "evidence_total": 14,
+   "evidence_first_hand": 11,
+   "evidence_first_hand_verified": 11,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "weak": 1,
+    "moderate": 1,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "medium": 3
+   },
+   "flagsmith_status": {
+    "unknown": 1,
+    "partial": 2
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "Flipt",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B5",
+   "theme": "Environments, flags as code, validation",
+   "title": "Per-pull-request preview environments have no matching flag configuration",
+   "problem": "Teams with a preview deployment per pull request cannot give each one its own flag state without creating and deleting flag environments by hand.",
+   "member_ids": [
+    "S2-25",
+    "S3-53",
+    "S8-31"
+   ],
+   "slices": [
+    "S2",
+    "S3",
+    "S8"
+   ],
+   "members": 3,
+   "evidence_total": 7,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "weak",
+   "member_ratings": {
+    "weak": 3
+   },
+   "small_team_relevance": {
+    "medium": 3
+   },
+   "flagsmith_status": {
+    "partial": 3
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "B6",
+   "theme": "Environments, flags as code, validation",
+   "title": "Flag values carrying JSON or config are saved without validation",
+   "problem": "A flag whose value is JSON, a number or a config string can be saved with the wrong shape or content. The error surfaces at runtime in the application.",
+   "member_ids": [
+    "S1-02",
+    "S2-22",
+    "S3-29",
+    "S4-29",
+    "S4-17",
+    "S5-26"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "members": 6,
+   "evidence_total": 34,
+   "evidence_first_hand": 21,
+   "evidence_first_hand_verified": 18,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 3,
+    "moderate": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "medium": 4
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "unknown": 4,
+    "partial": 1
+   },
+   "agent_addressable": {
+    "yes": 5,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "PostHog",
+    "Reflag",
+    "Tggl",
+    "Unleash",
+    "flagd"
+   ]
+  },
+  {
+   "id": "B7",
+   "theme": "Environments, flags as code, validation",
+   "title": "Changes that must happen together are made one flag at a time",
+   "problem": "A release that needs several flags flipped together, across services or repositories, is done as separate manual edits. There is no way to freeze flag changes during a critical period.",
+   "member_ids": [
+    "S1-35",
+    "S6-23",
+    "S2-37"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S6"
+   ],
+   "members": 3,
+   "evidence_total": 11,
+   "evidence_first_hand": 6,
+   "evidence_first_hand_verified": 6,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "weak": 2,
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "medium": 2,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 1,
+    "unknown": 2
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "LaunchDarkly",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "C1",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "No approval step or change history on free, open-source and homegrown setups",
+   "problem": "Approvals and audit history sit on paid plans. Small teams on free tiers, open-source installs or homemade flags improvise with chat messages and git, and seat limits turn one or two people into gatekeepers.",
+   "member_ids": [
+    "S1-34",
+    "S6-25",
+    "S4-07",
+    "S6-07"
+   ],
+   "slices": [
+    "S1",
+    "S4",
+    "S6"
+   ],
+   "members": 4,
+   "evidence_total": 19,
+   "evidence_first_hand": 12,
+   "evidence_first_hand_verified": 12,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "weak": 1,
+    "moderate": 3
+   },
+   "small_team_relevance": {
+    "high": 4
+   },
+   "flagsmith_status": {
+    "missing": 3,
+    "partial": 1
+   },
+   "agent_addressable": {
+    "yes": 4
+   },
+   "vendors": [
+    "Flagsmith",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "C2",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Scripts and agents cannot route changes through the approval workflow",
+   "problem": "A team that requires approval for flag changes finds that changes made by API key, CLI or agent either fail or bypass the approval. Approval requests created by agents are missing fields, hard to read, and hard to track.",
+   "member_ids": [
+    "S1-11",
+    "S5-16",
+    "S7-06",
+    "S1-10",
+    "S1-12"
+   ],
+   "slices": [
+    "S1",
+    "S5",
+    "S7"
+   ],
+   "members": 5,
+   "evidence_total": 29,
+   "evidence_first_hand": 13,
+   "evidence_first_hand_verified": 13,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 2,
+    "moderate": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "medium": 2,
+    "low": 2
+   },
+   "flagsmith_status": {
+    "partial": 5
+   },
+   "agent_addressable": {
+    "yes": 5
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "LaunchDarkly",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "C3",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Agent writes to production are not gated, scoped or environment-aware",
+   "problem": "An agent connected to the flag platform holds a broad key, can write to production as easily as to development, can switch off the approval meant to gate it, and sometimes acts on the wrong project or environment. Blanket approval prompts get disabled.",
+   "member_ids": [
+    "S7-05",
+    "S2-15",
+    "S7-04",
+    "S4-19",
+    "S3-34",
+    "S7-11"
+   ],
+   "slices": [
+    "S2",
+    "S3",
+    "S4",
+    "S7"
+   ],
+   "members": 6,
+   "evidence_total": 28,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 4,
+    "strong": 1,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 4,
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 2,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 5,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "C4",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Agent and scripted changes cannot be previewed, and can silently wipe configuration",
+   "problem": "A change made by an agent or a script is applied without a preview or readable diff. Update calls replace instead of merge, wiping rules or overrides, and people, scripts and agents overwrite each other's edits or collide with a running rollout.",
+   "member_ids": [
+    "S5-17",
+    "S7-07",
+    "S1-05",
+    "S4-16",
+    "S3-24",
+    "S5-30",
+    "S5-29"
+   ],
+   "slices": [
+    "S1",
+    "S3",
+    "S4",
+    "S5",
+    "S7"
+   ],
+   "members": 7,
+   "evidence_total": 37,
+   "evidence_first_hand": 18,
+   "evidence_first_hand_verified": 18,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 4,
+    "strong": 1,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 4,
+    "medium": 2,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "unknown": 4,
+    "missing": 1,
+    "partial": 2
+   },
+   "agent_addressable": {
+    "yes": 7
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "C5",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Flag-change notifications and webhooks do not say what changed",
+   "problem": "Teammates hear that 'a flag was updated' with no before and after, or hear nothing for whole classes of change (segments, identities, projects). Webhook payloads cannot tell a new flag from an edit, and failed deliveries are silent.",
+   "member_ids": [
+    "S2-20",
+    "S8-15",
+    "S1-08",
+    "S4-01",
+    "S8-22",
+    "S1-09",
+    "S1-06",
+    "S3-31",
+    "S3-08",
+    "S8-16",
+    "S3-49",
+    "S8-25"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S8"
+   ],
+   "members": 12,
+   "evidence_total": 59,
+   "evidence_first_hand": 27,
+   "evidence_first_hand_verified": 26,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 4,
+    "moderate": 8
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "medium": 7,
+    "low": 2
+   },
+   "flagsmith_status": {
+    "partial": 7,
+    "exists": 1,
+    "unknown": 2,
+    "missing": 2
+   },
+   "agent_addressable": {
+    "yes": 8,
+    "maybe": 3,
+    "no": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "PostHog",
+    "Unleash",
+    "flagd"
+   ]
+  },
+  {
+   "id": "C6",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "The reason for a change is not recorded where teammates look",
+   "problem": "The audit trail shows that something changed, not why, and an agent's rationale lives in a chat transcript nobody else sees. Asking 'what changed and who changed it' has no direct answer.",
+   "member_ids": [
+    "S5-15",
+    "S7-30",
+    "S7-10"
+   ],
+   "slices": [
+    "S5",
+    "S7"
+   ],
+   "members": 3,
+   "evidence_total": 18,
+   "evidence_first_hand": 5,
+   "evidence_first_hand_verified": 5,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 3
+   },
+   "small_team_relevance": {
+    "medium": 3
+   },
+   "flagsmith_status": {
+    "partial": 1,
+    "unknown": 1,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag"
+   ]
+  },
+  {
+   "id": "C7",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Team conventions for new flags are not enforced at creation",
+   "problem": "Naming rules, required tags, an owner, a type and an expiry date depend on memory. Flags created by an agent skip them, so a human finishes the job in the dashboard.",
+   "member_ids": [
+    "S1-27",
+    "S2-19",
+    "S5-25",
+    "S8-23",
+    "S7-12",
+    "S2-14",
+    "S4-45",
+    "S3-02"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S7",
+    "S8"
+   ],
+   "members": 8,
+   "evidence_total": 42,
+   "evidence_first_hand": 19,
+   "evidence_first_hand_verified": 19,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 7,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "low": 3,
+    "medium": 4,
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 4,
+    "unknown": 3,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 8
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "C8",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Keys and tokens used by automation are broad and long-lived",
+   "problem": "Automation needs an organisation-admin key because nothing narrower exists on the plans small teams use. Keys are long-lived and poorly tracked.",
+   "member_ids": [
+    "S1-29",
+    "S2-33",
+    "S8-33",
+    "S5-35",
+    "S1-28",
+    "S7-35"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S5",
+    "S7",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 30,
+   "evidence_first_hand": 17,
+   "evidence_first_hand_verified": 16,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 3,
+    "strong": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "low": 3
+   },
+   "flagsmith_status": {
+    "partial": 5,
+    "exists": 1
+   },
+   "agent_addressable": {
+    "maybe": 3,
+    "no": 3
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "C9",
+   "theme": "Approvals, agent safety, notifications, audit",
+   "title": "Asking about or approving a flag change means leaving chat",
+   "problem": "Chat integrations only notify. Reading a flag's state, flipping it, or approving a pending change means opening the dashboard.",
+   "member_ids": [
+    "S8-17",
+    "S8-18",
+    "S7-33"
+   ],
+   "slices": [
+    "S7",
+    "S8"
+   ],
+   "members": 3,
+   "evidence_total": 11,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "missing": 3
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "D1",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Finding out why a user gets a flag value, or what a customer has switched on",
+   "problem": "Support, success and engineering staff are asked 'why does this customer see this?' Answering takes many clicks, an engineer, or a guess; there is no one place that lists everything a customer or tenant has and the reason for each.",
+   "member_ids": [
+    "S1-03",
+    "S1-36",
+    "S2-13",
+    "S4-11",
+    "S5-20",
+    "S6-09",
+    "S7-08",
+    "S3-35"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S7"
+   ],
+   "members": 8,
+   "evidence_total": 42,
+   "evidence_first_hand": 23,
+   "evidence_first_hand_verified": 19,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 7,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "high": 5
+   },
+   "flagsmith_status": {
+    "partial": 7,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 8
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "D2",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Per-customer enablement and beta lists are maintained by hand",
+   "problem": "Turning a feature on for one customer or a beta group means pinging an engineer, who edits a targeting list. Lists are copied from trackers or spreadsheets, changing one entry by API is awkward, and nobody reviews who is on them.",
+   "member_ids": [
+    "S6-08",
+    "S5-23",
+    "S2-17",
+    "S4-43",
+    "S1-19"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S4",
+    "S5",
+    "S6"
+   ],
+   "members": 5,
+   "evidence_total": 24,
+   "evidence_first_hand": 14,
+   "evidence_first_hand_verified": 14,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 5
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 2
+   },
+   "agent_addressable": {
+    "yes": 5
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "D3",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Account- and plan-level entitlements built on flags drift from billing",
+   "problem": "B2B teams use flags to gate features by customer account or plan. Targeting a whole account is awkward, and what the flags grant drifts from what the customer pays for.",
+   "member_ids": [
+    "S5-22",
+    "S2-18",
+    "S6-10",
+    "S4-25"
+   ],
+   "slices": [
+    "S2",
+    "S4",
+    "S5",
+    "S6"
+   ],
+   "members": 4,
+   "evidence_total": 25,
+   "evidence_first_hand": 19,
+   "evidence_first_hand_verified": 16,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 3,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "high": 4
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "exists": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 2
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "D4",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Targeting by behaviour or by data held in another system",
+   "problem": "A team wants to target users by what they did or by data in a CRM or warehouse. The workaround is exporting a list and re-uploading it.",
+   "member_ids": [
+    "S4-26"
+   ],
+   "slices": [
+    "S4"
+   ],
+   "members": 1,
+   "evidence_total": 5,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 0,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "high": 1
+   },
+   "flagsmith_status": {
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "D5",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Nobody checks that a targeting change reaches the intended users",
+   "problem": "Segment rules are fiddly to write. A rule can be contradictory, unreachable or broader than intended, and nothing shows which flags a segment edit will affect or which users a change will actually reach before it is live.",
+   "member_ids": [
+    "S7-09",
+    "S4-12",
+    "S3-21",
+    "S2-08",
+    "S1-33",
+    "S5-21",
+    "S1-17",
+    "S2-09"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S7"
+   ],
+   "members": 8,
+   "evidence_total": 31,
+   "evidence_first_hand": 15,
+   "evidence_first_hand_verified": 13,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 5,
+    "weak": 3
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "low": 1,
+    "medium": 4
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 4,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 7,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "D6",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "Seeing a variant as yourself without changing it for everyone",
+   "problem": "A developer, QA engineer or product manager who wants to see one variant in a shared environment has to edit the real targeting. There is no in-app toolbar, shareable preview link or override that reaches server-side code.",
+   "member_ids": [
+    "S4-13",
+    "S5-03",
+    "S6-16",
+    "S8-08",
+    "S8-09",
+    "S8-32"
+   ],
+   "slices": [
+    "S4",
+    "S5",
+    "S6",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 41,
+   "evidence_first_hand": 20,
+   "evidence_first_hand_verified": 18,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 5,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "high": 4,
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "missing": 3
+   },
+   "agent_addressable": {
+    "yes": 4,
+    "maybe": 2
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Tggl"
+   ]
+  },
+  {
+   "id": "D7",
+   "theme": "Targeting, customers, support, verifying what is live",
+   "title": "The dashboard says one thing and users get another; kill switches are never exercised",
+   "problem": "A flag is flipped and the application does not react, or local and remote evaluation disagree, while health checks stay green. A kill switch that has never been tested may be slow or broken when it is needed.",
+   "member_ids": [
+    "S2-36",
+    "S2-35",
+    "S4-10",
+    "S3-32",
+    "S1-32",
+    "S4-22",
+    "S6-18"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S6"
+   ],
+   "members": 7,
+   "evidence_total": 33,
+   "evidence_first_hand": 27,
+   "evidence_first_hand_verified": 21,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 4,
+    "strong": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "medium": 3,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "unknown": 5,
+    "partial": 2
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 4,
+    "no": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "PostHog",
+    "Unleash",
+    "flagd"
+   ]
+  },
+  {
+   "id": "E1",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Setting up known flag states for tests, CI and local runs is hand-rolled",
+   "problem": "Tests and local runs depend on live flag state or the vendor's cloud. Each team writes its own fake client, mock or seeding script to get a known state.",
+   "member_ids": [
+    "S5-01",
+    "S5-02",
+    "S8-10",
+    "S1-16",
+    "S2-24",
+    "S2-04"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S5",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 50,
+   "evidence_first_hand": 43,
+   "evidence_first_hand_verified": 43,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 4,
+    "moderate": 2
+   },
+   "small_team_relevance": {
+    "high": 6
+   },
+   "flagsmith_status": {
+    "partial": 5,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "maybe": 4,
+    "yes": 2
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "E2",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Flagged code ships with one state untested",
+   "problem": "A feature goes out behind a flag with only the 'on' path (or only the 'off' path) tested. The other state breaks when the flag is flipped.",
+   "member_ids": [
+    "S6-15"
+   ],
+   "slices": [
+    "S6"
+   ],
+   "members": 1,
+   "evidence_total": 10,
+   "evidence_first_hand": 9,
+   "evidence_first_hand_verified": 9,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 1
+   },
+   "agent_addressable": {
+    "yes": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "LaunchDarkly"
+   ]
+  },
+  {
+   "id": "E3",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Pull requests, tickets and editors do not show the flags a change touches",
+   "problem": "A reviewer cannot see which flags a diff adds, reads or removes, or their current state. Linking a flag to its ticket and pull request is manual, and there is no editor integration.",
+   "member_ids": [
+    "S8-01",
+    "S1-37",
+    "S8-05",
+    "S8-21"
+   ],
+   "slices": [
+    "S1",
+    "S8"
+   ],
+   "members": 4,
+   "evidence_total": 20,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "missing": 2
+   },
+   "agent_addressable": {
+    "yes": 4
+   },
+   "vendors": [
+    "ConfigCat",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "E4",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Deciding whether a change deserves a flag",
+   "problem": "Small teams have no rule for which changes go behind a flag. It is decided ad hoc at review time, or not at all.",
+   "member_ids": [
+    "S6-02",
+    "S7-13",
+    "S2-16"
+   ],
+   "slices": [
+    "S2",
+    "S6",
+    "S7"
+   ],
+   "members": 3,
+   "evidence_total": 13,
+   "evidence_first_hand": 8,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 2,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "unknown": 1,
+    "missing": 2
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog",
+    "Statsig",
+    "Unleash",
+    "none"
+   ]
+  },
+  {
+   "id": "E5",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "From ticket to flag, code and rollout plan is assembled by hand",
+   "problem": "Going from a feature request to a created flag, wired code and a rollout plan is several manual steps, with launch preconditions kept in one person's head. Agents that create a flag stop there, and the flag is never evaluated.",
+   "member_ids": [
+    "S7-14",
+    "S4-15",
+    "S6-28"
+   ],
+   "slices": [
+    "S4",
+    "S6",
+    "S7"
+   ],
+   "members": 3,
+   "evidence_total": 9,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "weak": 2,
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "unknown": 1,
+    "high": 1,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "partial": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "LaunchDarkly",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "E6",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "A gradual rollout is manual steps, and nothing stops it when errors rise",
+   "problem": "Ramping a feature means repeating the same edit at each percentage, watching dashboards, and reverting by hand if someone notices a problem. An alert cannot turn a flag off, and a plain rollout has no metric read-out.",
+   "member_ids": [
+    "S1-22",
+    "S4-09",
+    "S2-30",
+    "S7-18",
+    "S4-08",
+    "S8-24",
+    "S6-11",
+    "S3-22"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S6",
+    "S7",
+    "S8"
+   ],
+   "members": 8,
+   "evidence_total": 33,
+   "evidence_first_hand": 9,
+   "evidence_first_hand_verified": 9,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 7,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "medium": 8
+   },
+   "flagsmith_status": {
+    "partial": 7,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 8
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "E7",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Timed and scheduled flag changes need a paid plan or someone at the keyboard",
+   "problem": "A launch at a set time, a recurring change, or a staged schedule needs a paid feature or a person online at that moment. Scheduled changes sometimes misfire and nobody verifies the outcome.",
+   "member_ids": [
+    "S2-29",
+    "S1-31",
+    "S8-29",
+    "S7-19",
+    "S5-28",
+    "S3-42"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S3",
+    "S5",
+    "S7",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 22,
+   "evidence_first_hand": 10,
+   "evidence_first_hand_verified": 10,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 4,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "medium": 4
+   },
+   "flagsmith_status": {
+    "partial": 6
+   },
+   "agent_addressable": {
+    "yes": 6
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "E8",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Flag changes are not visible next to errors and monitoring during an incident",
+   "problem": "When something breaks, the on-call engineer cannot see recent flag changes beside error and performance data, and an error report does not show which flags that user had.",
+   "member_ids": [
+    "S1-07",
+    "S5-32",
+    "S8-34",
+    "S2-32",
+    "S1-40"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S5",
+    "S8"
+   ],
+   "members": 5,
+   "evidence_total": 17,
+   "evidence_first_hand": 6,
+   "evidence_first_hand_verified": 6,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "weak": 3,
+    "moderate": 2
+   },
+   "small_team_relevance": {
+    "low": 4,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "exists": 1,
+    "partial": 3,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "maybe": 2,
+    "yes": 2,
+    "no": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "E9",
+   "theme": "Developer workflow, testing, rollout, incidents, cost",
+   "title": "Cannot tell what is driving metered flag usage and cost",
+   "problem": "Bills and quotas are tied to request counts. Teams cannot see which code path or client is generating the requests, are surprised by spikes, and write scripts to investigate.",
+   "member_ids": [
+    "S4-20",
+    "S1-30",
+    "S6-06",
+    "S5-34",
+    "S3-36"
+   ],
+   "slices": [
+    "S1",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+   ],
+   "members": 5,
+   "evidence_total": 27,
+   "evidence_first_hand": 14,
+   "evidence_first_hand_verified": 12,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 4,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "unknown": 2,
+    "partial": 3
+   },
+   "agent_addressable": {
+    "maybe": 4,
+    "yes": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "F1",
+   "theme": "Experimentation",
+   "title": "Nothing checks an experiment's setup before it launches",
+   "problem": "An experiment can start with a wrong event name, events that never reach the warehouse, a variant that is not served, or an identity that changes at login. Checking each variant by hand is slow and usually skipped, so the problem is found days later.",
+   "member_ids": [
+    "S3-01",
+    "S7-23",
+    "S5-11",
+    "S3-52",
+    "S1-24",
+    "S5-10",
+    "S6-14",
+    "S3-11",
+    "S4-24",
+    "S1-25"
+   ],
+   "slices": [
+    "S1",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S7"
+   ],
+   "members": 10,
+   "evidence_total": 50,
+   "evidence_first_hand": 17,
+   "evidence_first_hand_verified": 16,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 7,
+    "weak": 3
+   },
+   "small_team_relevance": {
+    "medium": 8,
+    "high": 2
+   },
+   "flagsmith_status": {
+    "missing": 3,
+    "partial": 5,
+    "unknown": 2
+   },
+   "agent_addressable": {
+    "yes": 8,
+    "maybe": 2
+   },
+   "vendors": [
+    "DevCycle",
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Reflag",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "F2",
+   "theme": "Experimentation",
+   "title": "No way to tell beforehand whether traffic supports a test, or how long it must run",
+   "problem": "A team with modest traffic cannot tell whether an A/B test can reach a conclusion, how many users it needs, or when it is fair to stop. Duration is a guess.",
+   "member_ids": [
+    "S3-03",
+    "S6-12",
+    "S4-36",
+    "S7-22"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S6",
+    "S7"
+   ],
+   "members": 4,
+   "evidence_total": 22,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "missing": 4
+   },
+   "agent_addressable": {
+    "yes": 4
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "F3",
+   "theme": "Experimentation",
+   "title": "Nobody watches a running experiment",
+   "problem": "Once launched, an experiment is left alone. One collecting no data, sending traffic to a clear loser, or ready to stop is noticed only when someone remembers to look.",
+   "member_ids": [
+    "S4-33",
+    "S3-06",
+    "S3-04",
+    "S4-31",
+    "S7-26"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S7"
+   ],
+   "members": 5,
+   "evidence_total": 17,
+   "evidence_first_hand": 3,
+   "evidence_first_hand_verified": 3,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 3,
+    "strong": 1,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 3,
+    "medium": 1,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "missing": 2,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 4,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "F4",
+   "theme": "Experimentation",
+   "title": "Diagnosing an uneven split or polluted exposure count is detective work",
+   "problem": "When the tool warns that the traffic split is off or users were exposed to several variants, finding the cause means slicing data by hand.",
+   "member_ids": [
+    "S3-07",
+    "S4-34",
+    "S7-25"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S7"
+   ],
+   "members": 3,
+   "evidence_total": 15,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 3
+   },
+   "small_team_relevance": {
+    "medium": 1,
+    "high": 2
+   },
+   "flagsmith_status": {
+    "partial": 3
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "F5",
+   "theme": "Experimentation",
+   "title": "Changing or restarting a running experiment loses data or biases it",
+   "problem": "Editing variants, weights or targeting mid-run can quietly invalidate results, and there is no record of what changed. Starting again cleanly after a broken setup, or re-running a past experiment, means rebuilding it by hand.",
+   "member_ids": [
+    "S1-23",
+    "S3-12",
+    "S4-35",
+    "S3-13",
+    "S4-40"
+   ],
+   "slices": [
+    "S1",
+    "S3",
+    "S4"
+   ],
+   "members": 5,
+   "evidence_total": 21,
+   "evidence_first_hand": 5,
+   "evidence_first_hand_verified": 5,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 4,
+    "strong": 1
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "high": 2
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "unknown": 2,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 4,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "F6",
+   "theme": "Experimentation",
+   "title": "Turning results into a decision and a record is manual",
+   "problem": "A results page has to be read by someone without statistics training, turned into ship, iterate or stop, and written up. Significance is misread or called early, the decision record is skipped, and ending the experiment has side effects on live users that are not obvious.",
+   "member_ids": [
+    "S6-13",
+    "S3-05",
+    "S3-15",
+    "S7-28",
+    "S4-05"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S6",
+    "S7"
+   ],
+   "members": 5,
+   "evidence_total": 24,
+   "evidence_first_hand": 8,
+   "evidence_first_hand_verified": 8,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "moderate": 3,
+    "strong": 1,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "medium": 4,
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "missing": 2
+   },
+   "agent_addressable": {
+    "yes": 5
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "F7",
+   "theme": "Experimentation",
+   "title": "Experiment results and lessons do not reach people outside the tool",
+   "problem": "Stakeholders see results only when someone reports them by hand. There is no overview of what ran, what won and what was learned, and automation cannot write findings back onto the experiment.",
+   "member_ids": [
+    "S3-16",
+    "S4-41",
+    "S8-30",
+    "S3-18",
+    "S7-29",
+    "S3-19"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S7",
+    "S8"
+   ],
+   "members": 6,
+   "evidence_total": 26,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 4,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "medium": 2,
+    "low": 2
+   },
+   "flagsmith_status": {
+    "missing": 4,
+    "unknown": 2
+   },
+   "agent_addressable": {
+    "yes": 6
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "F8",
+   "theme": "Experimentation",
+   "title": "Slicing, exporting and re-analysing experiment results",
+   "problem": "Breaking results down by segment, getting raw data out for independent analysis, or measuring impact after the test has ended means rebuilding the analysis elsewhere.",
+   "member_ids": [
+    "S4-37",
+    "S3-46",
+    "S3-17",
+    "S4-44",
+    "S3-23",
+    "S2-12"
+   ],
+   "slices": [
+    "S2",
+    "S3",
+    "S4"
+   ],
+   "members": 6,
+   "evidence_total": 23,
+   "evidence_first_hand": 11,
+   "evidence_first_hand_verified": 10,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 3,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "low": 3
+   },
+   "flagsmith_status": {
+    "missing": 2,
+    "partial": 2,
+    "unknown": 1,
+    "exists": 1
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 4
+   },
+   "vendors": [
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "F9",
+   "theme": "Experimentation",
+   "title": "Experiment metrics break silently, are rebuilt each time, or cannot be expressed",
+   "problem": "Metric definitions break when underlying data changes, the same metrics are re-created for every experiment, and some metrics a team cares about cannot be defined.",
+   "member_ids": [
+    "S3-09",
+    "S4-38",
+    "S4-39",
+    "S3-45"
+   ],
+   "slices": [
+    "S3",
+    "S4"
+   ],
+   "members": 4,
+   "evidence_total": 17,
+   "evidence_first_hand": 3,
+   "evidence_first_hand_verified": 3,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 4
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 2,
+    "maybe": 2
+   },
+   "vendors": [
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "F10",
+   "theme": "Experimentation",
+   "title": "Concurrent experiments share users and nobody can see it",
+   "problem": "Two experiments running at once may interfere, and nothing shows the overlap.",
+   "member_ids": [
+    "S3-20",
+    "S4-32"
+   ],
+   "slices": [
+    "S3",
+    "S4"
+   ],
+   "members": 2,
+   "evidence_total": 9,
+   "evidence_first_hand": 1,
+   "evidence_first_hand_verified": 1,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 2
+   },
+   "small_team_relevance": {
+    "low": 2
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "maybe": 1,
+    "yes": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "F11",
+   "theme": "Experimentation",
+   "title": "A first experiment stalls on wiring and on the flag-versus-experiment model",
+   "problem": "A team trying its first A/B test gets stuck connecting data, assigning users and understanding how a flag relates to an experiment.",
+   "member_ids": [
+    "S3-10",
+    "S4-42",
+    "S2-31"
+   ],
+   "slices": [
+    "S2",
+    "S3",
+    "S4"
+   ],
+   "members": 3,
+   "evidence_total": 13,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 6,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 2
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "partial": 2,
+    "exists": 1
+   },
+   "agent_addressable": {
+    "yes": 3
+   },
+   "vendors": [
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "F12",
+   "theme": "Experimentation",
+   "title": "Agents cannot run the experiment lifecycle, and report stale numbers",
+   "problem": "An agent can create an experiment but cannot start, pause, complete or refresh it, and when it reads results it may return figures that are out of date or truncated without saying so.",
+   "member_ids": [
+    "S7-24",
+    "S3-25",
+    "S4-18",
+    "S7-27"
+   ],
+   "slices": [
+    "S3",
+    "S4",
+    "S7"
+   ],
+   "members": 4,
+   "evidence_total": 17,
+   "evidence_first_hand": 7,
+   "evidence_first_hand_verified": 7,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 4
+   },
+   "small_team_relevance": {
+    "medium": 3,
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 4
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "F13",
+   "theme": "Experimentation",
+   "title": "Choosing what to test and writing a testable hypothesis",
+   "problem": "Experiment ideas and their priority live outside the tool, and hypotheses are written loosely or not at all.",
+   "member_ids": [
+    "S7-21",
+    "S3-51"
+   ],
+   "slices": [
+    "S3",
+    "S7"
+   ],
+   "members": 2,
+   "evidence_total": 7,
+   "evidence_first_hand": 1,
+   "evidence_first_hand_verified": 1,
+   "strongest_member_rating": "weak",
+   "member_ratings": {
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "medium": 2
+   },
+   "flagsmith_status": {
+    "missing": 1,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 1,
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "F14",
+   "theme": "Experimentation",
+   "title": "Non-engineers cannot run page tests without an engineer",
+   "problem": "A marketer who wants to test a headline or page layout needs an engineer to build each variant.",
+   "member_ids": [
+    "S4-30",
+    "S3-47"
+   ],
+   "slices": [
+    "S3",
+    "S4"
+   ],
+   "members": 2,
+   "evidence_total": 8,
+   "evidence_first_hand": 3,
+   "evidence_first_hand_verified": 3,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "unknown": 1,
+    "missing": 1
+   },
+   "agent_addressable": {
+    "yes": 1,
+    "no": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "PostHog"
+   ]
+  },
+  {
+   "id": "G1",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "Outgrowing env-var, YAML or database-table flags and migrating by hand",
+   "problem": "A small team starts with flags in environment variables, a config file or a table, outgrows it, and then moves every flag and call site to a platform by hand.",
+   "member_ids": [
+    "S6-04",
+    "S3-38"
+   ],
+   "slices": [
+    "S3",
+    "S6"
+   ],
+   "members": 2,
+   "evidence_total": 14,
+   "evidence_first_hand": 9,
+   "evidence_first_hand_verified": 9,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 1,
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "high": 1,
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "partial": 2
+   },
+   "agent_addressable": {
+    "yes": 2
+   },
+   "vendors": [
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "OpenFeature",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "G2",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "Switching flag vendors means rewriting call sites and re-creating flags",
+   "problem": "Moving from one flag tool to another means inventorying flags, re-creating them, and rewriting every SDK call. Importers exist only for some sources and can silently change behaviour.",
+   "member_ids": [
+    "S6-05",
+    "S5-12",
+    "S8-27",
+    "S7-32",
+    "S2-34",
+    "S1-26",
+    "S8-26",
+    "S5-13",
+    "S2-27"
+   ],
+   "slices": [
+    "S1",
+    "S2",
+    "S5",
+    "S6",
+    "S7",
+    "S8"
+   ],
+   "members": 9,
+   "evidence_total": 55,
+   "evidence_first_hand": 28,
+   "evidence_first_hand_verified": 28,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 3,
+    "moderate": 4,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 2,
+    "medium": 7
+   },
+   "flagsmith_status": {
+    "partial": 5,
+    "missing": 1,
+    "unknown": 3
+   },
+   "agent_addressable": {
+    "yes": 8,
+    "maybe": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GrowthBook",
+    "LaunchDarkly",
+    "Reflag",
+    "Statsig",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "G3",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "Long path from sign-up to a first working flag",
+   "problem": "A new user has to choose a tool, install and configure the SDK, and get one flag working. Coding agents wire the SDK wrongly without vendor guidance.",
+   "member_ids": [
+    "S6-03",
+    "S7-31",
+    "S3-41",
+    "S6-01"
+   ],
+   "slices": [
+    "S3",
+    "S6",
+    "S7"
+   ],
+   "members": 4,
+   "evidence_total": 22,
+   "evidence_first_hand": 12,
+   "evidence_first_hand_verified": 12,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 3,
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 4
+   },
+   "flagsmith_status": {
+    "partial": 3,
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "yes": 3,
+    "maybe": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "FeatBit",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "OpenFeature",
+    "Statsig",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "G4",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "No packaged agent workflows for Flagsmith; the MCP server lacks intent-level tools",
+   "problem": "Every team writes its own agent instructions for Flagsmith. Simple intents take multi-call sequences that agents get wrong, whole areas are missing from the MCP server and CLI, tool catalogues crowd the agent's context, and missing capabilities fail quietly.",
+   "member_ids": [
+    "S7-01",
+    "S1-13",
+    "S7-02",
+    "S7-03",
+    "S7-34",
+    "S1-15",
+    "S7-37",
+    "S7-36",
+    "S5-18"
+   ],
+   "slices": [
+    "S1",
+    "S5",
+    "S7"
+   ],
+   "members": 9,
+   "evidence_total": 52,
+   "evidence_first_hand": 22,
+   "evidence_first_hand_verified": 22,
+   "strongest_member_rating": "strong",
+   "member_ratings": {
+    "strong": 2,
+    "moderate": 5,
+    "weak": 2
+   },
+   "small_team_relevance": {
+    "high": 4,
+    "medium": 4,
+    "low": 1
+   },
+   "flagsmith_status": {
+    "missing": 3,
+    "partial": 6
+   },
+   "agent_addressable": {
+    "yes": 4,
+    "maybe": 4,
+    "no": 1
+   },
+   "vendors": [
+    "ConfigCat",
+    "DevCycle",
+    "Flagsmith",
+    "Flipt",
+    "GO Feature Flag",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig",
+    "Tggl",
+    "Unleash"
+   ]
+  },
+  {
+   "id": "G5",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "Rolling out a model or prompt change with a quality signal",
+   "problem": "A team shipping an AI feature wants to roll out a new model or prompt gradually and judge it on a quality measure, not only on errors.",
+   "member_ids": [
+    "S6-21"
+   ],
+   "slices": [
+    "S6"
+   ],
+   "members": 1,
+   "evidence_total": 4,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "weak",
+   "member_ratings": {
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "partial": 1
+   },
+   "agent_addressable": {
+    "yes": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "PostHog",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "G6",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "User data is sent to the flag vendor without anyone reviewing it",
+   "problem": "Traits and identifiers are passed to the flag service for targeting, and nobody reviews what personal data is leaving.",
+   "member_ids": [
+    "S6-26"
+   ],
+   "slices": [
+    "S6"
+   ],
+   "members": 1,
+   "evidence_total": 5,
+   "evidence_first_hand": 5,
+   "evidence_first_hand_verified": 5,
+   "strongest_member_rating": "moderate",
+   "member_ratings": {
+    "moderate": 1
+   },
+   "small_team_relevance": {
+    "medium": 1
+   },
+   "flagsmith_status": {
+    "unknown": 1
+   },
+   "agent_addressable": {
+    "maybe": 1
+   },
+   "vendors": [
+    "Flagsmith",
+    "GrowthBook",
+    "LaunchDarkly",
+    "Statsig"
+   ]
+  },
+  {
+   "id": "G7",
+   "theme": "Migration, onboarding, agent tooling, other",
+   "title": "Flag tools show evaluations, not whether a feature was adopted",
+   "problem": "After a rollout a team can see that a flag was evaluated, not whether customers actually used the feature.",
+   "member_ids": [
+    "S5-24"
+   ],
+   "slices": [
+    "S5"
+   ],
+   "members": 1,
+   "evidence_total": 4,
+   "evidence_first_hand": 2,
+   "evidence_first_hand_verified": 2,
+   "strongest_member_rating": "weak",
+   "member_ratings": {
+    "weak": 1
+   },
+   "small_team_relevance": {
+    "high": 1
+   },
+   "flagsmith_status": {
+    "partial": 1
+   },
+   "agent_addressable": {
+    "maybe": 1
+   },
+   "vendors": [
+    "DevCycle",
+    "Reflag",
+    "Statsig"
+   ]
+  }
+ ],
+ "set_aside": [
+  {
+   "reason": "Targeting features missing from the product itself (operators, stickiness, dependencies, app-version targeting)",
+   "member_ids": [
+    "S2-10",
+    "S2-11",
+    "S2-40",
+    "S4-27",
+    "S4-28",
+    "S3-44",
+    "S2-28"
+   ],
+   "titles": [
+    "Missing constraint operators force workaround encodings",
+    "Percentage rollouts hash a fixed identifier; no control over stickiness",
+    "Every evaluation must carry all user attributes",
+    "Targeting by app version for mobile releases",
+    "One flag should follow another",
+    "Flag prerequisites are missing, or invisible when testing",
+    "Flags that depend on other flags are tracked in application code"
+   ]
+  },
+  {
+   "reason": "SDK and runtime behaviour (server rendering, late identity, many workers, multiple projects, OpenFeature exposure standard, shell use)",
+   "member_ids": [
+    "S5-08",
+    "S4-23",
+    "S6-20",
+    "S5-09",
+    "S4-21",
+    "S5-36",
+    "S3-40",
+    "S2-39"
+   ],
+   "titles": [
+    "Server-rendered apps flicker or block while client flags load",
+    "Flag-gated UI flickers or breaks with server rendering",
+    "Flags in Next.js App Router: flicker or hand-built server plumbing",
+    "SDKs stumble when the user is only known after start-up",
+    "Local evaluation across many workers or serverless functions",
+    "One client SDK cannot read several projects or environments",
+    "OpenFeature has no standard for experiment exposure, so teams hand-roll it",
+    "Using flags from shell scripts, scheduled jobs and infrastructure code"
+   ]
+  },
+  {
+   "reason": "Cost and effort of self-hosting",
+   "member_ids": [
+    "S2-41",
+    "S6-27",
+    "S3-37",
+    "S3-50"
+   ],
+   "titles": [
+    "Running the flag service yourself costs more than expected",
+    "Self-hosting a flag server is extra infrastructure for a tiny team",
+    "Self-hosted analytics and audit data grows until it hurts",
+    "Self-hosted upgrades and syncs depend on hand-written scripts"
+   ]
+  },
+  {
+   "reason": "Quality of the vendor's API, CLI and docs",
+   "member_ids": [
+    "S1-14",
+    "S2-38",
+    "S5-19"
+   ],
+   "titles": [
+    "The management API behaves inconsistently for anyone scripting it",
+    "API documentation and specs disagree with real behaviour",
+    "Flag CLIs and APIs behave badly in unattended scripts"
+   ]
+  },
+  {
+   "reason": "Non-engineers editing flags in file-based tools (Flagsmith has a dashboard)",
+   "member_ids": [
+    "S3-30"
+   ],
+   "titles": [
+    "Non-engineers cannot change flags in file-based tools"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,635 @@
+[
+ {
+  "id": "R5-01",
+  "matches_existing": "A1",
+  "title": "Reviewers on Flagsmith and others say old flags pile up and cleanup relies on discipline",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-fjsdidl4nvp4y",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "2026-10",
+    "signal": "AWS Marketplace reviewer (role/size not stated) wants help cleaning obsolete flags; a second (2025-07) says developers must hand-clean flag code after full rollout",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.peerspot.com/products/flagsmith-reviews",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "2025",
+    "signal": "Customer success specialist at a 51-200 person tech services firm lists obsolete-flag cleanup as needing attention",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-isvvsi5mqvacq",
+    "source_type": "other",
+    "vendor": "Unleash",
+    "date": "2026-11",
+    "signal": "Reviewers say managing many flags gets complicated and cleanup depends on team discipline; one is a small dental-software team",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Reviewer says long-lived flags defaulting to true accumulate; wants a cleanup tab",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.peerspot.com/products/launchdarkly-reviews",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2025",
+    "signal": "Engineer at a 1,001-5,000 firm wants better tools for cleaning old flags",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Seven or more independent reviewers across four vendors, but one-line comments with few sizes.",
+  "small_team_relevance": "medium - a small dental-software team said it too",
+  "vendors_affected": [
+   "Flagsmith",
+   "Unleash",
+   "LaunchDarkly"
+  ],
+  "flagsmith_status": "exists",
+  "flagsmith_note": "Stale tag and Code References exist on paid plans; reviewers still list cleanup as a gap",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-02",
+  "matches_existing": "A2",
+  "title": "Sourcegraph CEO: a customer's dead-flag removal project had a 10-year target date",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://github.com/thechangelog/transcripts/blob/44a0e16c5919d332e05de481919fbfca90a2c90b/podcast/the-changelog-632.md",
+    "source_type": "other",
+    "vendor": "none",
+    "date": "unknown",
+    "signal": "Beyang Liu (Sourcegraph) tells The Changelog a large customer planned an agent migration to retire dead flags, and only senior engineers were trusted to lead it",
+    "first_hand": false,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Second-hand account of a large customer, not a small team.",
+  "small_team_relevance": "low - large codebase",
+  "vendors_affected": [
+   "none"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-03",
+  "matches_existing": "B1",
+  "title": "Reviewers want to set one flag's value across environments in one view",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://www.peerspot.com/products/flagsmith-reviews",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "2025",
+    "signal": "Mobile engineering manager at Careem wishes environments could be merged to set per-environment values without switching",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-fjsdidl4nvp4y",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "2026-10",
+    "signal": "AWS reviewer repeats the wish; another says cross-environment flag management is weak",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.peerspot.com/products/launchdarkly-reviews",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2025",
+    "signal": "Lead business analyst at a 10,001+ financial firm wants a consolidated comparison of flag settings across environments",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Reviewer says moving flags between environments or projects is manual",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Four reviewers on two vendors; asks are consistent but sizes are mostly large or unstated.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Flagsmith",
+   "LaunchDarkly"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "Compare Environments exists; reviewers still ask for single-view editing",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-04",
+  "matches_existing": "B6",
+  "title": "Flagsmith reviewer: flag values are strings, so JSON must be parsed in the app",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://sourceforge.net/software/product/Flagsmith/",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "unknown",
+    "signal": "Principal engineer at a 1-25 person company lists string-only values as the downside",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Single review.",
+  "small_team_relevance": "high - 1-25 person company",
+  "vendors_affected": [
+   "Flagsmith"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-05",
+  "matches_existing": "D1",
+  "title": "Reviewers cannot see why a user got a value: rule order, layers, overrides",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Engineer on a 120-seat Enterprise plan says the UI does not show that rule order matters",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B097YZSGF8",
+    "source_type": "other",
+    "vendor": "Statsig",
+    "date": "2026-09",
+    "signal": "Reviewer says it is hard to see why a user landed in a variant when gates, exclusions and layers interact",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://www.peerspot.com/products/launchdarkly-reviews",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2025",
+    "signal": "Sr software engineer at a 501-1,000 firm repeats the rule-order complaint",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Three reviewers, two vendors.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "LaunchDarkly",
+   "Statsig"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-06",
+  "matches_existing": "A6",
+  "title": "Statsig reviewer: user overrides are easy to forget, with no expiry or reminder",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B097YZSGF8",
+    "source_type": "other",
+    "vendor": "Statsig",
+    "date": "2026-09",
+    "signal": "Reviewer praises overrides but says they have no expiry or reminder",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "One review.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Statsig"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-07",
+  "matches_existing": "F4",
+  "title": "Bot traffic adds noise to experiment exposures",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B097YZSGF8",
+    "source_type": "other",
+    "vendor": "Statsig",
+    "date": "2025-12",
+    "signal": "Principal Search Engineer says built-in bot detection is weak and he reported bot exposures by hand",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "One review.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Statsig"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-08",
+  "matches_existing": "F9",
+  "title": "Reviewers find changing or backfilling experiment metrics cumbersome",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B097YZSGF8",
+    "source_type": "other",
+    "vendor": "Statsig",
+    "date": "2026-04",
+    "signal": "Financial-services reviewer says backfilling and changing metrics is hard, and updating running experiments needs workarounds",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B097YZSGF8",
+    "source_type": "other",
+    "vendor": "Statsig",
+    "date": "2026-11",
+    "signal": "Another says non-admins cannot make experiment templates and there is no Slack alert on metric movement",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Two reviews, one vendor.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Statsig"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-09",
+  "matches_existing": "F11",
+  "title": "Flagsmith founder: customers want A/B tests but struggle to assemble the data flow",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://www.flagsmith.com/podcast/ben-rometsch-flagsmith",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "unknown",
+    "signal": "In the Craft of Open Source interview, Ben Rometsch says many customers want A/B testing but need better tutorials for the full data flow",
+    "first_hand": false,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Founder's summary of customers, not customers.",
+  "small_team_relevance": "high - target segment",
+  "vendors_affected": [
+   "Flagsmith"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "Experimentation UI launched since",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-10",
+  "matches_existing": "D4",
+  "title": "Flagsmith customers ask for analytics cohorts to drive flag targeting",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://www.flagsmith.com/podcast/ben-rometsch-flagsmith",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "unknown",
+    "signal": "Ben Rometsch lists cohort-driven targeting from analytics tools among customer asks",
+    "first_hand": false,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "Single secondhand mention.",
+  "small_team_relevance": "medium",
+  "vendors_affected": [
+   "Flagsmith"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-11",
+  "matches_existing": "E4",
+  "title": "Contrarian: env vars or a config table are enough for a small team",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://spin.atomicobject.com/feature-flags-in-nextjs/",
+    "source_type": "blog",
+    "vendor": "none",
+    "date": "unknown",
+    "signal": "Atomic Object chose environment variables for a few hidden features and called full platforms overkill early on",
+    "first_hand": true,
+    "verified": false
+   },
+   {
+    "url": "https://www.thoughtworks.com/radar/techniques/simplest-possible-feature-toggle",
+    "source_type": "blog",
+    "vendor": "none",
+    "date": "2020",
+    "signal": "Thoughtworks Radar advises the simplest toggle unless A/B tests, canaries or business-owned releases are needed",
+    "first_hand": false,
+    "verified": false
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "contrarian: opinion posts seen only as search-result summaries, not opened.",
+  "small_team_relevance": "high - exactly the small-team view",
+  "vendors_affected": [],
+  "flagsmith_status": "",
+  "flagsmith_note": "",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-12",
+  "matches_existing": "E4",
+  "title": "Flags cannot cover non-backward-compatible database schema changes",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://sourceforge.net/software/product/Flagsmith/",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "unknown",
+    "signal": "CTO at a 1-25 person company says flags are hard to apply to schema changes that break backward compatibility; general to the category",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "One reviewer.",
+  "small_team_relevance": "high - 1-25 person company",
+  "vendors_affected": [
+   "Flagsmith"
+  ],
+  "flagsmith_status": "",
+  "flagsmith_note": "",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-13",
+  "matches_existing": "C1",
+  "title": "contrarian: reviewer finds a mandatory reviewer on every flag change excessive",
+  "problem": "",
+  "who": "",
+  "frequency": "",
+  "current_workaround": "",
+  "category": "",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Financial-services reviewer finds mandatory review on every change excessive, and admin approval does not apply the change itself",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "contrarian: approvals felt as friction; single review.",
+  "small_team_relevance": "low",
+  "vendors_affected": [
+   "LaunchDarkly"
+  ],
+  "flagsmith_status": "",
+  "flagsmith_note": "",
+  "competitor_solutions": "",
+  "agent_addressable": "",
+  "agent_angle": ""
+ },
+ {
+  "id": "R5-14",
+  "matches_existing": "new",
+  "title": "Services send different context attributes, so the same flag differs per consumer",
+  "problem": "An engineer with a flag read by several services finds each builds the evaluation context differently, so targeting rules match for one service and not another. Finding which consumer sends which attributes means reading code in each repo.",
+  "who": "Reviewer on AWS Marketplace; role and size not stated",
+  "frequency": "per flag",
+  "current_workaround": "Read each service's code and compare contexts by hand.",
+  "category": "targeting-segments",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Reviewer says inconsistent context attributes across consumers make one flag behave differently",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "One review; related to set-aside S2-40.",
+  "small_team_relevance": "medium - any team with several services",
+  "vendors_affected": [
+   "LaunchDarkly"
+  ],
+  "flagsmith_status": "unknown",
+  "flagsmith_note": "not checked",
+  "competitor_solutions": "none found",
+  "agent_addressable": "maybe",
+  "agent_angle": "An agent with repo access would extract the identity and trait fields each SDK call passes, diff them against the segment rules a flag uses, and report mismatches for a human to fix."
+ },
+ {
+  "id": "R5-15",
+  "matches_existing": "new",
+  "title": "Roles are too coarse: developers cannot edit only in dev environments",
+  "problem": "A team lead wants developers to change flags freely in development while production needs more care. The built-in roles are too broad, so people get too much access or too little, and per-environment permissions are clunky.",
+  "who": "Reviewers of LaunchDarkly, Unleash and Flagsmith; one CEO at a 1-25 person company",
+  "frequency": "continuous",
+  "current_workaround": "Give broad roles, or ask an admin each time.",
+  "category": "governance-audit",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/B08PMS1MB8",
+    "source_type": "other",
+    "vendor": "LaunchDarkly",
+    "date": "2026-11",
+    "signal": "Reviewer says Reader, Writer, Admin are too broad; wants developer edit rights in dev only and group-based permissions",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://sourceforge.net/software/product/Flagsmith/",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "unknown",
+    "signal": "CEO at a 1-25 person company calls permissions clunky",
+    "first_hand": true,
+    "verified": true
+   },
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-isvvsi5mqvacq",
+    "source_type": "other",
+    "vendor": "Unleash",
+    "date": "2026-11",
+    "signal": "Reviewer says roles and deprecated flags work poorly and projects feel chaotic",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "moderate",
+  "evidence_note": "Three vendors, three reviewers; size only for the Flagsmith one.",
+  "small_team_relevance": "medium - a 1-25 person CEO raised it",
+  "vendors_affected": [
+   "LaunchDarkly",
+   "Unleash",
+   "Flagsmith"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "RBAC exists as a paid feature; reviewer calls it clunky",
+  "competitor_solutions": "none found",
+  "agent_addressable": "maybe",
+  "agent_angle": "An agent would read roles and membership through the API, propose a least-privilege layout per environment, and apply it after a human approves."
+ },
+ {
+  "id": "R5-16",
+  "matches_existing": "new",
+  "title": "Feature-specific segments silently count toward the plan's segment limit",
+  "problem": "A developer creates segments scoped to one flag and later finds they count against the plan limit, so the next segment is refused. The count is not shown where they work.",
+  "who": "AWS Marketplace reviewer of Flagsmith; role and size not stated",
+  "frequency": "one-off",
+  "current_workaround": "Delete or merge segments by hand.",
+  "category": "cost-usage",
+  "evidence": [
+   {
+    "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-fjsdidl4nvp4y",
+    "source_type": "other",
+    "vendor": "Flagsmith",
+    "date": "2025-07",
+    "signal": "AWS reviewer says feature-specific segments count toward the segment limit, which was not obvious at first",
+    "first_hand": true,
+    "verified": true
+   }
+  ],
+  "evidence_strength": "weak",
+  "evidence_note": "One review; closer to pricing and limits.",
+  "small_team_relevance": "medium - hits low tiers",
+  "vendors_affected": [
+   "Flagsmith"
+  ],
+  "flagsmith_status": "partial",
+  "flagsmith_note": "limit exists; visibility of what counts is the reported gap",
+  "competitor_solutions": "none found",
+  "agent_addressable": "maybe",
+  "agent_angle": "An agent would list segments, flag unused or near-duplicate ones, and propose merges for approval."
+ }
+]

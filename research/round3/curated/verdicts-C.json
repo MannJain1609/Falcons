@@ -1,0 +1,474 @@
+[
+ {
+  "id": "C1",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Real and on the track's 'human approves' criterion, but passes only if the tool supplies its own approval gate and change journal, because native change requests are Scale-Up+ and absent on Free/open source.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith first-hand evidence is thin (discussion #3418, issue #3659, 1-3 comments) but plan gating is a documented fact; six first-hand HN/dev.to accounts of improvised audit trails; seat-limit evidence is mostly vendor case-study quotes."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Free and unlicensed self-hosted is exactly the target segment's default; no change requests, one seat."
+  },
+  "flagsmith_today": "Change requests (feature and segment) exist only on Scale-Up/Enterprise (https://docs.flagsmith.com/administration-and-security/governance-and-compliance/change-requests). Webhooks (environment webhook carries old and new state, organisation audit webhook) and the audit log API exist; audit-log visibility is limited by subscription metadata days (api/audit/views.py), so history on Free is likely thin or empty (to confirm).",
+  "remaining_gap": "On Free/OSS: no second-person approval, no durable who/what/why record of changes. Flagsmith is still the system being changed and read, so it stays at the core even though the gate is the tool's.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "Agent turns a request into a Flagsmith write, shows a diff, waits for a named human, applies via API, records it. Flagsmith does the real work (state read, write, evaluate). The gate is the tool's, not Flagsmith's, which is the honest framing."
+  },
+  "what_the_agent_does": "Triggered by a chat or CLI request ('roll new-export to 25% in production'). It reads current state from Flagsmith, builds the minimal change, renders a before/after diff, and writes nothing to protected environments until a named approver other than the requester approves (PR comment, Slack button or terminal prompt). It then applies via the API, re-reads to verify, and appends who/what/why/approver to a journal committed to git. On paid plans with change requests it can instead open a native change request via a human user's token or OAuth CLI session.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "API",
+    "name": "GET/PATCH /api/__future__/environments/{env_key}/features/{id}/",
+    "used_for": "read and apply flag state",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview/admin-api/updating-flags"
+   },
+   {
+    "surface": "MCP",
+    "name": "get_feature_flag, update_environment_feature_state, create_segment_override",
+    "used_for": "read and write flag state",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/openapi.json"
+   },
+   {
+    "surface": "API",
+    "name": "POST /api/v1/environments/{key}/create-change-request/",
+    "used_for": "native path on paid plans (human token only)",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/issues/9084"
+   },
+   {
+    "surface": "webhook",
+    "name": "environment webhook FLAG_UPDATED with previous and new state",
+    "used_for": "optional feed",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs"
+   }
+  ],
+  "plan_gating": "Change requests are Scale-Up and Enterprise only (docs). On an environment with them enabled the API rejects direct publishes/segment writes with 409 change_requests_enabled, and the __future__ update endpoint refuses writes; creating one with an organisation API key returns 500 (issue #9084, open, v2.292.0) because the author must be a human FFAdminUser; PR #8998 (open) only adds staging in the flag API and does not address API-key authors. The MCP create/list change-request tools exist in the generated OpenAPI list (create_environment_feature_change_request, list_environment_change_requests); no approve, publish or schedule tool. Design: own approval gate and journal; detect native CR availability (409 or plan) and fall back.",
+  "demo": "Seeded Free project, two or three flags. Run a request, show the diff posted to a PR/Slack/terminal, approve as a second identity, show applied state, journal entry, and a rejected self-approval.",
+  "rescope": "Narrow to 'agent-mediated approval gate and change journal for teams without native change requests', not 'replace audit logs' and not seat-limit fixes. Seat-limit problem (S6-07) is absorbed via chat-based requesting.",
+  "combine_with": [
+   "C2",
+   "C3",
+   "C4",
+   "C6",
+   "C9"
+  ],
+  "crowding": "Overlaps starter idea 'roll out winning variant after human approval'; PostHog/LaunchDarkly/Unleash ship approval-aware MCP tools; kcprabin/Flagsmith_Agent is release readiness (adjacent).",
+  "unknowns_to_test": [
+   "Audit log API response on a Free org and on OSS self-hosted (visibility days)",
+   "Whether a Free org can create a second user to act as approver"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C2",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "The native route is blocked for API keys (issue #9084) and for the update endpoint, so the viable build is a dual-path agent that opens a native change request where a human token allows it and otherwise uses its own gate.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Fresh first-hand bug #9084 (24 Nov 2026), docs limitation, staff issues #8738/#6158/#5146, community PR #8998 and issue #8999; LaunchDarkly users report the same loop gaps."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Native route needs a paid plan; for Free the same design collapses into C1."
+  },
+  "flagsmith_today": "Change-request create works for a human user token (older endpoint) and is exposed as MCP create/list tools; API keys get HTTP 500 on create (#9084); __future__ endpoint refuses writes when CRs are enabled (https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview/admin-api/updating-flags); PR #8998 (open) would let the flag API stage into CRs; #8738 closed as moved internal. No MCP approve/publish/status-follow tool. Whether the MCP tools are Enterprise-only: the tools are in the generated spec; docs earlier said Enterprise.",
+  "remaining_gap": "No supported way for an API key or agent to author, track and publish a change request; agent must use a user token/OAuth session. Identity overrides, flag create/delete bypass CRs (#8289, #1440).",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "Exactly the organisers' 'where it stops to ask a person'. But the native half cannot be demonstrated on Free; judged as the tool supplying its own gate, Flagsmith still at its core (reads/writes flag state, evaluates, applies)."
+  },
+  "what_the_agent_does": "Agent prepares a minimal change and probes which path is available. If change requests are enabled and a human OAuth/user token is available it files a native change request with a plain-language summary and follows its status via list-change-requests; if not, it uses its own approval request. It never publishes; a person other than the requester approves. At the end the human reads a summary with diff, affected segments and the approval record. It states plainly that identity overrides and flag create/delete are outside native approval, so it gates those itself.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "API",
+    "name": "POST /api/v1/environments/{key}/create-change-request/",
+    "used_for": "native CR (user token)",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/issues/9084"
+   },
+   {
+    "surface": "MCP",
+    "name": "create_environment_feature_change_request, list_environment_change_requests, list_project_change_requests",
+    "used_for": "create and list CRs",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/openapi.json"
+   },
+   {
+    "surface": "CLI",
+    "name": "flagsmith api <path> with OAuth login",
+    "used_for": "workaround for human-authored CRs",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/issues/6158"
+   }
+  ],
+  "plan_gating": "Change requests are Scale-Up and Enterprise only (docs). On an environment with them enabled the API rejects direct publishes/segment writes with 409 change_requests_enabled, and the __future__ update endpoint refuses writes; creating one with an organisation API key returns 500 (issue #9084, open, v2.292.0) because the author must be a human FFAdminUser; PR #8998 (open) only adds staging in the flag API and does not address API-key authors. The MCP create/list change-request tools exist in the generated OpenAPI list (create_environment_feature_change_request, list_environment_change_requests); no approve, publish or schedule tool. Native path demo needs a Scale-Up trial or licensed self-host; otherwise demo the fallback.",
+  "demo": "Show the fallback gate on Free live; show the 500 from an API key and the native CR via a user token only if a paid trial is available, else screenshot/scripted mock marked as such.",
+  "rescope": "'Dual-path approval agent': native change request when authored by a human token, own gate otherwise, with explicit coverage of what native approval misses.",
+  "combine_with": [
+   "C1",
+   "C3",
+   "C9"
+  ],
+  "crowding": "Starter idea 'rollout after approval'; PR #8998 is upstream work on the same gap (may land and reduce the gap); LaunchDarkly/Unleash/ConfigCat MCP tools already cover approvals.",
+  "unknowns_to_test": [
+   "Whether the Flagsmith-hosted MCP exposes change-request tools to non-Enterprise orgs",
+   "Whether an OAuth/CLI session can create a change request today",
+   "Whether a requester can approve their own CR"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C3",
+  "verdict": "keep",
+  "one_line_reason": "Verified in source: only DELETE is marked destructive, one OAuth scope, no confirmation or project pinning, and Free keys are full admin, so a risk-classifying write gateway is a real, buildable gap.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith behaviour verified in source; demand evidence is Unleash #125 (agent disabled approvals then wrote) and PostHog tickets; one counter-signal (PostHog #246: prompts on every write get switched off)."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "No native gate on Free; agents are used by small teams."
+  },
+  "flagsmith_today": "MCP annotations follow HTTP method: readOnly for GET/HEAD, destructive only for DELETE; PUT/PATCH/POST carry no destructive hint (https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/server.py). OAuth scope list is just ['mcp'] (constants.py); scope mapping is open spike #7035. No confirmation or dry-run parameter anywhere in server.py. MCP exposes update_project (PUT), create_organization_invite and delete tools for multivariate options, so writes are not only flag flips. There is no update-environment tool, so the MCP cannot lower an environment's required approvals, but a full admin key via the API or CLI generic api command can.",
+  "remaining_gap": "Environment-aware classification, production gating, pinning to repo's flagsmith.json project/environment, refusing gate-changing calls.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "A policy layer between agent and Flagsmith API/MCP with human stop points; Flagsmith is the system acted on. Not a modification of Flagsmith's MCP but a wrapper."
+  },
+  "what_the_agent_does": "Every proposed call is classified read, reversible write, production exposure increase, deletion, or gate-changing. Reads and non-production edits pass; production exposure increases, deletions, experiment completion and any change to approval settings stop for a named human with the diff. Project and environment are resolved once from flagsmith.json and writes elsewhere are refused. The human reads a risk-labelled diff.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "MCP",
+    "name": "tool annotations, tool list",
+    "used_for": "classify calls",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/server.py"
+   },
+   {
+    "surface": "CLI",
+    "name": "flagsmith.json project binding, --json, api <path>",
+    "used_for": "pin scope",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/issues/66"
+   },
+   {
+    "surface": "API",
+    "name": "environments, featurestates, features endpoints",
+    "used_for": "apply gated writes",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/openapi.json"
+   }
+  ],
+  "plan_gating": "No role-scoped keys on Free (RBAC Scale-Up+): the guard must be in the tool; the key it holds stays full admin. A tool-level allow-list is advisory, not a security boundary, if the agent can reach the key.",
+  "demo": "Agent session in a seeded project: dev edit goes through, production percentage bump pauses with a diff, an attempt to alter approval settings or delete is refused.",
+  "rescope": "",
+  "combine_with": [
+   "C1",
+   "C2",
+   "C4",
+   "C8"
+  ],
+  "crowding": "PostHog plugin write gate, Unleash guard (#127), Statsig confirmation, GrowthBook agent keys; starter ideas do not cover it directly.",
+  "unknowns_to_test": [
+   "Whether the hosted MCP at mcp.flagsmith.com enforces the same annotations",
+   "Free-org API key permissions"
+  ],
+  "confidence": "high"
+ },
+ {
+  "id": "C4",
+  "verdict": "keep",
+  "one_line_reason": "Flagsmith's update endpoints include replace semantics (PUT) with no documented concurrency check, so a read-diff-write-verify layer with a pre-write staleness check is real and buildable.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Strongest evidence is PostHog/LaunchDarkly/GrowthBook MCP and API issues; Flagsmith first-hand: #7071, #3463 (two people overwrite), staff #8238, #7931; no Flagsmith agent-specific wipe report found."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Matters most where no second reviewer exists."
+  },
+  "flagsmith_today": "__future__ endpoint: PATCH merges, PUT replaces (PUT of segment_overrides deletes unlisted ones); no locking/ETag/version check documented; writes refused when change requests enabled (https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview/admin-api/updating-flags). MCP update_project_segment and update_feature_state are PUT (replace). Feature versioning v2 creates versions then publish, but publishing is blocked under CRs. CLI confirms without diff (flagsmith-cli #65 open). Change requests show diffs but are paid.",
+  "remaining_gap": "Minimal-patch construction, before/after diff, immediate pre-write staleness check, post-write verification, inverse command. Impact estimate (how many identities) has no API; only segment/rule-level description is feasible.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "The diff is what the human approves; Flagsmith state is read and written throughout."
+  },
+  "what_the_agent_does": "Reads current environment-default and segment-override state, applies the intended change as a patch (prefers PATCH on the __future__ endpoint), renders a before/after diff and a plain-language risk note (segments affected, whether an experiment or release pipeline uses the flag). Asks the human; just before writing re-reads and aborts if state moved. After writing it re-reads and reports any unexpected field change, and stores the inverse patch.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "API",
+    "name": "/api/__future__/environments/{env}/features/{id}/ PATCH/GET",
+    "used_for": "minimal merge write",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview/admin-api/updating-flags"
+   },
+   {
+    "surface": "MCP",
+    "name": "update_project_segment, update_environment_feature_state",
+    "used_for": "replace-style tools to avoid or wrap",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/openapi.json"
+   },
+   {
+    "surface": "CLI",
+    "name": "flagsmith evaluate --identity",
+    "used_for": "verify effect",
+    "verified": false,
+    "source": "https://github.com/Flagsmith/flagsmith-cli"
+   }
+  ],
+  "plan_gating": "__future__ endpoint appears plan-independent (docs state no plan) but is experimental; unusable once change requests enabled. Staleness check is client-side and not atomic.",
+  "demo": "Seed a flag with segment overrides; simulate a concurrent dashboard edit between diff and approval; show abort, then a clean apply, then verification and revert.",
+  "rescope": "Impact estimate limited to segment/override level; no 'how many users' number unless the tool computes it from seeded traffic.",
+  "combine_with": [
+   "C3",
+   "C1",
+   "C2"
+  ],
+  "crowding": "LaunchDarkly change previews, Statsig preview and conflict safeguards, PostHog blast-radius tool; Flagsmith #542 mockup is about environment diff, adjacent.",
+  "unknowns_to_test": [
+   "Does PUT on featurestates drop unspecified fields in practice",
+   "Does v2 versioning reject a publish when the live version moved"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C5",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "A webhook-to-readable-sentence relay is read-only plumbing with no approval point (fails test 3 standalone), so it passes only as the change-notice output of the gated tool.",
+  "real_problem": {
+   "rating": "strong",
+   "note": "Flagsmith issues #687 (since 2022), #7983, #8223, #8360, #7849, #4787, discussion #5032 (5 upvotes); first-hand mix with staff-relayed."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "A shared channel is a small team's change log."
+  },
+  "flagsmith_today": "Slack integration posts a message on flag create/update/delete for chosen environments, notify-only (https://docs.flagsmith.com/third-party-integrations/project-management/slack). Organisation audit webhooks carry created_date, log text, author, environment, project, related_object_type (FEATURE_STATE, SEGMENT, CHANGE_REQUEST, EDGE_IDENTITY, ...) (https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs); environment webhooks carry old and new state but all flag changes arrive as FLAG_UPDATED (#7849).",
+  "remaining_gap": "Readable before/after sentence, identity override and segment events, typed events, de-duplication.",
+  "track02_fit": {
+   "rating": "weak",
+   "note": "Standalone it barely needs an agent or a human approval; a template does most of it. Fit as part of C1."
+  },
+  "what_the_agent_does": "Receives the Flagsmith webhook, fetches before/after via API, posts one sentence per change and marks risky ones. As a component, the gated tool posts the same sentence when it applies an approved change.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "webhook",
+    "name": "environment webhook FLAG_UPDATED, organisation audit webhook",
+    "used_for": "event feed",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs"
+   },
+   {
+    "surface": "API",
+    "name": "GET audit log, feature versions",
+    "used_for": "fetch diff",
+    "verified": false,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs"
+   }
+  ],
+  "plan_gating": "Webhook availability on Free not confirmed per plan; org audit webhook configuration and audit retention may be plan-gated; the tool can keep its own journal.",
+  "demo": "Flip a flag in a seeded environment and show the sentence in a log or Slack channel.",
+  "rescope": "Fold into C1/C2 as the notification and diff rendering step; do not build as a standalone relay.",
+  "combine_with": [
+   "C1",
+   "C6"
+  ],
+  "crowding": "Unleash/Flipt/GO Feature Flag ship templated notifications; n8n node exists for Flagsmith.",
+  "unknowns_to_test": [
+   "Which webhook types and payload fields are available on Free",
+   "Whether org-level audit webhook needs a paid plan"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C6",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Flagsmith has no field for the reason behind a change and no audit tool in the MCP, but the gap is best served by the gated tool's own journal rather than a standalone audit explainer.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith issues #6726, #7526, #8261 (API-key changes show no author), #8930; reason-recording evidence mainly from other vendors."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Felt when someone asks who turned it on; on Free history is thin."
+  },
+  "flagsmith_today": "Audit log records created_date, log text, author, related object (no reason field) (https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs). Org-level audit log and scope filter shipped v2.291-v2.293. Audit view limits history by subscription audit_log_visibility_days (api/audit/views.py). MCP has no audit tool (verified from the tool list in openapi.json). API-key changes lack an author (#8261).",
+  "remaining_gap": "Reason and requester per change, attribution of agent actions, a 'what changed in production and why' digest.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "Read-only digest has no approval point; works as the journal and digest of C1."
+  },
+  "what_the_agent_does": "Each write by the tool records requester, approver, reason and source link in a journal and writes the reason into the flag description or tag where possible. A scheduled digest joins the journal with the audit log API (where plan allows) and git.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "API",
+    "name": "audit log endpoints (/api/v1/audit/)",
+    "used_for": "read history",
+    "verified": false,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs"
+   },
+   {
+    "surface": "webhook",
+    "name": "organisation audit webhook",
+    "used_for": "capture events as they happen",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/audit-logs"
+   }
+  ],
+  "plan_gating": "Audit history retention on Free unknown; tool keeps its own journal.",
+  "demo": "Make three gated changes, show the weekly digest with reasons and who approved.",
+  "rescope": "Own change journal plus digest as a feature of the C1 tool; audit-log explainer not standalone.",
+  "combine_with": [
+   "C1",
+   "C5"
+  ],
+  "crowding": "LaunchDarkly search-change-history tool and Unleash audit tool exist.",
+  "unknowns_to_test": [
+   "Audit API output and retention on Free and OSS",
+   "Whether flag description can be edited via PATCH without side effects"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C7",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Flagsmith has name regex and some metadata, nothing enforcing owner/tag at creation, but the lint-and-propose solution is a thin component and small-team need is low.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith issues #8155, #5489, #7810, #4343/#4431 (closed stale), cli #93 (create fails with required metadata); small teams rarely formalise."
+  },
+  "small_team_fit": {
+   "rating": "low",
+   "note": "Conventions appear past a handful of engineers; server-side-only exposure risk applies to all."
+  },
+  "flagsmith_today": "Feature name regex and case rules, tags, owners, group owners, required metadata fields exist; no required tag/owner at creation, no project default for server-side-only (#7810). MCP create_feature exists in the tool list; CLI create cannot send metadata (cli #93).",
+  "remaining_gap": "Policy file applied at creation and scheduled lint of existing flags.",
+  "track02_fit": {
+   "rating": "moderate",
+   "note": "Good as the create step of a 'feature request to flagged rollout' tool; weak alone."
+  },
+  "what_the_agent_does": "Reads a policy file in the repo, drafts the flag with key, type, tags, description, owner and safe off defaults, shows the plan, creates after approval; weekly lint proposes fixes as a batch.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "MCP",
+    "name": "create_feature, list_project_features",
+    "used_for": "create and audit flags",
+    "verified": true,
+    "source": "https://github.com/Flagsmith/flagsmith/blob/main/mcp/src/flagsmith_mcp/openapi.json"
+   },
+   {
+    "surface": "API",
+    "name": "features endpoints with tags/metadata",
+    "used_for": "fill metadata",
+    "verified": false,
+    "source": "https://github.com/Flagsmith/flagsmith-cli/issues/93"
+   }
+  ],
+  "plan_gating": "Tags and name regex on Free assumed; owner/group features may be paid (unverified).",
+  "demo": "Feature request text becomes a policy-compliant flag in a seeded project, plus a lint report on messy seeded flags.",
+  "rescope": "Convention-aware creation step in a feature-request-to-rollout agent, not a standalone linter.",
+  "combine_with": [
+   "C3"
+  ],
+  "crowding": "Directly overlaps starter idea 'feature request -> flagged rollout' and the PR reviewer; LaunchDarkly/GrowthBook create skills; Unleash featureops.",
+  "unknowns_to_test": [
+   "Which metadata fields API create accepts",
+   "Whether owners and tags are available on Free"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C8",
+  "verdict": "drop",
+  "one_line_reason": "Fails test 4 and 3: Flagsmith cannot narrow a Free key (role-scoped keys are Scale-Up+), and a credential broker is infrastructure, not agent work; its only useful part is the C3 allow-list.",
+  "real_problem": {
+   "rating": "moderate",
+   "note": "Flagsmith issues #254, #7035, #8261, #8304, #5653, #1829 mostly staff; real but a platform-security gap."
+  },
+  "small_team_fit": {
+   "rating": "medium",
+   "note": "Free key is full admin, but the problem is credential scope, not workflow."
+  },
+  "flagsmith_today": "RBAC and role-scoped Management API keys need Scale-Up/Enterprise (https://docs.flagsmith.com/administration-and-security/access-control/rbac). OIDC trust shipped for CI. Free key permissions not documented.",
+  "remaining_gap": "Scoped keys cannot be created on Free; a proxy cannot make a leaked key safe.",
+  "track02_fit": {
+   "rating": "weak",
+   "note": "Broker with allow-list holds the admin key; no human approval point beyond editing the allow-list."
+  },
+  "what_the_agent_does": "",
+  "flagsmith_surfaces": [],
+  "plan_gating": "Scoped keys are paid; unavoidable on Free.",
+  "demo": "",
+  "rescope": "",
+  "combine_with": [
+   "C3"
+  ],
+  "crowding": "n/a",
+  "unknowns_to_test": [
+   "What a Free org's API key can do"
+  ],
+  "confidence": "medium"
+ },
+ {
+  "id": "C9",
+  "verdict": "keep-rescoped",
+  "one_line_reason": "Flagsmith's Slack integration is notify-only, so a chat approval front-end is a real gap, but on Free it only works as the interface of the C1/C2 gated tool.",
+  "real_problem": {
+   "rating": "weak",
+   "note": "No Flagsmith user asking; evidence is vendor docs (LaunchDarkly Slack approvals, Unleash) and one LaunchDarkly CLI issue."
+  },
+  "small_team_fit": {
+   "rating": "high",
+   "note": "Small teams live in chat; Free has one seat so non-seat-holders must request changes."
+  },
+  "flagsmith_today": "Slack integration only sends flag create/update/delete messages, no commands or buttons (https://docs.flagsmith.com/third-party-integrations/project-management/slack). Change-request approval is dashboard and email and paid (change requests doc).",
+  "remaining_gap": "Read and request in chat with approval by a named person in-thread.",
+  "track02_fit": {
+   "rating": "strong",
+   "note": "A natural approval interface; native approve/commit works only on paid plans, so on Free the tool holds the pending change."
+  },
+  "what_the_agent_does": "Chat bot answers read questions ('is X on for customer Y' via evaluate), turns write requests into an approval message with diff and Approve/Reject, applies via API after a different person approves, and posts the result. Requester cannot approve own change.",
+  "flagsmith_surfaces": [
+   {
+    "surface": "CLI",
+    "name": "flagsmith evaluate --identity",
+    "used_for": "read answers",
+    "verified": false,
+    "source": "https://github.com/Flagsmith/flagsmith-cli"
+   },
+   {
+    "surface": "API",
+    "name": "change-request approve/commit (paid)",
+    "used_for": "native path",
+    "verified": false,
+    "source": "https://docs.flagsmith.com/administration-and-security/governance-and-compliance/change-requests"
+   },
+   {
+    "surface": "API",
+    "name": "/api/__future__ features endpoint",
+    "used_for": "apply on Free",
+    "verified": true,
+    "source": "https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview/admin-api/updating-flags"
+   }
+  ],
+  "plan_gating": "Native approve and commit need paid plan; on Free the bot holds the pending change.",
+  "demo": "Slack (or a terminal chat stand-in) request, approver click, applied flag.",
+  "rescope": "Chat/PR approval front-end for the C1/C2 tool; not a general flag Q&A bot.",
+  "combine_with": [
+   "C1",
+   "C2"
+  ],
+  "crowding": "LaunchDarkly Slack approvals, GrowthBook Slack app, Flagsmith in-app bot prototype parked (#6572).",
+  "unknowns_to_test": [
+   "Slack app set-up friction for judges"
+  ],
+  "confidence": "medium"
+ }
+]
