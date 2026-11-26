@@ -1,6 +1,8 @@
 # CONTEXT.md — session handover for Flag Promote
 
-Written 27 Nov 2026 by the research session. Read this first, then `research/STATE.md` (the file index), then `research/phase1/JOB2-ANALYSIS.md` (the master analysis). Everything here is also pushed to this repo, so any machine/session has it.
+**Repo: https://github.com/MannJain1609/Falcons** (branch `main`; this file lives at its root).
+
+Written 27 Nov 2026 by the research session. Read this first, then `research/STATE.md` (the file index), then `research/phase1/FLOWS.md` (the 39-flow acceptance spec) and `research/phase1/JOB2-ANALYSIS.md` (the master analysis). Everything here is pushed to the repo, so any machine/session has it.
 
 ## What this is
 
@@ -61,6 +63,9 @@ Phase 0 gate (Docker up → Flagsmith compose → admin + API key git-ignored �
 - Credentials: local-only, git-ignored, never echoed in chat. No LLM API key needed (MCP client supplies the model).
 - **Morning tripwire** (2 min): `gh issue view 542 -R Flagsmith/flagsmith`, check #7072, and new Flagsmith PRs touching compare/copy/promote. #542 is assigned to two maintainers (no PR/milestone as of 27 Nov) — if Flagsmith ships apply-between-envs, pivot the pitch to approval+batch+verify+undo.
 - Lead reviews: product doc and tech doc sign-offs. Pauses when the lead says pause; store findings before stopping.
+- **Commit and push after every stage**: each completed phase, each flow going green, each document — small commits with clear messages to this repo. Never leave finished work uncommitted; the repo is the team's shared state.
+- **TDD is mandatory during development**: every flow starts as a failing acceptance test (from FLOWS.md), then red → green → refactor in small steps. Implementation subagents may NOT edit test files (enforce with a hook or review); each task's done-evidence is failing-then-passing test output. Mutation testing on the approval/plan modules before submission.
+- **Use multiple subagents to avoid context bloat and context rot**: the main session orchestrates and holds decisions; delegate self-contained work (implementing a flow, writing a doc section, reviewing a diff, researching a question) to subagents with narrow briefs and capped budgets, on smaller models (Sonnet; Haiku for mechanical tasks). Give each subagent the file paths it needs, not pasted content; require it to write results to disk. Reviewer agents get the diff and context notes, never the implementer's conversation. Keep the main context for: plan state, user decisions, gate results.
 
 ## Pending on the humans (not the session)
 
@@ -70,6 +75,12 @@ Phase 0 gate (Docker up → Flagsmith compose → admin + API key git-ignored �
 - Demo narration + the WeMakeDevs submission form (registered team member, Saturday).
 - All three teammates registered on wemakedevs.org (rule: every member registers).
 - Only if Slack stretch revives: a Slack app's two tokens, git-ignored.
+
+## Kickoff prompt for the executing session
+
+Paste this (and nothing else) to start the build session from the repo root:
+
+> Read CONTEXT.md, then research/STATE.md, then research/phase1/FLOWS.md and research/process/PROCESS.md. You are executing the build pipeline for Flag Promote exactly as those files define it — scope is frozen; do not re-litigate it. Docker Desktop is running. Start with Phase 0 (feasibility gate): bring up local open-source Flagsmith via docker compose, create the admin user and API keys (git-ignored), run every TEST ON DAY ONE item from research/phase1/S-D-promotion-contract.md and record results in research/phase0-results.md, and verify an `mcp` 2.3.0 server skeleton handshakes with Claude Code. Report the gate verdict to me before Phase 2. Then proceed through the phases: short product + tech docs distilled from JOB2-ANALYSIS.md (stop for my sign-off on each), then the walking skeleton (flow 1), then test-first implementation of the flows in FLOWS.md priority order. Follow the working agreements in CONTEXT.md strictly: TDD with failing-test-first evidence, subagents for self-contained work to keep your context lean (smaller models, capped budgets), commit and push to origin after every stage and every green flow, run the 2-minute tripwire (issues #542/#7072, new Flagsmith PRs) each morning, credentials git-ignored and never echoed. Deadline: Saturday 29 Nov, 20:00 IST — respect PROCESS.md's cut order if time slips, and tell me the moment the schedule looks at risk.
 
 ## Pitch lines (tested against the evidence)
 
