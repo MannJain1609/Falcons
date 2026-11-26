@@ -1,6 +1,6 @@
 # Flag Promote — the Job-2-only product (master analysis, 27 Nov 2026)
 
-Supersedes the two-job "Flag Desk" scope. Job 1 (customer grants, #8289) dropped by user decision; this document consolidates everything for the promotion-only product. Sources: S-C (competitor shapes), S-D (verified API contract), ideas/2-environment-drift.md, round3 chunk-B/verdicts-B, S-E (fresh recon, pending).
+**The product is environment promotion only.** This is the master document; anything elsewhere that mentions customer grants, expiry or scheduled overrides is legacy from an earlier, removed scope — do not implement it. Sources: S-C (competitor shapes), S-D (verified API contract), S-F (shared foundations: auth, local run, verify trick, approval shapes), ideas/2-environment-drift.md, round3 chunk-B/verdicts-B, S-E (fresh recon).
 
 ## 1. One-liner
 
@@ -127,6 +127,6 @@ Phase 7 still adds: boundary/decision-table cases, Hypothesis stateful sequences
 - **Sat:** flow 21 + Phase 7 edge passes + mutation on approval/plan modules → README, video, submit with buffer.
 - **Cut order if slipping:** scheduled-apply stretch → Slack → flows 17–20 robustness extras → batch (flow 2) last-resort (never cut: spine, approval rules, undo, diff).
 
-## 11. What we gave up (recorded honestly)
+## 11. Roadmap answer (if a judge asks "what else could this pipeline govern?")
 
-Job 1 (#8289 grants): the only zero-competitor anchor, the expiry/ledger story, the B2B requester persona. If a judge asks "what else could this pipeline govern?", the answer is the roadmap slide: customer grants with expiry — researched, designed, deliberately cut for focus (S-A/S-B remain on disk).
+The same plan → approve → apply → verify → undo pipeline generalises to other ungoverned Flagsmith changes (e.g. per-customer overrides, which bypass Change Requests on every plan). Researched and deliberately cut for focus; out of scope for this build.

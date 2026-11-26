@@ -1,6 +1,8 @@
-# Build process for the customer flag desk (Toggle Wars, Track 02)
+# Build process for Flag Promote — governed environment promotion (Toggle Wars, Track 02)
 
-For review before any build work starts. Written 2026-11-26.
+> **SCOPE NOTE (27 Nov):** the product is environment promotion ONLY — plan → approve → apply → verify → undo (`research/phase1/JOB2-ANALYSIS.md` is the master and overrides this file on scope). Any grant/expiry/customer-override wording below is legacy from an earlier, removed scope: do not implement it. The scheduler/worker is stretch-only (scheduled apply), not core.
+
+For review before any build work starts. Written 2026-11-26; scope revised 2026-11-27.
 
 Every step cites its source and carries a support label:
 **[standard]** a published standard or specification · **[case data]** an industry study with data · **[controlled]** a controlled experiment · **[expert]** widely adopted expert practice, no measured evidence · **[vendor]** vendor guidance · **[inference]** our own extension of a source.
@@ -50,11 +52,11 @@ Most of software process is expert practice, not measured science. Where we foun
 - Flagsmith internals actually needed: identity/override endpoints, segment fallback behaviour, audit entries, Edge vs core identities on OSS.
 
 ### Phase 2 — Product design document (≤ 2 pages) [expert: Working Backwards + Shape Up]
-Press-release paragraph · FAQ · problem narrative with the evidence (issue #8289, discussion #1340, LaunchDarkly/Reflag precedent) · appetite (3 days) · rabbit holes · explicit no-gos (no billing integration, no audit-log rebuild, no Slack in v1) · separation-of-duties requirement citing NIST AC-5 [standard].
+Press-release paragraph · FAQ · problem narrative with the evidence (issues #7072, #1472, #5231, #6303, #542; LaunchDarkly copy-API and Terraform-plan precedent) · appetite (remaining days) · rabbit holes · explicit no-gos (no drift dashboards, no cross-project copy, no dashboard UI, no Slack in v1) · separation-of-duties requirement citing NIST AC-5 [standard].
 **Review:** two AI reviewers with distinct perspectives — a product sceptic ("would a team use this?") and a Flagsmith-judge stand-in ("does this duplicate Flagsmith?") [inference from perspective-based reading — mixed evidence; lead decides]. Author attaches context notes [case data: Microsoft]. You sign off.
 
 ### Phase 3 — Technical design document (2–4 pages) [expert: Google design docs, Rust RFC]
-Goals and non-goals · context diagram + container diagram (C4 levels 1–2 only) · the state machine (requested → approved/rejected → scheduled → active → expired/cancelled) as a transition table · tool list with annotations (`readOnlyHint`, `requiresUserInteraction` on submit) · approval protocol (hash, ID, expiry, allowlist) · scheduler design · alternatives considered · open questions. One short ADR per real decision [expert: Nygard].
+Goals and non-goals · context diagram + container diagram (C4 levels 1–2 only) · the plan state machine (planned → approved/rejected → applying → applied → verified, undone; cancelled; terminal states immutable) as a transition table · tool list with annotations (`readOnlyHint`, `requiresUserInteraction` on submit) · approval protocol (hash, ID, expiry, allowlist) · scheduler design · alternatives considered · open questions. One short ADR per real decision [expert: Nygard].
 **Review:** two AI reviewers — an architecture/safety reviewer and one that verifies **every Flagsmith call against the live local instance** (not just the spec, which has a known mismatch issue). You sign off.
 
 ### Phase 4 — User flows (~20, depth first) [expert: story mapping, walking skeleton, BDD]
