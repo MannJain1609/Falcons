@@ -67,20 +67,19 @@ Phase 0 gate (Docker up → Flagsmith compose → admin + API key git-ignored �
 - **TDD is mandatory during development**: every flow starts as a failing acceptance test (from FLOWS.md), then red → green → refactor in small steps. Implementation subagents may NOT edit test files (enforce with a hook or review); each task's done-evidence is failing-then-passing test output. Mutation testing on the approval/plan modules before submission.
 - **Use multiple subagents to avoid context bloat and context rot**: the main session orchestrates and holds decisions; delegate self-contained work (implementing a flow, writing a doc section, reviewing a diff, researching a question) to subagents with narrow briefs and capped budgets, on smaller models (Sonnet; Haiku for mechanical tasks). Give each subagent the file paths it needs, not pasted content; require it to write results to disk. Reviewer agents get the diff and context notes, never the implementer's conversation. Keep the main context for: plan state, user decisions, gate results.
 
-## Pending on the humans (not the session)
+## Human steps (everything else is the session's job, including starting Docker and cloning)
 
-- Docker Desktop running (daemon was down; ~4.8 GB disk free — tight, OK).
-- Two design-doc sign-offs during the build (lead).
-- Falcons repo **public before Sat 20:00 IST** (Mann has admin).
-- Demo narration + the WeMakeDevs submission form (registered team member, Saturday).
-- All three teammates registered on wemakedevs.org (rule: every member registers).
-- Only if Slack stretch revives: a Slack app's two tokens, git-ignored.
+- Two design-doc sign-offs during the build (lead; the session stops and waits).
+- `gh auth login` only if the machine isn't authenticated (the session will ask).
+- At submission: flip Falcons **public** (Mann has admin), record demo narration, submit the WeMakeDevs form from a registered account; every team member must be registered on wemakedevs.org.
+- Only if the Slack stretch revives: a Slack app's two tokens, git-ignored.
+- Note: ~4.8 GB disk free on the original machine — tight but sufficient for Flagsmith's images.
 
 ## Kickoff prompt for the executing session
 
 Paste this (and nothing else) to start the build session from the repo root:
 
-> Read CONTEXT.md, then research/STATE.md, then research/phase1/FLOWS.md and research/process/PROCESS.md. You are executing the build pipeline for Flag Promote exactly as those files define it — scope is frozen; do not re-litigate it. Docker Desktop is running. Start with Phase 0 (feasibility gate): bring up local open-source Flagsmith via docker compose, create the admin user and API keys (git-ignored), run every TEST ON DAY ONE item from research/phase1/S-D-promotion-contract.md and record results in research/phase0-results.md, and verify an `mcp` 2.3.0 server skeleton handshakes with Claude Code. Report the gate verdict to me before Phase 2. Then proceed through the phases: short product + tech docs distilled from JOB2-ANALYSIS.md (stop for my sign-off on each), then the walking skeleton (flow 1), then test-first implementation of the flows in FLOWS.md priority order. Follow the working agreements in CONTEXT.md strictly: TDD with failing-test-first evidence, subagents for self-contained work to keep your context lean (smaller models, capped budgets), commit and push to origin after every stage and every green flow, run the 2-minute tripwire (issues #542/#7072, new Flagsmith PRs) each morning, credentials git-ignored and never echoed. Deadline: Saturday 29 Nov, 20:00 IST — respect PROCESS.md's cut order if time slips, and tell me the moment the schedule looks at risk.
+> You are executing the build pipeline for Flag Promote. Set up your own prerequisites first: if this repo is not already your working directory, clone https://github.com/MannJain1609/Falcons and work from its root; check `gh auth status` and, if unauthenticated, ask me to run `! gh auth login`; start the Docker daemon yourself if it is not running (on macOS `open -a Docker`, then wait until `docker info` succeeds). Then read CONTEXT.md, research/STATE.md, research/phase1/FLOWS.md and research/process/PROCESS.md — scope is frozen; do not re-litigate it. Start with Phase 0 (feasibility gate): bring up local open-source Flagsmith via docker compose, create the admin user and API keys (git-ignored), run every TEST ON DAY ONE item from research/phase1/S-D-promotion-contract.md and record results in research/phase0-results.md, and verify an `mcp` 2.3.0 server skeleton handshakes with Claude Code. Report the gate verdict to me before Phase 2. Then proceed through the phases: short product + tech docs distilled from JOB2-ANALYSIS.md (stop for my sign-off on each), then the walking skeleton (flow 1), then test-first implementation of the flows in FLOWS.md priority order. Follow the working agreements in CONTEXT.md strictly: TDD with failing-test-first evidence, subagents for self-contained work to keep your context lean (smaller models, capped budgets), commit and push to origin after every stage and every green flow, check issues #542/#7072 and new Flagsmith PRs once at the start, and keep credentials git-ignored and never echoed. Target: complete the pipeline this session (~5–6 hours); if anything threatens that, apply PROCESS.md's cut order and tell me immediately.
 
 ## Pitch lines (tested against the evidence)
 
