@@ -1,0 +1,43 @@
+# --- Credentials & secrets (NEVER commit) ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+credentials/
+flagsmith-api-key.txt
+
+# --- Local Flagsmith / Docker state ---
+flagsmith-data/
+pgdata/
+postgres-data/
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# --- SQLite state (app data, not source) ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- uv ---
+.uv/
+
+# --- OS / editor ---
+.DS_Store
+*.swp
+.idea/
+.vscode/
