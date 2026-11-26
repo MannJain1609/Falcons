@@ -47,8 +47,7 @@ Promotion is the most-asked Flagsmith problem of 2026 (issues #7072, #1472, #523
 
 ## In-flight at handover
 
-1. **`S-H-infra-flow-patterns.md` may be missing**: an agent was researching Terraform/Atlantis/Argo plan-apply edge cases when this handover was written. If the file is absent, re-run that research (prompt gist: harvest stale-plan, plan-invalidation-on-new-commits, concurrency locks, prune safety, partial-apply recovery, dry-run-vs-server-truth from official Terraform/Atlantis/Argo/kubectl docs; output pattern table + edge cases + new flows numbered from 22).
-2. **`FLOWS.md` synthesis is the next deliverable**: merge JOB2-ANALYSIS §6 (21 flows) + S-G's catalogue and per-flow notes + S-H into one Phase-4 spec — every flow with preconditions, steps, expected output, plus the edge-case matrix. Push it, then start Phase 0.
+Nothing. All research landed and the flow spec is synthesized: **`research/phase1/FLOWS.md`** (39 flows with the state machine, priorities against the cut order, and the test-bed seed) is the Phase-4 specification — acceptance tests are written from it directly. Next action for the executing session: **Phase 0 feasibility gate** (Docker up → PROCESS.md Phase 0 + S-D's day-one tests).
 
 ## The build pipeline from here (PROCESS.md is authoritative)
 

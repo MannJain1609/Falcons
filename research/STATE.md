@@ -26,7 +26,7 @@ Build **Flag Promote** for Toggle Wars Track 02: governed environment promotion 
 | Agent/plugin landscape matrices | `research/round3/S7-agent-surface-matrix.md`, `S8-plugin-integration-matrix.md` |
 | Other entrants (crowding map) | `hackathon-entrants.md` (259 repos, labelled) |
 | Competitor list | `competitor.md` (committed and pushed) |
-| Phase 1 study — COMPLETE | `research/phase1/JOB2-ANALYSIS.md` (master: 21 flows, §6), `S-C-promotion-shapes.md` (LD copy API, Terraform plan shape, differentiation ledger), `S-D-promotion-contract.md` (__future__ PATCH/PUT semantics, atomic writes, undo recipe, 16 day-one tests), `S-E-promotion-recon.md` (threat table, 27 Nov), `S-F-shared-foundations.md` (auth model, local run, verify trick, approval shapes) |
+| Phase 1 study — COMPLETE | `research/phase1/FLOWS.md` (**the flow spec: 39 flows, state machine, priorities, test-bed seed — build tests from this**), `JOB2-ANALYSIS.md` (master analysis), `S-C` (promotion shapes + differentiation ledger), `S-D` (API contract, 16 day-one tests), `S-E` (threat recon), `S-F` (shared foundations), `S-G` (competitor flow depth, 41 edge cases), `S-H` (infra plan/apply patterns, 40 edge cases) |
 | GitHub repo | https://github.com/SiddheshKanawade/flagsmith-plugin (private; only competitor.md pushed) |
 
 ## Paused before
