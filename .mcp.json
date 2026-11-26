@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "flag-promote": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "flagpromote.server"],
+      "env": {}
+    }
+  }
+}
