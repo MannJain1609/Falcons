@@ -144,17 +144,37 @@ def withdraw(plan_id: str, requester: str = typer.Option(..., "--as")) -> None:
 
 
 @app.command()
-def apply(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
+def apply(
+    plan_id: str,
+    actor: str = typer.Option(..., "--as"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+) -> None:
     """Apply an approved plan to the target environment."""
     with open_runtime() as rt:
-        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
-        typer.echo(f"{plan_id}: {res.state}")
-        if res.applied:
-            typer.echo(f"  applied: {', '.join(res.applied)}")
-        if res.noop:
-            typer.echo(f"  already desired: {', '.join(res.noop)}")
-        if res.message:
-            typer.echo(f"  {res.message}")
+        try:
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        except apply_mod.ApplyError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
+        if as_json:
+            payload = {
+                "plan_id": plan_id,
+                "state": res.state,
+                "applied": res.applied,
+                "already_desired": res.noop,
+                "failed": res.failed,
+                "idempotent": res.idempotent,
+                "message": res.message,
+            }
+            typer.echo(_json.dumps(payload, indent=2, default=str))
+        else:
+            typer.echo(f"{plan_id}: {res.state}")
+            if res.applied:
+                typer.echo(f"  applied: {', '.join(res.applied)}")
+            if res.noop:
+                typer.echo(f"  already desired: {', '.join(res.noop)}")
+            if res.message:
+                typer.echo(f"  {res.message}")
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
 
 
@@ -218,7 +238,11 @@ def abort(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
 def verify(plan_id: str) -> None:
     """Verify an applied plan structurally and behaviourally."""
     with open_runtime() as rt:
-        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        try:
+            vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        except verify_mod.VerifyError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
         typer.echo(f"{plan_id}: {vr.state}")
         for v in vr.verdicts:
             mark = "✓" if v.structural_ok else "✗"

@@ -12,12 +12,15 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+import httpx
+
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError
 
 from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
+from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
 
@@ -46,7 +49,7 @@ def health() -> str:
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
 def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
          prune: bool = False) -> str:
-    """Show what promoting the source env to the target env would change. Creates no plan.
+    """Show what promoting source env to the target env would change. Creates no plan.
 
     `feature`: optional list of feature names (default: all). `tag`: expand a tag to flags.
     `prune`: render target-only overrides as removals. Secret-looking values are masked.
@@ -58,6 +61,8 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
                              tag=tag, prune=prune, persist=False)
         except PlanError as e:
             raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
         return render.compact_json(render.plan_to_dict(res))
 
 
@@ -93,6 +98,8 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
                              batch_cap=rt.settings.batch_cap, ttl_hours=rt.settings.plan_ttl_hours)
         except PlanError as e:
             raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
         out = render.plan_to_dict(res)
         if res.plan_id:   # no-op / all-refused plans persist nothing, so nothing to approve
             out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
@@ -135,6 +142,8 @@ def apply(plan_id: str, actor: str) -> str:
             res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
         except apply_mod.ApplyError as e:
             raise ToolError(_apply_hint(str(e))) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during apply: {e}") from e
         return render.compact_json({
             "plan_id": plan_id, "state": res.state, "applied": res.applied,
             "already_desired": res.noop, "failed": res.failed,
@@ -163,6 +172,8 @@ def undo(plan_id: str, requester: str, reason: str = "revert") -> str:
                                            requester=requester, reason=reason)
         except PlanError as e:
             raise ToolError(f"{e}. Undo needs an applied plan; check `plan_status`.") from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during undo planning: {e}") from e
         out = {"undo_plan_id": res.plan_id, "message": res.message,
                "changes": render.plan_to_dict(res)["changes"]}   # what it will restore
         if res.plan_id:
@@ -179,6 +190,8 @@ def verify(plan_id: str) -> str:
             vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
         except verify_mod.VerifyError as e:
             raise ToolError(f"{e}. Verify only works on an applied plan; check `plan_status`.") from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during verify: {e}") from e
         return render.compact_json({
             "plan_id": plan_id, "state": vr.state, "ok": vr.ok,
             "verdicts": [{"feature": v.feature_name, "structural_ok": v.structural_ok,
