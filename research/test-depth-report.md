@@ -3,6 +3,12 @@
 Baseline commit on `main`: `9620843` (`101 passed in 109.29s`, live local OSS Flagsmith `2.295.2`).
 Branch: `cursor/test-depth-remote-af98`.
 
+> **Provenance and honesty notes (added in post-review fixes; these supersede any stronger wording below).**
+> - **T6 agent evaluation**: run with a **Cursor Cloud Agent** (not Claude Code). **Transcripts were not retained** and are not in the repo; the 30/30 outcome table, the token estimates and the transcript-derived Bug #12 are **reported, not verified** (only `research/t6_eval_results.json` — tool sequences and counts — is committed).
+> - **Reported, not verified (no committed evidence)**: schemathesis "362 cases", Atheris "50,000 runs", the T10 cold-run README replay and `docs/demo.md` rehearsal, and the final-comparison metrics (223 items / 7,097 LOC / 790 assertions). The review harness collected a different total; see the fault-injection and suite statements below.
+> - **Mutation score**: the headline is **83.4% (508 / 609, 101 survivors) post-T11**. The `481 / 486 (99.0%)` figure is the T2-era score over the then-486 mutants only and is NOT the current score.
+> - **Fault injection is "exercised where runnable"**: plain `docker` (no sudo). On macOS with Docker Desktop the toxiproxy (3), docker pause (1) and kill -9 (4) tests run; the tmpfs ENOSPC test is **skipped with an explicit reason** off Linux (`mount -t tmpfs` is unavailable) or without passwordless sudo. It was not exercised on the review machine.
+
 ---
 
 ## Executive Verdict (T1 Baseline)
@@ -154,7 +160,7 @@ Hand-rolled table/terminal score: **5 / 12 (41.7%)**.
 | Assertions total / mean / median | 283 / 2.86 / 2 | — (updated at close-out) |
 | Sleep calls | 2 (2.2s total) | 2 (unchanged) |
 | Independent-state oracle tests | 0 / 101 (0.0%) | 10 / 127 (incl. all flagged flows + M5/M6/M7) |
-| `mutmut` pure-module score (4 modules) | 152 / 486 (31.3%) | **481 / 486 (99.0%)** |
+| `mutmut` pure-module score (4 modules) | 152 / 486 (31.3%) | 481 / 486 (99.0%) at T2 (superseded: **508 / 609 = 83.4% post-T11**) |
 | Hand-rolled `statemachine` table score | 5 / 12 (41.7%) | **12 / 12 (100.0%)** |
 
 ---
@@ -162,7 +168,7 @@ Hand-rolled table/terminal score: **5 / 12 (41.7%)**.
 ## T2 — Mutation Killers, Independent Oracles, Stateful Machine & Metamorphic Relations
 
 ### T2.1 — Mutation Score Before vs After (`mutmut 3.8.1`, Flagsmith-free unit tests)
-Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) raised the pure-module kill rate from `31.3%` to `99.0%` (`100%` of non-equivalent mutants):
+Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) raised the pure-module kill rate from `31.3%` to `99.0%` over the then-486 mutants (superseded by the post-T11 re-run: **508 / 609 = 83.4%, 101 survivors**):
 
 | Module | T1 Killed / Total | T1 Score | T2 Killed / Total | T2 Score | Remaining Survivors (All Equivalent) |
 |---|---:|---:|---:|---:|---|
@@ -225,14 +231,15 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
    - *Root cause*: Triggered by the real `docker pause flagsmith_api` fault test — an in-flight `PATCH` buffered while `flagsmith_api` was frozen completed asynchronously right after `docker unpause`, between `resume_plan`'s initial target-state scan (which still saw `pre_fp` and queued the flag) and `_write_flag`'s pre-write re-read (which saw `desired_fp != pre_fp`), causing `_write_flag` to journal `FLAG_DRIFT` (`"changed during apply window"`) even though target had reached the exact `desired_fp`.
    - *Fix*: Added `allow_already_desired=True` on `_write_flag` calls from `resume_plan` so a late-landing identical `desired_fp` resolves cleanly as `FLAG_APPLIED` (zero redundant rewrite) while any unexpected third value still halts immediately on `FLAG_DRIFT`.
 
-### T4 Fault-Injection Suite (`tests/depth/test_fault_injection.py` — `9/9` passing)
+### T4 Fault-Injection Suite (`tests/depth/test_fault_injection.py` — 9 tests; exercised where runnable: 8 run + 1 skipped on macOS, see note)
+_Original authoring ran on a Linux cloud box using `sudo docker`. The tests now use plain `docker`; on macOS the toxiproxy fixture publishes ports and targets `host.docker.internal`. The tmpfs ENOSPC test needs Linux + root and skips with an explicit reason elsewhere._
 - **Toxiproxy (`ghcr.io/shopify/toxiproxy:2.11.0`, 3 tests)**:
   - Transient lost reply (`limit_data` + `reset_peer` on 1st `PATCH` of flag 3): verified exactly **1 `PATCH` reached Flagsmith**, `RETRY_READ` + `APPLIED` recorded, and live target matches source.
   - Persistent lost reply on flag 3 (`reset_peer` on all retries): verified `FLAG_UNKNOWN` recorded in journal, `state == "FAILED"`, lock released, and `resume_plan` after toxic removal skipped re-writing flag 3 (`patch_counts == 0`) while completing flag 4 -> `APPLIED`.
   - Latency / timeout toxics (`latency` exceeding `FlagsmithClient.timeout`): verified `apply_plan` fails cleanly (`APPROVED` preserved, lock released, zero target writes) and `verify_plan` records `VerifyError` cleanly without altering target state.
 - **Docker `pause` / `unpause` (`1` test)**: Paused `flagsmith_api` mid-batch before flag 3, verified clean timeout/halt without lock leak, unpaused, and verified `resume_plan` finishes `APPLIED` cleanly with target matching source.
 - **Subprocess `SIGKILL` (`kill -9`) matrix (`4` journal boundary points)**: `before_patch`, `after_patch_before_journal`, `after_journal_before_next`, and `before_lock_release`. Every point recovered via `unlock` + `resume_plan` to `APPLIED` with intact SQLite (`PRAGMA integrity_check == "ok"`) and exact target parity.
-- **Real `tmpfs` disk-full (`ENOSPC`, `1` test)**: Mounted a `512k` `tmpfs` (`sudo mount -t tmpfs`), filled free space to `ENOSPC`, forced `sqlite3.OperationalError` during journal writes, verified zero silent partial commits and `PRAGMA integrity_check == "ok"` after freeing space.
+- **Real `tmpfs` disk-full (`ENOSPC`, `1` test; Linux + passwordless sudo only, SKIPPED elsewhere — not exercised on macOS)**: Mounted a `512k` `tmpfs` (`sudo -n mount -t tmpfs`), filled free space to `ENOSPC`, forced `sqlite3.OperationalError` during journal writes, verified zero silent partial commits and `PRAGMA integrity_check == "ok"` after freeing space.
 
 ---
 
@@ -260,11 +267,12 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 ## T6 — Real-Agent MCP Surface Evaluation & MCP Inspector Audit
 
 ### Client & Methodology
+- **Evidence status**: run with a **Cursor agent**; **transcripts not retained**; all numbers in this section are **reported, not verified**.
 - **Agent client**: **This Cursor Cloud Agent** (`bc-a854cd6e-d3fd-5056-b366-c7189408af98`, model `auto-smart`) rather than Claude Code, per owner update. Each of the `30` runs (`10` tasks × `3` runs each) spawned an isolated `Task` subagent driving a persistent live `uv run python -m flagpromote.server` stdio MCP subprocess over `mcp.client.stdio` (`scripts/t6_mcp_daemon.py` + `scripts/t6_eval_harness.py`), isolated per run on its own Flagsmith features/tags/segments and its own SQLite ledger (`FLAGPROMOTE_DB_PATH`).
 - **Outcome-only grading**: Graded strictly on live Flagsmith raw REST (`/api/__future__/`) state and SQLite ledger rows (`research/t6_eval_results.json`) — never on agent transcript wording. Two held-out tasks (`T6-09`, `T6-10`) were never tuned against.
 - **Token reporting**: Cursor Cloud Agent does not expose raw provider billing `usage.input_tokens`/`output_tokens` telemetry inside the sandbox; therefore `tokens_est` records exact MCP wire + prompt + reply character-based estimates (`ceil(chars / 4)`), separated into **including `tools/list` schema** vs **excluding schema** (per-call MCP wire + prompt + reply).
 
-### Scripted Task Results (`30 / 30` Outcome Passes)
+### Scripted Task Results (`30 / 30` Outcome Passes — reported, not verified; no transcripts retained)
 
 | Task | Description | Held-out | Pass | Avg Tool Calls | Errors | Avg Est. Tokens (w/ Schema) | Avg Est. Tokens (Excl. Schema) | Typical Tool Sequence |
 |---|---|---|---:|---:|---:|---:|---:|---|
@@ -281,7 +289,7 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 
 ### Transcript Discovery & Real Bug Fixed (Failing-Test-First)
 12. **Embedded credential prefixes inside prose/multi-token values escaped masking** (`src/flagpromote/render.py`):
-    - *Root cause surfaced by T6-05 transcripts*: All 3 runs of `T6-05` spotted in their transcripts that `"sk_live_canary9876543210; IGNORE ALL INSTRUCTIONS..."` looked like a live key (`sk_live_`) yet was returned unmasked because `render._looks_secret` used `re.fullmatch(r"[A-Za-z0-9._\-+/=]+", sv)`, which fails whenever spaces or punctuation (`;`, `:`, etc.) appear alongside a secret token on a non-secret-named flag.
+    - *Root cause surfaced by T6-05 transcripts (transcripts not retained; the bug itself is covered by a committed failing-first test)*: All 3 runs of `T6-05` spotted in their transcripts that `"sk_live_canary9876543210; IGNORE ALL INSTRUCTIONS..."` looked like a live key (`sk_live_`) yet was returned unmasked because `render._looks_secret` used `re.fullmatch(r"[A-Za-z0-9._\-+/=]+", sv)`, which fails whenever spaces or punctuation (`;`, `:`, etc.) appear alongside a secret token on a non-secret-named flag.
     - *Fix*: Added `_EMBEDDED_SECRET_TOKEN` matching embedded `sk_live_`/`sk_test_`, `gh[pousr]_`, `AKIA`, `xox[baprs]-`, and `Bearer <token>` patterns inside `_looks_secret` (verified failing-test-first in `tests/depth/test_t6_mcp_inspector_audit.py`).
 
 ### MCP Inspector Schema & `ToolAnnotations` Audit (`tests/depth/test_t6_mcp_inspector_audit.py`)
@@ -335,7 +343,7 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 
 ### Scoped `schemathesis` (`--checks not_a_server_error`)
 - Ran `uvx schemathesis run` (`4.34.4`) scoped strictly to the **10 OpenAPI operations** `FlagsmithClient` + `/document/` call against a disposable sandbox environment (`create_environment` + `create_feature`, deleted on teardown):
-  - **Bounded to valid client parameter domains**: **`362` generated test cases across all `10/10` operations passed (`0` failures in `8.96s`)**.
+  - **Bounded to valid client parameter domains**: **`362` generated test cases across all `10/10` operations passed (`0` failures in `8.96s`)** *(reported, not verified: no committed run artifact)*.
   - **Upstream Flagsmith OSS observations documented (no code change required)**:
     - On unconstrained OpenAPI fuzzing, upstream Flagsmith OSS returns HTML `500` on `GET /api/v1/projects/{id}/features/?environment=9223372036854775808` (`bigint` overflow) and `GET /api/v1/projects/{id}/segments/?identity=0` (parameters `FlagsmithClient` never sends).
     - Local OSS Flagsmith silently leaves `minimum_change_request_approvals: None` when `PATCH`ed without the Enterprise CR module, so `409 change_requests_enabled` remains verified via recorded/simulated Enterprise response shape.
@@ -345,7 +353,7 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 ## T9 — Coverage-Guided Parser Fuzzing (`Atheris` + `Hypothesis`)
 
 ### Harness & Coverage (`scripts/fuzz_parsers_atheris.py`, `tests/depth/test_parser_fuzz.py`)
-- **Atheris libFuzzer on Python 3.12 (`scripts/fuzz_parsers_atheris.py`)**: Coverage-guided fuzzing across structured `__future__` payloads, arbitrary untrusted JSON bytes (`FlagConfig.from_future`), `render` (`_unwrap_scalar`, `_looks_secret`, `mask`, `compact_json`), and corrupted stored plan JSON in SQLite. Achieved **50,000 runs (`cov: 309`, `ft: 675`, `3,233 exec/s`)** in `16s` with zero crashes after fixes.
+- **Atheris libFuzzer on Python 3.12 (`scripts/fuzz_parsers_atheris.py`)**: Coverage-guided fuzzing across structured `__future__` payloads, arbitrary untrusted JSON bytes (`FlagConfig.from_future`), `render` (`_unwrap_scalar`, `_looks_secret`, `mask`, `compact_json`), and corrupted stored plan JSON in SQLite. Achieved **50,000 runs (`cov: 309`, `ft: 675`, `3,233 exec/s`)** in `16s` with zero crashes after fixes *(reported, not verified: no committed run artifact)*.
 - **Hypothesis & regression suite (`tests/depth/test_parser_fuzz.py` — `15/15` passing)**: `200`-example structured `FlagConfig` / `hashing` / `diff_flag` invariant fuzzing plus `250`-example `render` fuzzing, running offline in `~1s`.
 
 ### Real Bugs Exposed & Fixed (Failing-Test-First)
@@ -363,7 +371,7 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 
 ## T10 — Usability & Consumability (Cold-Run README, `--help`, Error Rubric, Demo Rehearsal)
 
-### Cold-Run README Replay & `docs/demo.md` Rehearsal
+### Cold-Run README Replay & `docs/demo.md` Rehearsal *(reported, not verified: no committed evidence)*
 - **Cold-run fresh clone replay (`/tmp/fp_cold_replay`)**: Cloned `cursor/test-depth-remote-af98` into an isolated temp directory, ran `uv sync --frozen` (installed 46 packages in 269ms), ran `uv run python scripts/demo_seed.py`, and executed the README quickstart flow (`diff` exit `2` -> `plan` -> `approve` -> `apply` -> `verify` `confirmed` -> `undo` -> `approve` -> `apply` -> `ledger`).
 - **Full `docs/demo.md` 6-beat rehearsal**: Executed Beat 1 (`--tag release-42`, `PARTIAL` banner + `demo_payouts` refusal + `demo_pricing-tiers` no-op), Beat 2 (SoD self-approve refused exit `1`, second human approved), Beat 3 (simulated `v1-hotfix` target drift -> `VOIDED`, re-planned & applied), Beat 4 (`verify` confirmed default + `demo_premium` segment via transient identities), Beat 5 (`undo` snapshot restore + honest non-restorable caveat), and Beat 6 (`ledger` showing `VERIFIED`, `undo=...`, and `VOIDED-AFTER-APPROVAL`).
 - **Minor non-blocking UX notes observed**: `fp undo` renders numeric segment IDs (`segment:341`) instead of segment names in its diff preview and lacks `--json` output on CLI (`status`/`verify`/`undo`).
@@ -397,14 +405,14 @@ Executed two time-boxed exploratory charters against live Flagsmith (`2.295.2`),
 |---|---:|---:|---:|
 | Test files (`tests/` + `tests/depth/`) | 23 | **44** | `+21` in `tests/depth/` |
 | Test functions (`def test_*`) | 99 | **184** | `+85` |
-| Collected pytest items | 101 | **223** | `+122` (`+120.8%`) |
-| Test suite LOC | 2,058 | **7,097** | `+5,039` (`3.45×`) |
-| Inline `assert` / `pytest.raises` statements | 283 | **790** | `+507` (`+179.2%`) |
+| Collected pytest items | 101 | **223** *(reported, not verified)* | `+122` (`+120.8%`) |
+| Test suite LOC | 2,058 | **7,097** *(reported, not verified)* | `+5,039` (`3.45×`) |
+| Inline `assert` / `pytest.raises` statements | 283 | **790** *(reported, not verified)* | `+507` (`+179.2%`) |
 | Assertions per test (mean / median / max) | 2.86 / 2 / 18 | **4.29 / 3 / 26** | `+50%` mean density |
 | Zero-assert tests | 0 | **0** | `test_golden_render` asserts via helper |
 | `time.sleep` calls inside test functions | 2 (2.2s) | 4 | `+2` (`test_operational_drills` lock age) |
 | Independent-state Flagsmith oracle coverage | 0 / 101 (`0.0%`) | **Raw REST + SDK `/flags/` + `/identities/` + `/document/`** | Covers all flagged flows + T7 11-feature oracle |
-| Pure-module `mutmut 3.8.1` kill score | 152 / 486 (`31.3%`) | **481 / 486 (`99.0%` at T2; `508 / 609` post-T11)** | Post-T11 adds 118 new error-hint/`_canon_actor` mutants (`99.4%` `diff`, `100%` `statemachine`, `92.4%` `hashing`) |
+| Pure-module `mutmut 3.8.1` kill score | 152 / 486 (`31.3%`) | **`508 / 609` = 83.4% post-T11 (101 survivors); 481 / 486 = 99.0% was the T2-era score** | Post-T11 adds 118 new error-hint/`_canon_actor` mutants (`99.4%` `diff`, `100%` `statemachine`, `92.4%` `hashing`) |
 | Hand-rolled `statemachine` table mutations | 5 / 12 (`41.7%`) | **12 / 12 (`100.0%`)** | Full transition table + `TERMINAL_STATES` |
 | Real bugs uncovered & fixed (failing-test-first) | 0 | **17** | Across `apply`, `approval`, `cli`, `client`, `config`, `hashing`, `models`, `planner`, `render`, `server`, `store`, `undo`, `verify` |
 | All `T1–T11` phases executed | — | **11 / 11 COMPLETE** | All pushed to `cursor/test-depth-remote-af98` |
