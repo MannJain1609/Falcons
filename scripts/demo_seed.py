@@ -63,25 +63,30 @@ def main() -> None:
     seg = c.create_segment(pid, f"{PREFIX}premium", rules=[{"type": "ALL", "rules": [], "conditions": [
         {"operator": "EQUAL", "property": "plan", "value": "premium"}]}])["id"]
 
-    # Write the TARGET first, then the SOURCE, so source is the more-recently-updated
-    # side — the normal promotion direction (no spurious "target newer" hotfix warning).
+    # Target = the "old" production state, source = the "new" staging state to promote.
+    # NB: the flow-14 "target updated more recently (possible hotfix)" warning currently
+    # fires on every changing flag regardless of write order — the __future__ write path
+    # does not bump the feature-state updated_at the planner reads, so recency is just
+    # feature-creation jitter (source env created microseconds before target). Known
+    # limitation; see MEMORY (flagpromote-flow14-recency-bug). It is informational only
+    # and never blocks a promotion.
 
-    # headline: value differs + a segment override only the source has
-    f1 = c.create_feature(pid, f"{PREFIX}checkout-v2", tags=[rel])["id"]
+    f1 = c.create_feature(pid, f"{PREFIX}checkout-v2", tags=[rel])["id"]   # value + segment override
+    f2 = c.create_feature(pid, f"{PREFIX}banner-copy", tags=[rel])["id"]   # plain value promote
+    f3 = c.create_feature(pid, f"{PREFIX}pricing-tiers", tags=[rel])["id"] # identical -> no-op
+    f4 = c.create_feature(pid, f"{PREFIX}payouts", tags=[rel, ks])["id"]   # kill-switch -> excluded
+
+    # targets (old production)
     _set(c, tgt, f1, enabled=False, value="v1-flow")
+    _set(c, tgt, f2, enabled=False, value="Coming soon")
+    _set(c, tgt, f3, enabled=True, value="standard")
+    _set(c, tgt, f4, enabled=False, value="disabled")
+
+    # sources (new staging — what we promote)
     _set(c, src, f1, enabled=True, value="v2-flow", overrides=[
         {"segment": {"id": seg}, "priority": 1, "enabled": True, "value": {"type": "string", "value": "v2-premium"}}])
-
-    f2 = c.create_feature(pid, f"{PREFIX}banner-copy", tags=[rel])["id"]
-    _set(c, tgt, f2, enabled=False, value="Coming soon")
     _set(c, src, f2, enabled=True, value="Black Friday is live")
-
-    f3 = c.create_feature(pid, f"{PREFIX}pricing-tiers", tags=[rel])["id"]
-    _set(c, tgt, f3, enabled=True, value="standard")
-    _set(c, src, f3, enabled=True, value="standard")   # identical -> no-op
-
-    f4 = c.create_feature(pid, f"{PREFIX}payouts", tags=[rel, ks])["id"]
-    _set(c, tgt, f4, enabled=False, value="disabled")  # kill-switch tagged -> excluded
+    _set(c, src, f3, enabled=True, value="standard")   # identical to target -> no-op
     _set(c, src, f4, enabled=True, value="enabled")
 
     print("done. demo flags tagged 'release-42':")

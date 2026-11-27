@@ -118,6 +118,7 @@ Credentials live only in a git-ignored `.env` (see `.env.example` for the shape)
 - Built and verified against **local OSS Flagsmith**; the org-admin token on OSS cannot create projects, so live tests seed throwaway namespaced features in the existing project.
 - Undo restores configuration only — it cannot recall audit-log rows, already-fired webhooks, or evaluations already served.
 - There is a documented sub-millisecond window between a flag's pre-write re-read and its PATCH (Flagsmith exposes no ETag); the per-flag re-read narrows but cannot eliminate it.
+- The flow-14 "target updated more recently (possible hotfix)" note is **informational and currently over-eager**: the `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to feature-creation order and the note can fire on every changing flag. It never blocks a promotion — drift safety is enforced by the both-sides content hash (flow 8), not by this timestamp.
 
 ## Team
 
