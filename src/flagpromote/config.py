@@ -44,6 +44,8 @@ class Settings:
     db_path: str = str(REPO_ROOT / "flagpromote.db")
     plan_ttl_hours: int = 24
     batch_cap: int = 50
+    # a lock whose heartbeat is younger than this is "fresh" and needs --force to break (flow 27)
+    lock_stale_seconds: int = 60
 
     def approvers_for(self, target_env_id: int) -> tuple[str, ...]:
         """Approver allowlist scoped to a target environment (flow 6)."""

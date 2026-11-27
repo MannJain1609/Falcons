@@ -106,13 +106,22 @@ def verify(plan_id: str) -> dict:
 
 
 @mcp.tool()
-def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None) -> dict:
-    """List plans (the Flag Promote audit ledger), optionally filtered by env or requester."""
+def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
+           actor: Optional[str] = None, tag: Optional[str] = None,
+           since: Optional[str] = None, until: Optional[str] = None) -> dict:
+    """Query the Flag Promote audit ledger by env / requester / actor / tag / date range.
+
+    Each row carries plan hash, binding approver, linked undo plan, retry count and any
+    voided-after-approval event (flow 21)."""
     with open_runtime() as rt:
-        rows = rt.store.ledger(target_env_id=target_env_id, requester=requester)
+        rows = rt.store.ledger(target_env_id=target_env_id, requester=requester,
+                               actor=actor, tag=tag, since=since, until=until)
         return {"count": len(rows), "plans": [
             {"plan_id": r["id"], "state": r["state"], "kind": r["kind"],
              "requester": r["requester"], "target_env_id": r["target_env_id"],
+             "plan_hash": r["plan_hash"], "approver": r["approver"],
+             "undo_plan_id": r["undo_plan_id"], "scope_tag": r["scope_tag"],
+             "retries": r["retries"], "voided_after_approval": r["voided_approval"],
              "created_at": r["created_at"]} for r in rows]}
 
 

@@ -218,6 +218,13 @@ class Store:
         self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
         self._c.commit()
 
+    def lock_age_seconds(self, target_env_id: int) -> float | None:
+        """Seconds since the held lock last heartbeat, or None if no lock is held (flow 27)."""
+        lk = self.get_lock(target_env_id)
+        if not lk:
+            return None
+        return (self.clock() - datetime.fromisoformat(lk["heartbeat_at"])).total_seconds()
+
     # -- ledger ------------------------------------------------------------
     def ledger(self, *, target_env_id: int | None = None, requester: str | None = None,
                actor: str | None = None, tag: str | None = None,

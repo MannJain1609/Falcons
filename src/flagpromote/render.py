@@ -56,6 +56,7 @@ def plan_to_dict(res: PlanResult, *, reveal: bool = False) -> dict[str, Any]:
         "plan_id": res.plan_id,
         "plan_hash": res.plan_hash,
         "can_write_target": res.can_write_target,
+        "partial": partial_banner(res),
         "message": res.message,
         "changes": [diff_to_dict(d, reveal=reveal) for d in res.diffs],
         "noops": res.noops,
@@ -100,10 +101,21 @@ def diff_to_text(fd: FlagDiff, *, reveal: bool = False) -> str:
     return "\n".join(lines)
 
 
+def partial_banner(res: PlanResult) -> str | None:
+    """Flow 34: when some in-scope flags were excluded, say so loudly and up front —
+    safety checks still ran on the included ones."""
+    if res.refusals and res.diffs:
+        return f"PARTIAL: {len(res.refusals)} excluded, {len(res.diffs)} included"
+    return None
+
+
 def plan_to_text(res: PlanResult, *, reveal: bool = False) -> str:
     out: list[str] = []
     if res.plan_id:
         out.append(f"plan {res.plan_id}  (hash {res.plan_hash[:12]})")
+    banner = partial_banner(res)
+    if banner:
+        out.append(banner)
     out.append(f"can write target: {'yes' if res.can_write_target else 'NO'}")
     for d in res.diffs:
         out.append(diff_to_text(d, reveal=reveal))

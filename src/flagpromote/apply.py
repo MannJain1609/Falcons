@@ -41,6 +41,42 @@ def _cfg(fid: int, name: str, raw: dict) -> FlagConfig:
     return FlagConfig.from_future(fid, name, raw)
 
 
+def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
+                is_undo: bool, it: dict, desired_raw: dict, snapshots: dict) -> tuple[str, str]:
+    """Flow 35: re-read a flag immediately before writing it; refuse to clobber a
+    concurrent change. Then write it atomically (PATCH promote / PUT restore).
+    Returns ('applied'|'drift'|'error', detail) and journals the outcome."""
+    fid, name = it["feature_id"], it["feature_name"]
+    pre = snapshots.get(fid)
+    if pre is not None:
+        live_now = client.get_flag_raw(target_key, fid)
+        if flag_fingerprint(_cfg(fid, name, live_now)) != flag_fingerprint(_cfg(fid, name, pre)):
+            store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
+                              detail=f"{name} changed during apply window; halting")
+            return "drift", name
+    try:
+        if is_undo:
+            client.put_flag(target_key, fid, desired_raw)   # full restore
+        else:
+            client.patch_flag(target_key, fid, desired_raw)  # atomic promote
+    except FlagsmithError as e:
+        store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
+        return "error", f"{name}: {e}"
+    store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+    return "applied", name
+
+
+def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
+    """A successful undo flips its parent to UNDONE (best-effort; only if legal)."""
+    if plan["kind"] == "undo" and plan["parent_plan_id"]:
+        parent = store.get_plan(plan["parent_plan_id"])
+        if parent is not None:
+            pstate = PlanState(parent["state"])
+            if can(pstate, "undone"):
+                store.set_state(parent["id"], next_state(pstate, "undone").value)
+                store.add_journal(parent["id"], "UNDONE", detail=f"restored by undo plan {plan_id}")
+
+
 def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
     plan = store.get_plan(plan_id)
     if plan is None:
@@ -121,35 +157,18 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
 
         applied: list[str] = []
         for it, desired_raw in write_set:
-            fid, name = it["feature_id"], it["feature_name"]
-
-            # flow 35: re-read this flag right before writing; it must still match
-            # the pre-apply snapshot or we refuse to clobber a concurrent change.
-            pre = snapshots.get(fid)
-            if pre is not None:
-                live_now = client.get_flag_raw(target_key, fid)
-                if flag_fingerprint(_cfg(fid, name, live_now)) != flag_fingerprint(_cfg(fid, name, pre)):
-                    store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
-                                      detail=f"{name} changed during apply window; halting")
-                    store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
-                    return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value,
-                                       applied=applied, failed=name,
-                                       message=f"halted: {name} changed during apply; {len(applied)} flag(s) already applied")
-
-            try:
-                if is_undo:
-                    client.put_flag(target_key, fid, desired_raw)   # full restore
-                else:
-                    client.patch_flag(target_key, fid, desired_raw)  # atomic promote
-            except FlagsmithError as e:
-                store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
-                store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
-                return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value,
-                                   applied=applied, failed=name,
-                                   message=f"halted on {name}: {e}; {len(applied)} flag(s) already applied")
-
-            applied.append(name)
-            store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+            outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
+                                          it, desired_raw, snapshots)
+            if outcome == "applied":
+                applied.append(detail)
+                continue
+            # drift or error: halt, leaving earlier flags applied (flows 18, 35)
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            failed = detail.split(":", 1)[0] if outcome == "error" else detail
+            how = "changed during apply" if outcome == "drift" else detail
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value,
+                               applied=applied, failed=failed,
+                               message=f"halted: {how}; {len(applied)} flag(s) already applied")
 
         for name in already_desired:
             store.add_journal(plan_id, "FLAG_NOOP", detail=f"{name}: already in desired state")
@@ -157,18 +176,91 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         store.set_state(plan_id, next_state(PlanState.APPLYING, "applied").value)
         store.add_journal(plan_id, "APPLY_DONE",
                           detail=f"{len(applied)} applied, {len(already_desired)} already desired")
-
-        # a successful undo flips its parent to UNDONE (best-effort; only if legal)
-        if is_undo and plan["parent_plan_id"]:
-            parent = store.get_plan(plan["parent_plan_id"])
-            if parent is not None:
-                pstate = PlanState(parent["state"])
-                if can(pstate, "undone"):
-                    store.set_state(parent["id"], next_state(pstate, "undone").value)
-                    store.add_journal(parent["id"], "UNDONE", detail=f"restored by undo plan {plan_id}")
+        _flip_parent_if_undone(store, plan, plan_id)
 
         return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value,
                            applied=applied, noop=already_desired)
+    finally:
+        store.release_lock(target_env_id)
+
+
+def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
+    """Flow 24: recover a plan stuck APPLYING (process crashed between a PATCH and its
+    journal row). For each not-yet-journalled flag we re-read the target:
+      * equal to the intended config  -> it was written before the crash; mark applied;
+      * equal to the pre-apply snapshot -> never written; re-check its hash and write it;
+      * different from both             -> ambiguous change; stop (fail closed);
+      * unreadable                      -> stop.
+    """
+    plan = store.get_plan(plan_id)
+    if plan is None:
+        raise ApplyError(f"plan {plan_id} not found")
+    cur = PlanState(plan["state"])
+    if cur in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
+        applied = [j["detail"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"]
+        return ApplyResult(plan_id=plan_id, state=cur.value, applied=applied,
+                           idempotent=True, message="plan already applied")
+    if cur != PlanState.APPLYING:
+        raise ApplyError(f"resume only recovers a plan stuck APPLYING (state is {cur.value})")
+
+    is_undo = plan["kind"] == "undo"
+    target_env_id = plan["target_env_id"]
+    target_key = plan["target_env_key"]
+
+    if not store.acquire_lock(target_env_id, holder=actor, plan_id=plan_id):
+        held = store.get_lock(target_env_id)
+        raise ApplyError(f"target env {target_env_id} is locked by apply of plan "
+                         f"{held['plan_id']} (holder {held['holder']}); try again later")
+    try:
+        items = [i for i in store.items(plan_id) if i["action"] != "refused"]
+        snapshots = store.snapshots(plan_id)
+        done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
+
+        applied: list[str] = []
+        pending: list[tuple[dict, dict]] = []
+        for it in items:
+            fid, name = it["feature_id"], it["feature_name"]
+            desired_raw = _json(it["after_json"])
+            desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+            if fid in done:
+                applied.append(name)
+                continue
+            try:
+                live_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+            except FlagsmithError as e:
+                store.add_journal(plan_id, "RESUME_STOP", feature_id=fid, detail=f"{name}: unreadable ({e})")
+                store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+                return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
+                                   failed=name, message=f"resume halted: {name} unreadable; stop")
+            if live_fp == desired_fp:
+                store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+                applied.append(name)
+            elif (pre := snapshots.get(fid)) is not None and live_fp == flag_fingerprint(_cfg(fid, name, pre)):
+                pending.append((it, desired_raw))
+            else:
+                store.add_journal(plan_id, "RESUME_STOP", feature_id=fid,
+                                  detail=f"{name}: diverged from both intended and snapshot; stop")
+                store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+                return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
+                                   failed=name, message=f"resume halted: {name} changed unexpectedly; stop")
+
+        store.add_journal(plan_id, "RESUME", detail=f"by {actor}; recovered {len(applied)}, {len(pending)} to write")
+        for it, desired_raw in pending:
+            outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
+                                          it, desired_raw, snapshots)
+            if outcome == "applied":
+                applied.append(detail)
+                continue
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            failed = detail.split(":", 1)[0] if outcome == "error" else detail
+            how = "changed during apply" if outcome == "drift" else detail
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
+                               failed=failed, message=f"resume halted: {how}; {len(applied)} applied")
+
+        store.set_state(plan_id, next_state(PlanState.APPLYING, "applied").value)
+        store.add_journal(plan_id, "APPLY_DONE", detail=f"resumed; {len(applied)} applied")
+        _flip_parent_if_undone(store, plan, plan_id)
+        return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=applied)
     finally:
         store.release_lock(target_env_id)
 

@@ -159,6 +159,54 @@ def apply(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
 
 
 @app.command()
+def resume(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
+    """Recover a plan left stuck APPLYING by a crash (re-reads each flag; flow 24)."""
+    with open_runtime() as rt:
+        try:
+            res = apply_mod.resume_plan(rt.client, rt.store, plan_id, actor=actor)
+        except apply_mod.ApplyError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {res.state}")
+        if res.applied:
+            typer.echo(f"  applied: {', '.join(res.applied)}")
+        if res.message:
+            typer.echo(f"  {res.message}")
+        raise typer.Exit(0 if res.state == "APPLIED" else 1)
+
+
+@app.command()
+def unlock(target_env: int = typer.Argument(..., help="target env id whose lock to break"),
+           force: bool = typer.Option(False, "--force", help="break even a fresh-heartbeat lock"),
+           yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed confirm")) -> None:
+    """Break a stuck apply lock after showing holder, age and last journal row (flow 27)."""
+    with open_runtime() as rt:
+        lk = rt.store.get_lock(target_env)
+        if not lk:
+            typer.echo(f"no lock held on env {target_env}"); raise typer.Exit(0)
+        age = rt.store.lock_age_seconds(target_env) or 0.0
+        typer.echo(f"lock on env {target_env}: holder={lk['holder']} plan={lk['plan_id']} age={age:.0f}s")
+        if lk["plan_id"]:
+            jr = rt.store.journal(lk["plan_id"])
+            if jr:
+                typer.echo(f"  last journal: {jr[-1]['status']} {jr[-1].get('detail') or ''}")
+        if age < rt.settings.lock_stale_seconds and not force:
+            typer.echo(f"heartbeat is fresh (<{rt.settings.lock_stale_seconds}s); an apply may still be "
+                       "running — use --force to break it anyway", err=True)
+            raise typer.Exit(1)
+        if not yes:
+            try:
+                if typer.prompt("type 'unlock' to confirm").strip() != "unlock":
+                    typer.echo("aborted", err=True); raise typer.Exit(1)
+            except typer.Abort:
+                typer.echo("aborted", err=True); raise typer.Exit(1)
+        rt.store.release_lock(target_env)
+        if lk["plan_id"]:
+            rt.store.add_journal(lk["plan_id"], "LOCK_BROKEN",
+                                 detail=f"env {target_env} unlocked by operator (age {age:.0f}s)")
+        typer.echo(f"unlocked env {target_env}")
+
+
+@app.command()
 def verify(plan_id: str) -> None:
     """Verify an applied plan structurally and behaviourally."""
     with open_runtime() as rt:
