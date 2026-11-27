@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 UTC = timezone.utc
+BUSY_TIMEOUT_S = 30.0
 
 
 def _now() -> datetime:
@@ -86,8 +87,14 @@ class Store:
     def __init__(self, db_path: str, clock: Callable[[], datetime] = _now):
         self.db_path = db_path
         self.clock = clock
-        self._c = sqlite3.connect(db_path)
+        # Several processes share one DB (CLI approvers, MCP server, apply). Wait for a
+        # concurrent writer instead of failing with "database is locked", and use WAL so
+        # readers never block the writer.
+        self._c = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_S)
         self._c.row_factory = sqlite3.Row
+        self._c.execute(f"PRAGMA busy_timeout={int(BUSY_TIMEOUT_S * 1000)}")
+        if db_path != ":memory:":
+            self._c.execute("PRAGMA journal_mode=WAL")
         self._c.executescript(SCHEMA)
         self._migrate()
         self._c.commit()
@@ -206,14 +213,12 @@ class Store:
 
     # -- locks -------------------------------------------------------------
     def acquire_lock(self, target_env_id: int, holder: str, plan_id: str) -> bool:
-        existing = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
-        if existing:
-            return False
-        self._c.execute(
-            "INSERT INTO locks (target_env_id, holder, plan_id, heartbeat_at) VALUES (?,?,?,?)",
+        # atomic test-and-set: the PRIMARY KEY decides the race, never a check-then-insert
+        cur = self._c.execute(
+            "INSERT OR IGNORE INTO locks (target_env_id, holder, plan_id, heartbeat_at) VALUES (?,?,?,?)",
             (target_env_id, holder, plan_id, self.clock().isoformat()))
         self._c.commit()
-        return True
+        return cur.rowcount == 1
 
     def get_lock(self, target_env_id: int) -> dict[str, Any] | None:
         row = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
