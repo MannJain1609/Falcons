@@ -1,0 +1,9 @@
+plan <PLAN_ID>  (hash <HASH12>)
+PARTIAL: 1 excluded, 1 included
+can write target: yes
+  ● batch_chg
+      ~ enabled: False  →  True
+      ~ value: integer:'10'  →  integer:'42'
+  ⊘ kill_me: REFUSED — kill-switch / do-not-promote tagged (pass --include to override)
+  = 1 flag(s) identical (no change): batch_same
+summary: 1 changing · 1 no-op · 1 refused

@@ -1,0 +1,17 @@
+{
+  "can_write_target": true,
+  "changes": [],
+  "plan_hash": "<HASH64>",
+  "plan_id": null,
+  "refusals": [
+    {
+      "feature": "mv_exp",
+      "reason": "multivariate option sets differ between environments (source=[1, 2], target=[1, 9]); promotion blocked"
+    }
+  ],
+  "summary": {
+    "changing": 0,
+    "noop": 0,
+    "refused": 1
+  }
+}

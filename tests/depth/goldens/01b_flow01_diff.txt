@@ -1,0 +1,8 @@
+can write target: yes
+  ● checkout_v2
+      ~ enabled: False  →  True
+      ~ value: string:'v1'  →  string:'v2'
+      ~ segment:vip: {'priority': 1, 'enabled': False, 'value': "string:'vip-off'", 'variants': None}  →  {'priority': 1, 'enabled': True, 'value': "string:'vip-on'", 'variants': None}
+      ＋ segment:beta: None  →  {'priority': 2, 'enabled': True, 'value': "string:'beta-on'", 'variants': None}
+  ⚠ target was updated more recently than source for 1 flag(s) (checkout_v2): possible hotfix; review direction before applying — never silently overwritten
+summary: 1 changing · 0 no-op · 0 refused

@@ -288,6 +288,32 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 - **`npx @modelcontextprotocol/inspector --cli --config .mcp.json --server flag-promote --method tools/list --strict`**: Exited **`0`** with zero portability errors across all 9 tools (`health`, `diff`, `plan`, `plan_status`, `apply`, `withdraw`, `undo`, `verify`, `ledger`), plus `tools/call --tool-name health` smoke round-trip verified.
 - **Annotation note**: `withdraw` carries `idempotentHint: true` in `server.py:153` yet returns `isError=true` (`"cannot withdraw a plan in state WITHDRAWN"`) if re-invoked rather than returning an idempotent success envelope like `apply` and `verify` (side-effect-free on retry, though `isError` on retry is worth tightening if clients treat `idempotentHint: true` as retry-safe without error).
 
+---
+
+## T7 — Golden Files, Differential Oracle vs Flagsmith Document, & Expanded CLI-vs-MCP Parity
+
+### Golden Output Snapshots (`tests/depth/test_golden_render.py` + `tests/depth/goldens/`)
+- **8 canonical snapshot pairs (`.txt` + `.json`)** covering `plan_to_text`, `plan_to_dict`, and `diff_to_text` across 6 scenarios:
+  - `01_flow01_plan` & `01b_flow01_diff`: Flow 01 change + segment update + segment add + newer-target hotfix warning (`diff_to_text` vs `plan_to_text` format parity also asserted directly).
+  - `02_tag_batch_partial`: Partial tag batch (`changing`, `no-op`, `do-not-promote` kill-switch refusal).
+  - `03_noop_identical`: Zero-change `No changes` / `plan_id=null` envelope.
+  - `04_mv_mismatch_blocked`: Multivariate option-set mismatch blocked across environments.
+  - `05_masked_secret` & `05b_revealed_secret`: Masked (`(sensitive value) #<HASH8>`) vs explicit `reveal_secrets=True` output (including T6 Bug #12 embedded `sk_live_` token in prose and `ghp_` segment override).
+  - `06_undo_and_prune`: Destructive `--prune` segment removal + undo/prune non-restorable caveat footer.
+- Gated cleanly behind `UPDATE_GOLDENS=1`; `tests/depth/test_golden_render.py` (`2/2` passing) runs offline in ~0.1s.
+
+### Differential Oracle vs Flagsmith Environment Document (`tests/depth/test_differential_oracle.py`)
+- Built an independent raw-HTTP oracle directly querying Flagsmith's `/api/v1/environments/{env_key}/document/` endpoint (Edge/SDK runtime document format, whose structure stores environment defaults under `doc["feature_states"]` and segment overrides inverted under `doc["project"]["segments"][i]["feature_states"]`, completely independent of `/api/__future__/project-environment-configurations/` used by `FlagsmithClient`).
+- Cross-checked `build_plan(..., persist=False)` across **11 varied/randomized features** (`integer`, `boolean`, `string`, `None` vs non-`None`, multivariate weights, segment overrides added/changed/unchanged/pruned, `pipeline:` overrides, prompt injection strings, `do-not-promote`, and `running-experiment`) for both `prune=False` and `prune=True`. Exact agreement on action (`change`/`noop`/`refuse`), field diffs, segment override add/change/remove sets, `refused_reason`, and `content_hash` (`1/1` passing).
+
+### Expanded CLI-vs-MCP Parity (`tests/depth/test_cli_mcp_parity.py` — `3/3` passing)
+- Extended parity checks beyond `diff`/`plan`/`apply`/`verify`/`undo`/`withdraw`/`ledger` to cover:
+  - `fp status <id>` vs MCP `plan_status(include_journal=True)` across `WITHDRAWN`, `APPLIED`, and journal entries.
+  - Source drift and target drift -> `VOIDED` state and diagnostic message parity across `fp apply` and MCP `apply`.
+  - Kill-switch override `--include` parity and Flow 28 active-plan clash error parity (both citing the blocking `plan_id`).
+  - `undo` error parity on unapplied plans (`PLANNED`) and `ledger` `--tag` + `--requester` + `--target-env` filter parity.
+
+
 
 
 

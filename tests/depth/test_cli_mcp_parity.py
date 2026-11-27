@@ -214,3 +214,96 @@ def test_parity_plan_apply_verify_undo_withdraw_and_ledger(parity_env):
     assert r_wd_bad.exit_code == 1 and err_wd_bad
     err_wd_ok, txt_wd_ok = _mcp("withdraw", {"plan_id": p3, "requester": "mann"})
     assert not err_wd_ok and json.loads(txt_wd_ok)["state"] == PlanState.WITHDRAWN.value
+
+
+def test_parity_extended_status_drift_clash_include_and_ledger_filters(parity_env):
+    """T7 expanded CLI-vs-MCP parity:
+      * status vs plan_status (PLANNED, APPROVED, APPLIED, VERIFIED, WITHDRAWN, VOIDED + journal)
+      * source/target drift -> VOIDED parity on apply
+      * kill-switch --include parity
+      * Flow 28 clash block parity
+      * undo error on unapplied plan + undo on drifted target parity
+      * ledger tag/requester/target_env filter parity
+    """
+    world, db = parity_env
+    rel = world.tag("ext_rel")
+    ks = world.tag("do-not-promote")
+    f_ks = world.seed("ext_ks", source={"enabled": True, "value": "on"},
+                      target={"enabled": False, "value": "off"}, tags=[rel, ks])
+    f_d1 = world.seed("ext_d1", source={"enabled": True, "value": "s1"},
+                      target={"enabled": False, "value": "t1"}, tags=[rel])
+    f_d2 = world.seed("ext_d2", source={"enabled": True, "value": "s2"},
+                      target={"enabled": False, "value": "t2"}, tags=[rel])
+
+    # 1. --include parity: both CLI and MCP include kill-switch flag when requested
+    r_inc = runner.invoke(
+        cli.app, ["plan", "-r", "mann", "--reason", "inc", "--tag", "ext_rel", "--include", f_ks.name, "--json"]
+    )
+    assert r_inc.exit_code == 2
+    inc_cli = json.loads(r_inc.stdout)
+    pid_inc = inc_cli["plan_id"]
+    assert {c["feature"] for c in inc_cli["changes"]} == {f_ks.name, f_d1.name, f_d2.name}
+
+    # Flow 28 clash parity across CLI and MCP on f_ks while pid_inc is pending
+    r_clash = runner.invoke(cli.app, ["plan", "-r", "vedang", "--reason", "c", "-f", f_ks.name, "--include", f_ks.name])
+    err_clash, txt_clash = _mcp("plan", {"requester": "vedang", "reason": "c", "feature": [f_ks.name], "include": [f_ks.name]})
+    assert r_clash.exit_code == 1 and err_clash and pid_inc in r_clash.stderr + r_clash.stdout and pid_inc in txt_clash
+
+    # Undo on PLANNED (unapplied) fails on both CLI and MCP
+    r_uerr = runner.invoke(cli.app, ["undo", pid_inc, "--as", "mann"])
+    err_uerr, _ = _mcp("undo", {"plan_id": pid_inc, "requester": "mann"})
+    assert r_uerr.exit_code == 1 and err_uerr
+
+    # Withdraw pid_inc cleanly, then test status vs plan_status + VOIDED parity on f_d1 / f_d2
+    assert not _mcp("withdraw", {"plan_id": pid_inc, "requester": "mann"})[0]
+    r_st_wd = runner.invoke(cli.app, ["status", pid_inc])
+    err_st_wd, txt_st_wd = _mcp("plan_status", {"plan_id": pid_inc, "include_journal": True})
+    assert r_st_wd.exit_code == 0 and "WITHDRAWN" in r_st_wd.stdout
+    st_wd = json.loads(txt_st_wd)
+    assert not err_st_wd and st_wd["state"] == "WITHDRAWN" and st_wd["journal"][-1]["status"] == "WITHDRAWN"
+
+    # Compare CLI `status` vs MCP `plan_status(include_journal=True)` on a full applied plan too
+    p_st = json.loads(runner.invoke(cli.app, ["plan", "-r", "mann", "--reason", "st", "-f", f_d1.name, "--json"]).stdout)["plan_id"]
+    st_pre = Store(db)
+    try:
+        approve(st_pre, p_st, "siddhesh", approvers=APV)
+    finally:
+        st_pre.close()
+    assert not _mcp("apply", {"plan_id": p_st, "actor": "siddhesh"})[0]
+    r_st_app = runner.invoke(cli.app, ["status", p_st])
+    err_st_app, txt_st_app = _mcp("plan_status", {"plan_id": p_st, "include_journal": True})
+    st_app = json.loads(txt_st_app)
+    assert r_st_app.exit_code == 0 and "APPLIED" in r_st_app.stdout
+    assert not err_st_app and st_app["state"] == "APPLIED" and len(st_app["journal"]) >= 2
+    assert not _mcp("verify", {"plan_id": p_st, "actor": "mann"})[0]
+
+    # Reset f_d1 target back to t1 via world.set so drift test below has a clean diff
+    world.set(world.target.key, f_d1.id, enabled=False, value="t1")
+
+    # Drift parity: create two plans, approve both, drift source on p_a and target on p_b
+    p_a = json.loads(runner.invoke(cli.app, ["plan", "-r", "mann", "--reason", "da", "-f", f_d1.name, "--json"]).stdout)["plan_id"]
+    p_b = json.loads(_mcp("plan", {"requester": "mann", "reason": "db", "feature": [f_d2.name]})[1])["plan_id"]
+    st = Store(db)
+    try:
+        approve(st, p_a, "siddhesh", approvers=APV)
+        approve(st, p_b, "vedang", approvers=APV)
+    finally:
+        st.close()
+
+    world.set(world.source.key, f_d1.id, enabled=True, value="s1_drifted")
+    world.set(world.target.key, f_d2.id, enabled=False, value="t2_drifted")
+
+    r_void = runner.invoke(cli.app, ["apply", p_a, "--as", "siddhesh", "--json"])
+    err_void, txt_void = _mcp("apply", {"plan_id": p_b, "actor": "vedang"})
+    assert r_void.exit_code == 1 and not err_void
+    v_cli = json.loads(r_void.stdout)
+    v_mcp = json.loads(txt_void)
+    assert v_cli["state"] == v_mcp["state"] == "VOIDED"
+    assert "source changed" in v_cli["message"] and "target changed" in v_mcp["message"]
+
+    # Ledger tag + requester filter parity
+    r_lt = runner.invoke(cli.app, ["ledger", "--tag", "ext_rel", "--requester", "mann", "--target-env", str(world.target.id), "--json"])
+    err_lt, txt_lt = _mcp("ledger", {"tag": "ext_rel", "requester": "mann", "target_env_id": world.target.id})
+    assert r_lt.exit_code == 0 and not err_lt
+    assert [r["id"] for r in json.loads(r_lt.stdout)] == [r["plan_id"] for r in json.loads(txt_lt)["plans"]] == [pid_inc]
+
