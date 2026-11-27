@@ -34,11 +34,21 @@ def _safe(value: Any) -> Any:
     return value
 
 
+def _inner(rendered: Any) -> Any:
+    """The raw value inside a rendered "type:'value'" string (the secret heuristic must
+    judge the value itself, not its repr)."""
+    if isinstance(rendered, str) and ":" in rendered:
+        return rendered.split(":", 1)[-1].strip("'")
+    return rendered
+
+
 def aspect_to_dict(c: AspectChange, *, feature: str, reveal: bool) -> dict[str, Any]:
     before, after = c.before, c.after
-    if not reveal and c.aspect == "value" and _looks_secret(feature, after):
+    if not reveal and c.aspect == "value" and (_looks_secret(feature, _inner(before))
+                                               or _looks_secret(feature, _inner(after))):
+        # either side secret-looking masks both (an undo diff carries the secret in `before`)
         before = mask(before) if before not in (None, "∅") else before
-        after = mask(after)
+        after = mask(after) if after not in (None, "∅") else after
     elif not reveal and c.aspect.startswith("segment:"):
         before, after = _mask_override(before, feature), _mask_override(after, feature)
     out = {"aspect": c.aspect, "kind": c.kind, "before": before, "after": after}
