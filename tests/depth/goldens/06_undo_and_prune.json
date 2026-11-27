@@ -1,0 +1,31 @@
+{
+  "can_write_target": true,
+  "changes": [
+    {
+      "changes": [
+        {
+          "after": null,
+          "aspect": "segment:legacy",
+          "before": {
+            "enabled": true,
+            "priority": 1,
+            "value": "string:'only_tgt'",
+            "variants": null
+          },
+          "kind": "-",
+          "note": "removed by --prune"
+        }
+      ],
+      "feature": "pruned_flag",
+      "feature_id": 106
+    }
+  ],
+  "message": "Cannot restore: Flagsmith audit-log rows, webhooks already fired, and evaluations already served.",
+  "plan_hash": "<HASH64>",
+  "plan_id": "<PLAN_ID>",
+  "summary": {
+    "changing": 1,
+    "noop": 0,
+    "refused": 0
+  }
+}

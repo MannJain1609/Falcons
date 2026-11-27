@@ -1,0 +1,15 @@
+{
+  "can_write_target": true,
+  "changes": [],
+  "message": "No changes",
+  "noops": [
+    "steady_flag"
+  ],
+  "plan_hash": "<HASH64>",
+  "plan_id": null,
+  "summary": {
+    "changing": 0,
+    "noop": 1,
+    "refused": 0
+  }
+}

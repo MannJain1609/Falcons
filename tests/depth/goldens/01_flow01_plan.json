@@ -1,0 +1,65 @@
+{
+  "can_write_target": true,
+  "changes": [
+    {
+      "changes": [
+        {
+          "after": true,
+          "aspect": "enabled",
+          "before": false,
+          "kind": "~"
+        },
+        {
+          "after": "string:'v2'",
+          "aspect": "value",
+          "before": "string:'v1'",
+          "kind": "~"
+        },
+        {
+          "after": {
+            "enabled": true,
+            "priority": 1,
+            "value": "string:'vip-on'",
+            "variants": null
+          },
+          "aspect": "segment:vip",
+          "before": {
+            "enabled": false,
+            "priority": 1,
+            "value": "string:'vip-off'",
+            "variants": null
+          },
+          "kind": "~"
+        },
+        {
+          "after": {
+            "enabled": true,
+            "priority": 2,
+            "value": "string:'beta-on'",
+            "variants": null
+          },
+          "aspect": "segment:beta",
+          "before": null,
+          "kind": "+"
+        }
+      ],
+      "feature": "checkout_v2",
+      "feature_id": 101
+    }
+  ],
+  "plan_hash": "<HASH64>",
+  "plan_id": "<PLAN_ID>",
+  "summary": {
+    "changing": 1,
+    "noop": 0,
+    "refused": 0
+  },
+  "warnings": {
+    "target_newer": {
+      "flags": [
+        "checkout_v2"
+      ],
+      "text": "target was updated more recently than source (possible hotfix); review direction before applying — never silently overwritten"
+    }
+  }
+}

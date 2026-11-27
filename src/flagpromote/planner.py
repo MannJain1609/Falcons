@@ -11,7 +11,7 @@ from typing import Any
 from .client import FlagsmithClient
 from .diff import diff_flag
 from .hashing import plan_hash
-from .models import FlagConfig, FlagDiff, SegmentOverride
+from .models import FlagConfig, FlagDiff, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .store import Store
 
 
@@ -53,23 +53,12 @@ def _rules_map(client: FlagsmithClient) -> dict[int, Any]:
 
 
 def _enrich(cfg: FlagConfig, names: dict[int, str]) -> FlagConfig:
-    overs = tuple(dataclasses.replace(o, segment_name=names.get(o.segment_id)) for o in cfg.segment_overrides)
-    return dataclasses.replace(cfg, segment_overrides=overs)
+    return enrich_segment_names(cfg, names)
 
 
 def _strip_pipeline_overrides(cfg: FlagConfig, prefix: str) -> tuple[FlagConfig, list[str]]:
     """Drop segment overrides whose segment name marks them pipeline-managed (flow 12)."""
-    if not prefix:
-        return cfg, []
-    kept, skipped = [], []
-    for o in cfg.segment_overrides:
-        if o.segment_name and o.segment_name.startswith(prefix):
-            skipped.append(o.segment_name)
-        else:
-            kept.append(o)
-    if not skipped:
-        return cfg, []
-    return dataclasses.replace(cfg, segment_overrides=tuple(kept)), skipped
+    return strip_pipeline_overrides(cfg, prefix)
 
 
 def _target_is_newer(client: FlagsmithClient, source_key: str, target_key: str, fid: int) -> bool:
@@ -117,13 +106,21 @@ def build_plan(
     if feature_names:
         scope = [n for n in feature_names]
     elif tag:
+        if tag not in tag_labels.values():
+            raise PlanError(
+                f"tag {tag!r} not found in project {client.s.project_id}; "
+                "check tags in Flagsmith or omit --tag to inspect all flags"
+            )
         scope = [name for name, f in src_features.items()
                  if any(tag_labels.get(tid) == tag for tid in f.get("tags", []))]
     else:
         scope = list(src_features.keys())  # diff-all
 
     if len(scope) > batch_cap:
-        raise PlanError(f"scope of {len(scope)} flags exceeds batch cap {batch_cap}")
+        raise PlanError(
+            f"scope of {len(scope)} flags exceeds batch cap {batch_cap}; "
+            "narrow scope with -f/--feature or --tag"
+        )
 
     names = _name_map(client)
 
@@ -141,11 +138,15 @@ def build_plan(
     hash_pairs: list[tuple[FlagConfig, FlagConfig]] = []
     target_snapshots: dict[int, dict] = {}
     desired_bodies: dict[int, dict] = {}
+    pipe_ids: set[int] = set()
 
     for name in scope:
         sf = src_features.get(name)
         if sf is None:
-            raise PlanError(f"feature {name!r} not found in source environment")
+            raise PlanError(
+                f"feature {name!r} not found in source environment {source.id}; "
+                "run `fp diff` without -f to list available flags"
+            )
         fid = sf["id"]
         feat_tags = {tag_labels.get(tid) for tid in sf.get("tags", [])}
 
@@ -174,7 +175,15 @@ def build_plan(
             tgt_cfg = FlagConfig(feature_id=fid, feature_name=name, enabled=False, value=None)
 
         # flow 12: pipeline-managed overrides are skipped, never converted.
+        tgt_pipe_overrides = tuple(
+            o for o in tgt_cfg.segment_overrides
+            if pipeline_segment_prefix and o.segment_name and o.segment_name.startswith(pipeline_segment_prefix)
+        )
+        for o in src_cfg.segment_overrides + tgt_cfg.segment_overrides:
+            if pipeline_segment_prefix and o.segment_name and o.segment_name.startswith(pipeline_segment_prefix):
+                pipe_ids.add(o.segment_id)
         src_cfg, skipped = _strip_pipeline_overrides(src_cfg, pipeline_segment_prefix)
+        tgt_cfg, _ = _strip_pipeline_overrides(tgt_cfg, pipeline_segment_prefix)
 
         fd = diff_flag(src_cfg, tgt_cfg, prune=prune)
         for sn in skipped:
@@ -191,7 +200,12 @@ def build_plan(
         changing.append(fd)
         hash_pairs.append((src_cfg, tgt_cfg))
         target_snapshots[fid] = tgt_raw
-        desired_bodies[fid] = src_cfg.to_future_body()
+        if prune and tgt_pipe_overrides:
+            merged = tuple(sorted(src_cfg.segment_overrides + tgt_pipe_overrides,
+                                  key=lambda o: (o.priority, o.segment_id)))
+            desired_bodies[fid] = dataclasses.replace(src_cfg, segment_overrides=merged).to_future_body(replace=True)
+        else:
+            desired_bodies[fid] = src_cfg.to_future_body(replace=prune)
 
     ph = plan_hash(hash_pairs) if hash_pairs else ""
 
@@ -200,28 +214,36 @@ def build_plan(
                           message="No changes" if not refusals else "No applicable changes (all refused)")
 
     # --- plan clash (flow 28): block if any in-scope flag has a pending plan ---
-    if persist:
-        for fd in changing:
-            clash = store.pending_plans_for_flag(target.id, fd.feature_id)
-            if clash:
-                raise PlanError(
-                    f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into this "
-                    f"target; the first author may withdraw it to free the flag")
-
     plan_id = None
     if persist:
-        plan_id = store.create_plan(
-            source_env_id=source.id, source_env_key=source.key,
-            target_env_id=target.id, target_env_key=target.key,
-            plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
-            scope_tag=tag)
-        for fd in changing:
-            store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
-                           before=[dataclasses.asdict(c) for c in fd.changes],
-                           after=desired_bodies[fd.feature_id])
-            store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
-        for fd in refusals:
-            store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
-                           before=None, after=None, refused_reason=fd.refused_reason)
+        from . import render
+        with store.transaction():
+            for fd in changing:
+                clash = store.pending_plans_for_flag(target.id, fd.feature_id)
+                if clash:
+                    raise PlanError(
+                        f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into target "
+                        f"env {target.id}; run `fp withdraw {clash[0]} --as <author>` or inspect with "
+                        f"`fp status {clash[0]}`")
+
+            plan_id = store.create_plan(
+                source_env_id=source.id, source_env_key=source.key,
+                target_env_id=target.id, target_env_key=target.key,
+                plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
+                scope_tag=tag, prune=prune,
+                pipeline_seg_ids=sorted(pipe_ids), expected_items=len(changing))
+            for fd in changing:
+                # faithful values at rest; masking happens only when rendering (render.py)
+                faithful_before = [
+                    render.aspect_to_dict(c, feature=fd.feature_name, reveal=True)
+                    for c in fd.changes
+                ]
+                store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
+                               before=faithful_before,
+                               after=desired_bodies[fd.feature_id])
+                store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
+            for fd in refusals:
+                store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
+                               before=None, after=None, refused_reason=fd.refused_reason)
 
     return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=changing, noops=noops, refusals=refusals)

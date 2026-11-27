@@ -10,16 +10,43 @@ from __future__ import annotations
 import json as _json
 from typing import Optional
 
+import httpx
 import typer
 
 from flagpromote import __version__
 from flagpromote import apply as apply_mod
 from flagpromote import render, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
+from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
-from flagpromote.runtime import open_runtime
+from flagpromote.runtime import open_runtime as _open_runtime
 
-app = typer.Typer(help="Flag Promote — promote Flagsmith flags like code ships.", no_args_is_help=True)
+
+def open_runtime(*a, **kw):
+    """open_runtime + a loud stderr banner naming the resolved environments and their source.
+    Printed for every verb that opens a runtime so a silent redirect is impossible; stderr
+    keeps --json stdout machine-parseable."""
+    cm = _open_runtime(*a, **kw)
+    return _Announced(cm)
+
+
+class _Announced:
+    def __init__(self, cm):
+        self._cm = cm
+
+    def __enter__(self):
+        rt = self._cm.__enter__()
+        typer.echo(rt.settings.environment_banner(), err=True)
+        return rt
+
+    def __exit__(self, *exc):
+        return self._cm.__exit__(*exc)
+
+app = typer.Typer(
+    help="Flag Promote — promote Flagsmith flags like code ships.",
+    epilog="Quick flow: fp diff -> fp plan -> fp approve -> fp apply -> fp verify -> fp undo",
+    no_args_is_help=True,
+)
 
 
 @app.callback()
@@ -27,7 +54,7 @@ def _root() -> None:
     """Flag Promote: plan, approve, apply, verify, undo Flagsmith promotions."""
 
 
-@app.command()
+@app.command(epilog="Example: fp version")
 def version() -> None:
     """Print the Flag Promote version."""
     typer.echo(f"flagpromote {__version__}")
@@ -37,13 +64,13 @@ def _features(names: Optional[list[str]]) -> Optional[list[str]]:
     return list(names) if names else None
 
 
-@app.command()
+@app.command(epilog="Example: fp diff --tag release-42   (exit 0=no diff, 2=changes, 1=error)")
 def diff(
-    feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s); default = all"),
-    tag: Optional[str] = typer.Option(None, "--tag", help="expand a tag to its flags"),
+    feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s) to diff; default = all"),
+    tag: Optional[str] = typer.Option(None, "--tag", help="expand a Flagsmith tag to its flags"),
     prune: bool = typer.Option(False, "--prune", help="render target-only overrides as removals"),
     reveal: bool = typer.Option(False, "--reveal", help="reveal masked sensitive values"),
-    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
 ) -> None:
     """Show what promoting source -> target would change. Creates no plan."""
     with open_runtime() as rt:
@@ -51,23 +78,23 @@ def diff(
             res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
                              requester="(diff)", reason="standalone diff",
                              feature_names=_features(feature), tag=tag, prune=prune, persist=False)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         typer.echo(_json.dumps(render.plan_to_dict(res, reveal=reveal), indent=2, default=str)
                    if as_json else render.plan_to_text(res, reveal=reveal))
         raise typer.Exit(2 if res.diffs else 0)
 
 
-@app.command()
+@app.command(epilog="Example: fp plan -r mann --reason \"ship release-42\" --tag release-42")
 def plan(
     requester: str = typer.Option(..., "--requester", "-r", help="who is requesting the promotion"),
-    reason: str = typer.Option(..., "--reason", help="why"),
-    feature: list[str] = typer.Option(None, "--feature", "-f"),
-    tag: Optional[str] = typer.Option(None, "--tag"),
-    prune: bool = typer.Option(False, "--prune"),
+    reason: str = typer.Option(..., "--reason", help="human-readable change reason"),
+    feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s) in scope; default = all"),
+    tag: Optional[str] = typer.Option(None, "--tag", help="expand a Flagsmith tag to its flags"),
+    prune: bool = typer.Option(False, "--prune", help="remove target-only segment overrides (requires confirm)"),
     include: list[str] = typer.Option(None, "--include", help="force-include a kill-switch-tagged flag"),
     yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed prune confirm (CI)"),
-    as_json: bool = typer.Option(False, "--json"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
 ) -> None:
     """Create an approvable promotion plan."""
     with open_runtime() as rt:
@@ -81,10 +108,14 @@ def plan(
             if prune and not _confirm_prune(preview, yes):
                 typer.echo("aborted (prune not confirmed)", err=True); raise typer.Exit(1)
             res = build_plan(rt.client, rt.store, **common)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
-        typer.echo(_json.dumps(render.plan_to_dict(res), indent=2, default=str)
-                   if as_json else render.plan_to_text(res))
+        if as_json:
+            payload = render.plan_to_dict(res)
+            payload["target_environment"] = rt.settings.environment_banner()   # parity with MCP
+            typer.echo(_json.dumps(payload, indent=2, default=str))
+        else:
+            typer.echo(render.plan_to_text(res))
         raise typer.Exit(2 if res.diffs else 0)
 
 
@@ -108,8 +139,11 @@ def _confirm_prune(res, yes: bool) -> bool:
     return resp.strip() == token
 
 
-@app.command()
-def approve(plan_id: str, approver: str = typer.Option(..., "--as", help="your name (allowlisted)")) -> None:
+@app.command(epilog="Example: fp approve <plan_id> --as siddhesh")
+def approve(
+    plan_id: str = typer.Argument(..., help="plan ID to approve"),
+    approver: str = typer.Option(..., "--as", help="allowlisted approver name (must differ from requester)"),
+) -> None:
     """Approve a plan (out-of-band; requester/editor may not approve)."""
     with open_runtime() as rt:
         allow = rt.settings.approvers_for(rt.target.id)
@@ -120,9 +154,12 @@ def approve(plan_id: str, approver: str = typer.Option(..., "--as", help="your n
         typer.echo(f"{plan_id}: {d.state} by {d.actor} (hash {(d.bound_hash or '')[:12]})")
 
 
-@app.command()
-def reject(plan_id: str, approver: str = typer.Option(..., "--as"),
-           reason: str = typer.Option(..., "--reason", help="required")) -> None:
+@app.command(epilog="Example: fp reject <plan_id> --as siddhesh --reason \"hold until Monday\"")
+def reject(
+    plan_id: str = typer.Argument(..., help="plan ID to reject"),
+    approver: str = typer.Option(..., "--as", help="allowlisted reviewer name (must differ from requester)"),
+    reason: str = typer.Option(..., "--reason", help="non-empty rejection reason (required)"),
+) -> None:
     """Reject a plan with a required reason."""
     with open_runtime() as rt:
         try:
@@ -132,8 +169,11 @@ def reject(plan_id: str, approver: str = typer.Option(..., "--as"),
         typer.echo(f"{plan_id}: {d.state}")
 
 
-@app.command()
-def withdraw(plan_id: str, requester: str = typer.Option(..., "--as")) -> None:
+@app.command(epilog="Example: fp withdraw <plan_id> --as mann")
+def withdraw(
+    plan_id: str = typer.Argument(..., help="pending plan ID to withdraw"),
+    requester: str = typer.Option(..., "--as", help="requester or editor withdrawing the plan"),
+) -> None:
     """Withdraw your own plan."""
     with open_runtime() as rt:
         try:
@@ -143,29 +183,58 @@ def withdraw(plan_id: str, requester: str = typer.Option(..., "--as")) -> None:
         typer.echo(f"{plan_id}: {d.state}")
 
 
-@app.command()
-def apply(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
+@app.command(epilog="Example: fp apply <plan_id> --as siddhesh")
+def apply(
+    plan_id: str = typer.Argument(..., help="approved plan ID to apply"),
+    actor: str = typer.Option(..., "--as", help="actor executing the apply"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
     """Apply an approved plan to the target environment."""
     with open_runtime() as rt:
-        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
-        typer.echo(f"{plan_id}: {res.state}")
-        if res.applied:
-            typer.echo(f"  applied: {', '.join(res.applied)}")
-        if res.noop:
-            typer.echo(f"  already desired: {', '.join(res.noop)}")
-        if res.message:
-            typer.echo(f"  {res.message}")
+        try:
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        except apply_mod.ApplyError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during apply: {e}", err=True)
+            raise typer.Exit(1)
+        if as_json:
+            payload = {
+                "plan_id": plan_id,
+                "state": res.state,
+                "applied": res.applied,
+                "already_desired": res.noop,
+                "failed": res.failed,
+                "idempotent": res.idempotent,
+                "message": res.message,
+                "target_environment": rt.settings.environment_banner(),
+            }
+            typer.echo(_json.dumps(payload, indent=2, default=str))
+        else:
+            typer.echo(f"{plan_id}: {res.state}")
+            if res.applied:
+                typer.echo(f"  applied: {', '.join(res.applied)}")
+            if res.noop:
+                typer.echo(f"  already desired: {', '.join(res.noop)}")
+            if res.message:
+                typer.echo(f"  {res.message}")
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
 
 
-@app.command()
-def resume(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
-    """Recover a plan left stuck APPLYING by a crash (re-reads each flag; flow 24)."""
+@app.command(epilog="Example: fp resume <plan_id> --as siddhesh")
+def resume(
+    plan_id: str = typer.Argument(..., help="APPLYING or FAILED plan ID to resume"),
+    actor: str = typer.Option(..., "--as", help="actor resuming the apply"),
+) -> None:
+    """Recover a plan left stuck APPLYING or FAILED by a crash (re-reads each flag)."""
     with open_runtime() as rt:
         try:
             res = apply_mod.resume_plan(rt.client, rt.store, plan_id, actor=actor)
         except apply_mod.ApplyError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during resume: {e}", err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {res.state}")
         if res.applied:
             typer.echo(f"  applied: {', '.join(res.applied)}")
@@ -174,11 +243,13 @@ def resume(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
         raise typer.Exit(0 if res.state == "APPLIED" else 1)
 
 
-@app.command()
-def unlock(target_env: int = typer.Argument(..., help="target env id whose lock to break"),
-           force: bool = typer.Option(False, "--force", help="break even a fresh-heartbeat lock"),
-           yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed confirm")) -> None:
-    """Break a stuck apply lock after showing holder, age and last journal row (flow 27)."""
+@app.command(epilog="Example: fp unlock 2 --force --yes")
+def unlock(
+    target_env: int = typer.Argument(..., help="target env id whose lock to break"),
+    force: bool = typer.Option(False, "--force", help="break even a fresh-heartbeat lock"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed confirm"),
+) -> None:
+    """Break a stuck apply lock after showing holder, age and last journal row."""
     with open_runtime() as rt:
         lk = rt.store.get_lock(target_env)
         if not lk:
@@ -190,8 +261,11 @@ def unlock(target_env: int = typer.Argument(..., help="target env id whose lock 
             if jr:
                 typer.echo(f"  last journal: {jr[-1]['status']} {jr[-1].get('detail') or ''}")
         if age < rt.settings.lock_stale_seconds and not force:
-            typer.echo(f"heartbeat is fresh (<{rt.settings.lock_stale_seconds}s); an apply may still be "
-                       "running — use --force to break it anyway", err=True)
+            typer.echo(
+                f"heartbeat for env {target_env} lock (plan {lk['plan_id']}, holder {lk['holder']}) is fresh "
+                f"(<{rt.settings.lock_stale_seconds}s); wait for apply or run `fp unlock {target_env} --force` to break it anyway",
+                err=True,
+            )
             raise typer.Exit(1)
         if not yes:
             try:
@@ -206,19 +280,26 @@ def unlock(target_env: int = typer.Argument(..., help="target env id whose lock 
         typer.echo(f"unlocked env {target_env}")
 
 
-@app.command()
-def abort(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
-    """Request a cooperative abort: a running apply stops after its current flag (flow 32)."""
+@app.command(epilog="Example: fp abort <plan_id> --as siddhesh")
+def abort(
+    plan_id: str = typer.Argument(..., help="currently-applying plan ID to abort cooperatively"),
+    actor: str = typer.Option(..., "--as", help="actor requesting cooperative abort"),
+) -> None:
+    """Request a cooperative abort: a running apply stops after its current flag."""
     with open_runtime() as rt:
         rt.store.request_abort(plan_id, requested_by=actor)
         typer.echo(f"{plan_id}: abort requested by {actor}; the apply will stop after the current flag")
 
 
-@app.command()
-def verify(plan_id: str) -> None:
+@app.command(epilog="Example: fp verify <plan_id>")
+def verify(plan_id: str = typer.Argument(..., help="APPLIED plan ID to verify")) -> None:
     """Verify an applied plan structurally and behaviourally."""
     with open_runtime() as rt:
-        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        try:
+            vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        except verify_mod.VerifyError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
         typer.echo(f"{plan_id}: {vr.state}")
         for v in vr.verdicts:
             mark = "✓" if v.structural_ok else "✗"
@@ -228,14 +309,17 @@ def verify(plan_id: str) -> None:
         raise typer.Exit(0 if vr.ok else 1)
 
 
-@app.command()
-def undo(plan_id: str, requester: str = typer.Option(..., "--as"),
-         reason: str = typer.Option("revert", "--reason")) -> None:
+@app.command(epilog="Example: fp undo <plan_id> --as mann --reason \"rollback checkout-v2\"")
+def undo(
+    plan_id: str = typer.Argument(..., help="APPLIED or VERIFIED plan ID to undo"),
+    requester: str = typer.Option(..., "--as", help="actor proposing the undo restore plan"),
+    reason: str = typer.Option("revert", "--reason", help="human-readable reason for the undo plan"),
+) -> None:
     """Build an undo (restore) plan from an applied plan's snapshot."""
     with open_runtime() as rt:
         try:
             res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=requester, reason=reason)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         if res.diffs:
             typer.echo(render.plan_to_text(res))   # what the undo will restore (flow 16)
@@ -243,13 +327,14 @@ def undo(plan_id: str, requester: str = typer.Option(..., "--as"),
             typer.echo(res.message or f"undo plan {res.plan_id}")
 
 
-@app.command()
-def status(plan_id: str) -> None:
+@app.command(epilog="Example: fp status <plan_id>")
+def status(plan_id: str = typer.Argument(..., help="plan ID to inspect")) -> None:
     """Show a plan's current state, approvals and journal."""
     with open_runtime() as rt:
         p = rt.store.get_plan(plan_id)
         if not p:
-            typer.echo(f"no such plan {plan_id}", err=True); raise typer.Exit(1)
+            typer.echo(f"no such plan {plan_id}; run `fp ledger` to list recent plan IDs", err=True)
+            raise typer.Exit(1)
         typer.echo(f"{plan_id}: {p['state']}  kind={p['kind']}  requester={p['requester']}")
         typer.echo(f"  hash={p['plan_hash'][:12]} approved={ (p['approved_hash'] or '')[:12] } expires={p['expires_at']}")
         for a in rt.store.approvals(plan_id):
@@ -258,14 +343,16 @@ def status(plan_id: str) -> None:
             typer.echo(f"  journal: {j['status']} {j.get('detail') or ''}")
 
 
-@app.command()
-def ledger(target_env: Optional[int] = typer.Option(None, "--target-env"),
-           requester: Optional[str] = typer.Option(None, "--requester"),
-           actor: Optional[str] = typer.Option(None, "--actor", help="requester OR approver"),
-           tag: Optional[str] = typer.Option(None, "--tag", help="scope tag the plan was built from"),
-           since: Optional[str] = typer.Option(None, "--since", help="ISO date lower bound"),
-           until: Optional[str] = typer.Option(None, "--until", help="ISO date upper bound"),
-           as_json: bool = typer.Option(False, "--json")) -> None:
+@app.command(epilog="Example: fp ledger --actor siddhesh --tag release-42 --json")
+def ledger(
+    target_env: Optional[int] = typer.Option(None, "--target-env", help="filter by target environment ID"),
+    requester: Optional[str] = typer.Option(None, "--requester", help="filter by plan requester name"),
+    actor: Optional[str] = typer.Option(None, "--actor", help="filter by requester OR approver name"),
+    tag: Optional[str] = typer.Option(None, "--tag", help="scope tag the plan was built from"),
+    since: Optional[str] = typer.Option(None, "--since", help="ISO date/datetime lower bound (inclusive)"),
+    until: Optional[str] = typer.Option(None, "--until", help="ISO date/datetime upper bound (inclusive)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
     """Query the Flag Promote ledger by env / actor / tag / date."""
     with open_runtime() as rt:
         rows = rt.store.ledger(target_env_id=target_env, requester=requester, actor=actor,

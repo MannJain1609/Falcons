@@ -1,0 +1,40 @@
+{
+  "can_write_target": true,
+  "changes": [
+    {
+      "changes": [
+        {
+          "after": true,
+          "aspect": "enabled",
+          "before": false,
+          "kind": "~"
+        },
+        {
+          "after": "integer:'42'",
+          "aspect": "value",
+          "before": "integer:'10'",
+          "kind": "~"
+        }
+      ],
+      "feature": "batch_chg",
+      "feature_id": 102
+    }
+  ],
+  "noops": [
+    "batch_same"
+  ],
+  "partial": "PARTIAL: 1 excluded, 1 included",
+  "plan_hash": "<HASH64>",
+  "plan_id": "<PLAN_ID>",
+  "refusals": [
+    {
+      "feature": "kill_me",
+      "reason": "kill-switch / do-not-promote tagged (pass --include to override)"
+    }
+  ],
+  "summary": {
+    "changing": 1,
+    "noop": 1,
+    "refused": 1
+  }
+}

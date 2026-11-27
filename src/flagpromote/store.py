@@ -6,8 +6,11 @@ it does not depend on Flagsmith's audit log (empty on OSS, Phase 0).
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import sqlite3
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -32,6 +35,9 @@ CREATE TABLE IF NOT EXISTS plans (
     reason TEXT,
     requester TEXT NOT NULL,
     scope_tag TEXT,
+    prune INTEGER NOT NULL DEFAULT 0,
+    pipeline_seg_ids TEXT NOT NULL DEFAULT '[]',
+    expected_items INTEGER,
     editors TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
@@ -81,22 +87,90 @@ CREATE TABLE IF NOT EXISTS aborts (
 );
 """
 
+_REQUIRED_PLAN_COLS = {"scope_tag", "prune", "pipeline_seg_ids", "expected_items"}
+
 
 class Store:
     def __init__(self, db_path: str, clock: Callable[[], datetime] = _now):
         self.db_path = db_path
         self.clock = clock
-        self._c = sqlite3.connect(db_path)
+        self._tx_depth = 0
+        self._c = sqlite3.connect(db_path, timeout=30.0, isolation_level=None)
+        self._restrict_permissions()
         self._c.row_factory = sqlite3.Row
-        self._c.executescript(SCHEMA)
-        self._migrate()
-        self._c.commit()
+        self._init_db()
+
+    def _restrict_permissions(self) -> None:
+        """The ledger holds faithful (unmasked) values: keep the file owner-only (0600)."""
+        if self.db_path == ":memory:" or not os.path.exists(self.db_path):
+            return
+        try:
+            os.chmod(self.db_path, 0o600)
+        except OSError:
+            pass
+
+    def _init_db(self) -> None:
+        self._c.execute("PRAGMA busy_timeout=30000")
+        for attempt in range(20):
+            try:
+                if self.db_path != ":memory:":
+                    mode = self._c.execute("PRAGMA journal_mode").fetchone()[0]
+                    if str(mode).lower() != "wal":
+                        self._c.execute("PRAGMA journal_mode=WAL")
+                    self._c.execute("PRAGMA synchronous=NORMAL")
+                cols = {r["name"] for r in self._c.execute("PRAGMA table_info(plans)")}
+                tables = {
+                    r["name"]
+                    for r in self._c.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+                needed_tables = {"plans", "plan_items", "snapshots", "approvals", "journal", "locks", "aborts"}
+                if not needed_tables.issubset(tables) or not _REQUIRED_PLAN_COLS.issubset(cols):
+                    with self.transaction():
+                        for stmt in SCHEMA.strip().split(";"):
+                            s = stmt.strip()
+                            if s:
+                                self._c.execute(s)
+                        self._migrate()
+                return
+            except sqlite3.OperationalError as e:
+                if "locked" in str(e).lower() and attempt < 19:
+                    time.sleep(0.05 * (attempt + 1))
+                    continue
+                raise
 
     def _migrate(self) -> None:
         # additive, idempotent: bring older databases up to the current column set
         cols = {r["name"] for r in self._c.execute("PRAGMA table_info(plans)")}
         if "scope_tag" not in cols:
             self._c.execute("ALTER TABLE plans ADD COLUMN scope_tag TEXT")
+        if "prune" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN prune INTEGER NOT NULL DEFAULT 0")
+        if "pipeline_seg_ids" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN pipeline_seg_ids TEXT NOT NULL DEFAULT '[]'")
+        if "expected_items" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN expected_items INTEGER")
+
+    @contextlib.contextmanager
+    def transaction(self):
+        """Serialize writers across processes via BEGIN IMMEDIATE (re-entrant)."""
+        if self._tx_depth > 0:
+            yield
+            return
+        self._c.execute("BEGIN IMMEDIATE")
+        self._tx_depth += 1
+        try:
+            yield
+        except BaseException:
+            self._tx_depth -= 1
+            if self._c.in_transaction:
+                self._c.execute("ROLLBACK")
+            raise
+        else:
+            self._tx_depth -= 1
+            if self._c.in_transaction:
+                self._c.execute("COMMIT")
 
     def close(self) -> None:
         self._c.close()
@@ -106,17 +180,22 @@ class Store:
                     target_env_id: int, target_env_key: str, plan_hash: str,
                     reason: str, requester: str, ttl_hours: int = 24,
                     kind: str = "promote", parent_plan_id: str | None = None,
-                    scope_tag: str | None = None) -> str:
+                    scope_tag: str | None = None, prune: bool = False,
+                    pipeline_seg_ids: list[int] | tuple[int, ...] = (),
+                    expected_items: int | None = None) -> str:
         pid = uuid.uuid4().hex[:12]
         now = self.clock()
-        self._c.execute(
-            "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
-            "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
-            "created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
-             target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
-             now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
-        self._c.commit()
+        seg_json = json.dumps(sorted(set(int(x) for x in pipeline_seg_ids)))
+        with self.transaction():
+            self._c.execute(
+                "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
+                "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
+                "prune, pipeline_seg_ids, expected_items, created_at, expires_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
+                 target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
+                 int(bool(prune)), seg_json, expected_items,
+                 now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
         return pid
 
     def get_plan(self, plan_id: str) -> dict[str, Any] | None:
@@ -124,18 +203,18 @@ class Store:
         return dict(row) if row else None
 
     def set_state(self, plan_id: str, state: str) -> None:
-        self._c.execute("UPDATE plans SET state=? WHERE id=?", (state, plan_id))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute("UPDATE plans SET state=? WHERE id=?", (state, plan_id))
 
     def set_approved_hash(self, plan_id: str, h: str) -> None:
-        self._c.execute("UPDATE plans SET approved_hash=? WHERE id=?", (h, plan_id))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute("UPDATE plans SET approved_hash=? WHERE id=?", (h, plan_id))
 
     def add_editor(self, plan_id: str, actor: str) -> None:
-        p = self.get_plan(plan_id)
-        editors = set(json.loads(p["editors"])) | {actor}
-        self._c.execute("UPDATE plans SET editors=? WHERE id=?", (json.dumps(sorted(editors)), plan_id))
-        self._c.commit()
+        with self.transaction():
+            p = self.get_plan(plan_id)
+            editors = set(json.loads(p["editors"])) | {actor}
+            self._c.execute("UPDATE plans SET editors=? WHERE id=?", (json.dumps(sorted(editors)), plan_id))
 
     def editors(self, plan_id: str) -> list[str]:
         p = self.get_plan(plan_id)
@@ -159,22 +238,22 @@ class Store:
     # -- items / snapshots -------------------------------------------------
     def add_item(self, plan_id: str, feature_id: int, feature_name: str, action: str,
                  before: Any, after: Any, refused_reason: str | None = None) -> None:
-        self._c.execute(
-            "INSERT OR REPLACE INTO plan_items (plan_id, feature_id, feature_name, action, "
-            "before_json, after_json, refused_reason) VALUES (?,?,?,?,?,?,?)",
-            (plan_id, feature_id, feature_name, action,
-             json.dumps(before), json.dumps(after), refused_reason))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute(
+                "INSERT OR REPLACE INTO plan_items (plan_id, feature_id, feature_name, action, "
+                "before_json, after_json, refused_reason) VALUES (?,?,?,?,?,?,?)",
+                (plan_id, feature_id, feature_name, action,
+                 json.dumps(before), json.dumps(after), refused_reason))
 
     def items(self, plan_id: str) -> list[dict[str, Any]]:
         rows = self._c.execute("SELECT * FROM plan_items WHERE plan_id=?", (plan_id,)).fetchall()
         return [dict(r) for r in rows]
 
     def save_snapshot(self, plan_id: str, feature_id: int, full_future_json: dict) -> None:
-        self._c.execute(
-            "INSERT OR REPLACE INTO snapshots (plan_id, feature_id, full_future_json) VALUES (?,?,?)",
-            (plan_id, feature_id, json.dumps(full_future_json)))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute(
+                "INSERT OR REPLACE INTO snapshots (plan_id, feature_id, full_future_json) VALUES (?,?,?)",
+                (plan_id, feature_id, json.dumps(full_future_json)))
 
     def snapshots(self, plan_id: str) -> dict[int, dict]:
         rows = self._c.execute("SELECT feature_id, full_future_json FROM snapshots WHERE plan_id=?",
@@ -184,10 +263,10 @@ class Store:
     # -- approvals / journal ----------------------------------------------
     def record_approval(self, plan_id: str, actor: str, decision: str,
                         reason: str | None = None, bound_hash: str | None = None) -> None:
-        self._c.execute(
-            "INSERT INTO approvals (plan_id, actor, decision, reason, bound_hash, at) VALUES (?,?,?,?,?,?)",
-            (plan_id, actor, decision, reason, bound_hash, self.clock().isoformat()))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute(
+                "INSERT INTO approvals (plan_id, actor, decision, reason, bound_hash, at) VALUES (?,?,?,?,?,?)",
+                (plan_id, actor, decision, reason, bound_hash, self.clock().isoformat()))
 
     def approvals(self, plan_id: str) -> list[dict[str, Any]]:
         rows = self._c.execute("SELECT * FROM approvals WHERE plan_id=? ORDER BY id", (plan_id,)).fetchall()
@@ -195,10 +274,10 @@ class Store:
 
     def add_journal(self, plan_id: str, status: str, feature_id: int | None = None,
                     detail: str | None = None) -> None:
-        self._c.execute(
-            "INSERT INTO journal (plan_id, feature_id, status, detail, at) VALUES (?,?,?,?,?)",
-            (plan_id, feature_id, status, detail, self.clock().isoformat()))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute(
+                "INSERT INTO journal (plan_id, feature_id, status, detail, at) VALUES (?,?,?,?,?)",
+                (plan_id, feature_id, status, detail, self.clock().isoformat()))
 
     def journal(self, plan_id: str) -> list[dict[str, Any]]:
         rows = self._c.execute("SELECT * FROM journal WHERE plan_id=? ORDER BY id", (plan_id,)).fetchall()
@@ -206,22 +285,34 @@ class Store:
 
     # -- locks -------------------------------------------------------------
     def acquire_lock(self, target_env_id: int, holder: str, plan_id: str) -> bool:
-        existing = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
-        if existing:
-            return False
-        self._c.execute(
-            "INSERT INTO locks (target_env_id, holder, plan_id, heartbeat_at) VALUES (?,?,?,?)",
-            (target_env_id, holder, plan_id, self.clock().isoformat()))
-        self._c.commit()
-        return True
+        with self.transaction():
+            cur = self._c.execute(
+                "INSERT OR IGNORE INTO locks (target_env_id, holder, plan_id, heartbeat_at) "
+                "VALUES (?,?,?,?)",
+                (target_env_id, holder, plan_id, self.clock().isoformat()),
+            )
+            return cur.rowcount == 1
 
     def get_lock(self, target_env_id: int) -> dict[str, Any] | None:
         row = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
         return dict(row) if row else None
 
-    def release_lock(self, target_env_id: int) -> None:
-        self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
-        self._c.commit()
+    def heartbeat_lock(self, target_env_id: int, plan_id: str) -> None:
+        with self.transaction():
+            self._c.execute(
+                "UPDATE locks SET heartbeat_at=? WHERE target_env_id=? AND plan_id=?",
+                (self.clock().isoformat(), target_env_id, plan_id),
+            )
+
+    def release_lock(self, target_env_id: int, *, plan_id: str | None = None) -> None:
+        with self.transaction():
+            if plan_id is not None:
+                self._c.execute(
+                    "DELETE FROM locks WHERE target_env_id=? AND plan_id=?",
+                    (target_env_id, plan_id),
+                )
+            else:
+                self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
 
     def lock_age_seconds(self, target_env_id: int) -> float | None:
         """Seconds since the held lock last heartbeat, or None if no lock is held (flow 27)."""
@@ -232,16 +323,16 @@ class Store:
 
     # -- cooperative abort (flow 32) --------------------------------------
     def request_abort(self, plan_id: str, requested_by: str | None = None) -> None:
-        self._c.execute("INSERT OR REPLACE INTO aborts (plan_id, requested_by, at) VALUES (?,?,?)",
-                        (plan_id, requested_by, self.clock().isoformat()))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute("INSERT OR REPLACE INTO aborts (plan_id, requested_by, at) VALUES (?,?,?)",
+                            (plan_id, requested_by, self.clock().isoformat()))
 
     def is_abort_requested(self, plan_id: str) -> bool:
         return self._c.execute("SELECT 1 FROM aborts WHERE plan_id=?", (plan_id,)).fetchone() is not None
 
     def clear_abort(self, plan_id: str) -> None:
-        self._c.execute("DELETE FROM aborts WHERE plan_id=?", (plan_id,))
-        self._c.commit()
+        with self.transaction():
+            self._c.execute("DELETE FROM aborts WHERE plan_id=?", (plan_id,))
 
     # -- ledger ------------------------------------------------------------
     def ledger(self, *, target_env_id: int | None = None, requester: str | None = None,

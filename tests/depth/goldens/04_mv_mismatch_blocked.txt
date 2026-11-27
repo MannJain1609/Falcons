@@ -1,0 +1,3 @@
+can write target: yes
+  ⊘ mv_exp: REFUSED — multivariate option sets differ between environments (source=[1, 2], target=[1, 9]); promotion blocked
+summary: 0 changing · 0 no-op · 1 refused

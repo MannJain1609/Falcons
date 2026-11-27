@@ -22,10 +22,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from .client import FlagsmithClient
+import httpx
+
+from . import render
+from .client import FlagsmithClient, FlagsmithError
 from .diff import diff_flag
 from .hashing import flag_hash
-from .models import FlagConfig, PlanState
+from .models import FlagConfig, PlanState, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import next_state
 from .store import Store
 
@@ -71,30 +74,49 @@ def _first_equal_condition(rules: Any) -> dict | None:
 def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyResult:
     plan = store.get_plan(plan_id)
     if plan is None:
-        raise VerifyError(f"plan {plan_id} not found")
+        raise VerifyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
     cur = PlanState(plan["state"])
     if cur not in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
-        raise VerifyError(f"cannot verify a plan in state {cur.value} (must be APPLIED)")
+        raise VerifyError(
+            f"cannot verify plan {plan_id} in state {cur.value} (must be APPLIED); "
+            f"run `fp apply {plan_id} --as <actor>` first or check `fp status {plan_id}`"
+        )
 
     target_key = plan["target_env_key"]
+    is_undo = plan["kind"] == "undo"
+    is_prune = bool(plan.get("prune"))
     items = [i for i in store.items(plan_id) if i["action"] != "refused"]
-    segments = {s["id"]: s for s in client.list_segments()}
+    try:
+        segments = {s["id"]: s for s in client.list_segments()}
+    except (FlagsmithError, httpx.HTTPError) as e:
+        raise VerifyError(f"Flagsmith unreadable during verify: {e}") from e
+    seg_names = {sid: s.get("name") for sid, s in segments.items()}
 
     verdicts: list[FlagVerdict] = []
     for it in items:
         fid, name = it["feature_id"], it["feature_name"]
         desired = FlagConfig.from_future(fid, name, json.loads(it["after_json"]))
-        live = client.get_flag(target_key, fid, name)
+        try:
+            live = client.get_flag(target_key, fid, name)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise VerifyError(f"Flagsmith unreadable during verify: {e}") from e
+        if not is_undo:
+            desired, _ = strip_pipeline_overrides(enrich_segment_names(desired, seg_names))
+            live, _ = strip_pipeline_overrides(enrich_segment_names(live, seg_names))
         # flow 31 (post-apply re-diff) + flow 29 (tolerate kept/skipped): re-diff the
         # intended config against the live target. Any PLANNED aspect still differing is
         # a contradiction / plan-accuracy bug; target-only overrides we never touched
         # surface as warnings, not contradictions.
-        rediff = diff_flag(desired, live)
+        rediff = diff_flag(desired, live, prune=is_prune)
         structural = not rediff.has_changes and not rediff.refused_reason
         v = FlagVerdict(feature_name=name, structural_ok=structural)
         if not structural:
-            leftover = [f"{c.aspect} (live={c.before!r} ≠ intended={c.after!r})"
-                        for c in rediff.changes if c.kind != "="]
+            leftover = []
+            for c in rediff.changes:
+                if c.kind == "=":
+                    continue
+                d = render.aspect_to_dict(c, feature=name, reveal=False)
+                leftover.append(f"{c.aspect} (live={d['before']!r} ≠ intended={d['after']!r})")
             v.notes.append("structural mismatch on planned aspects: " + "; ".join(leftover))
             v.notes.append(f"intended #{flag_hash(desired)[:8]} vs live #{flag_hash(live)[:8]}")
         for w in rediff.warnings:
