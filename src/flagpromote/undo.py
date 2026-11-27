@@ -66,6 +66,15 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
     if not restore_items:
         return PlanResult(plan_id=None, plan_hash="", message="nothing applied to undo")
 
+    # flow 28 applies to undo plans too (flow 16: undo is an ordinary plan): refuse if any
+    # flag to restore already has a pending plan into this target.
+    for fid, name, _snap, _live in restore_items:
+        clash = store.pending_plans_for_flag(target_id, fid)
+        if clash:
+            raise PlanError(
+                f"flag {name!r} already has a pending plan ({clash[0]}) into this target; "
+                "the first author may withdraw it to free the flag")
+
     ph = plan_hash(hash_pairs)
     plan_id = store.create_plan(
         source_env_id=orig["source_env_id"], source_env_key=orig["source_env_key"],
