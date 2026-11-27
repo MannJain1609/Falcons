@@ -38,7 +38,7 @@ diff → plan → approve → apply → verify → undo
 
 | Criterion | How Flag Promote meets it |
 |---|---|
-| **Uses the Flagsmith CLI / API / MCP server** | A shared core library drives both a **typer CLI** and an **MCP server** (mcp 2.3.0, stdio) over the Flagsmith REST + `__future__` API. The MCP server exposes `health, diff, plan, plan_status, apply, verify, ledger`. |
+| **Uses the Flagsmith CLI / API / MCP server** | A shared core library drives both a **typer CLI** and an **MCP server** (mcp 2.3.0, stdio) over the Flagsmith REST + `__future__` API. The MCP server exposes `health, diff, plan, plan_status, apply, verify, ledger, withdraw, undo`. |
 | **Saves real time** | Replaces manual, per-flag dashboard copying with one reviewable batch promotion — tag a release, get one plan, one approval, atomic apply, and a verified result. |
 | **A human approves changes** | Hard separation of duties: agents propose/apply, but only a named, allowlisted human who is **not** the requester can approve, out-of-band, bound to the plan hash. There is deliberately no agent approve path. |
 | **Clear output** | Two-column diffs with per-aspect markers, partial-promotion banners, masked secrets, per-flag apply results, tri-state verify verdicts naming matched segments, and a structured JSON mode for every verb. |
@@ -68,27 +68,34 @@ diff → plan → approve → apply → verify → undo
 Prerequisites: Docker, Python 3.12, [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# 1. Bring up local Flagsmith (OSS) and seed an admin + API key.
-#    The Phase-0 bootstrap scripts live in infra/flagsmith/ and write a
-#    git-ignored repo-root .env (never commit it). See the scripts for the
-#    one-time admin-user/password step they expect.
-cd infra/flagsmith && docker compose up -d
-python -I setup_admin.py       # writes ../../.env with project + source/target env keys
+# 1. Bring up local Flagsmith OSS (image pinned to the verified 2.295.2).
+cd infra/flagsmith && docker compose up -d      # ready ~20s; check http://localhost:8000/health
 
-# 2. Install
+# 2. One-time admin bootstrap. Registration is open on the local compose
+#    (ALLOW_REGISTRATION_WITHOUT_INVITE=true), so create the admin, then let
+#    setup_admin.py log in, create the org, master key, project and the two
+#    environments, and write the git-ignored repo-root .env. Choose any password;
+#    it is read from $FP_ADMIN_PASSWORD (or prompted), never written to disk.
+export FP_ADMIN_PASSWORD='choose-a-password'
+curl -s -X POST localhost:8000/api/v1/auth/users/ -H 'content-type: application/json' \
+  -d "{\"email\":\"admin@flagpromote.local\",\"first_name\":\"Admin\",\"last_name\":\"User\",\"password\":\"$FP_ADMIN_PASSWORD\",\"re_password\":\"$FP_ADMIN_PASSWORD\"}"
+python3 -I setup_admin.py
+
+# 3. Install, then seed the demo scenario (idempotent; creates demo_* flags)
 cd ../.. && uv sync
+uv run python scripts/demo_seed.py
 
-# 3. Point the CLI at your source/target envs via .env (see .env.example)
-
-# 4. Use it
-uv run fp diff   -f checkout-v2
-uv run fp plan   -r mann --reason "ship checkout-v2" -f checkout-v2
+# 4. Use it (the demo flags carry the demo_ prefix and the release-42 tag)
+uv run fp diff   -f demo_checkout-v2
+uv run fp plan   -r mann --reason "ship checkout-v2" -f demo_checkout-v2
 uv run fp approve <plan_id> --as siddhesh      # a different human
 uv run fp apply  <plan_id> --as siddhesh
 uv run fp verify <plan_id>
 uv run fp undo   <plan_id> --as mann           # builds a restore plan to approve
 uv run fp ledger --actor siddhesh
 ```
+
+Environments: `setup_admin.py` creates **`Source`** (plays staging) and **`Target`** (plays production); the demo seed and every command use those two. "Staging -> production" elsewhere in these docs means Source -> Target.
 
 As an MCP server (e.g. in Claude Code) — see `.mcp.json`:
 
@@ -97,11 +104,13 @@ As an MCP server (e.g. in Claude Code) — see `.mcp.json`:
     "command": "uv", "args": ["run", "python", "-m", "flagpromote.server"] } } }
 ```
 
-CLI exit codes follow the Terraform convention (flows 3/38): **0** no changes, **2** changes found, **1** error.
+**MCP tools** (all return compact JSON): `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan) and `undo` (proposes a restore plan and returns its diff; needs its own approval), each with read-only/destructive annotations. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. There is deliberately no approve or reject tool.
+
+**CLI exit codes** (Terraform convention, flows 3/38): **0** no changes, **2** changes found, **1** error. `reject` is a reviewer action (reason required); the requester/an editor must use `withdraw`.
 
 ## Tests
 
-81 acceptance + unit tests, run from a clean database against a **real local Flagsmith** (not mocks). Each of the 39 flows in [`research/phase1/FLOWS.md`](research/phase1/FLOWS.md) is covered.
+101 acceptance + unit tests, run from a clean database against a **real local Flagsmith** (not mocks). Each of the 39 flows in [`research/phase1/FLOWS.md`](research/phase1/FLOWS.md) is covered.
 
 ```bash
 uv run pytest -q
@@ -113,12 +122,14 @@ Live tests auto-skip if Flagsmith isn't reachable or no API token is set, so the
 
 Credentials live only in a git-ignored `.env` (see `.env.example` for the shape). Secret-looking flag values are masked in all output. Flag names and values are treated as inert data, never as instructions (prompt-injection safety). The agent surface can never approve its own changes.
 
-## Honest limitations
+## Known limitations
 
-- Built and verified against **local OSS Flagsmith**; the org-admin token on OSS cannot create projects, so live tests seed throwaway namespaced features in the existing project.
-- Undo restores configuration only — it cannot recall audit-log rows, already-fired webhooks, or evaluations already served.
-- There is a documented sub-millisecond window between a flag's pre-write re-read and its PATCH (Flagsmith exposes no ETag); the per-flag re-read narrows but cannot eliminate it.
-- The flow-14 "target updated more recently (possible hotfix)" note is **informational and currently over-eager**: the `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to feature-creation order and the note can fire on every changing flag. It never blocks a promotion — drift safety is enforced by the both-sides content hash (flow 8), not by this timestamp.
+- **Identities are seeded names, not authentication.** Requester/approver names (`siddhesh`, `mann`, `vedang`) are an allowlist for the hackathon; there is no cryptographic auth, and MCP `requester`/`actor` are caller-supplied strings. The server still enforces requester != approver and editor != approver, and exposes no approve tool to agents.
+- **"Target newer" warning is informational and over-eager.** The `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to creation order and the note can fire on every changing flag. It is shown once per plan with a per-flag list, never blocks, and drift safety comes from the both-sides content hash (flow 8), not this timestamp.
+- Built and verified against **local OSS Flagsmith 2.295.2**; the org-admin token on OSS cannot create projects, so live tests seed throwaway namespaced features in the existing project.
+- Undo restores the **pre-apply snapshot** (including any drift value present at plan time), not an earlier original; it cannot recall audit-log rows, already-fired webhooks, or evaluations already served.
+- A sub-millisecond window remains between a flag's pre-write re-read and its PATCH (Flagsmith exposes no ETag); the re-read narrows but cannot eliminate it.
+- Not exercised live: running-experiment, pipeline-override and Change-Request-protected-target refusals (they need Experimentation, release pipelines or CR setups); they are covered by planner-level tests.
 
 ## Team
 

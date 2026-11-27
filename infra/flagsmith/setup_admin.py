@@ -1,9 +1,11 @@
 """Phase 0 bootstrap: log in as the local admin, create an organisation, a master
 API key, a project, and source/target environments. Writes all keys to the
-git-ignored repo-root .env. Stdlib only; run with `python -I`.
+git-ignored repo-root .env. Stdlib only; run with `python3 -I`.
+The admin password comes from $FP_ADMIN_PASSWORD or an interactive prompt.
 
 Secrets are written to disk, never printed. Only non-secret identifiers are logged.
 """
+import getpass
 import json
 import os
 import sys
@@ -13,7 +15,6 @@ import urllib.error
 BASE = os.environ.get("FP_BASE", "http://localhost:8000/api/v1")
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ENV_PATH = os.path.join(REPO_ROOT, ".env")
-PW_PATH = "/tmp/fp_admin_pw.txt"
 
 
 def call(method, path, token=None, body=None):
@@ -33,8 +34,7 @@ def call(method, path, token=None, body=None):
 
 
 def main():
-    with open(PW_PATH) as f:
-        pw = f.read().strip()
+    pw = os.environ.get("FP_ADMIN_PASSWORD") or getpass.getpass("admin password: ")
 
     # 1. login -> auth token
     st, resp = call("POST", "/auth/login/", body={"email": "admin@flagpromote.local", "password": pw})

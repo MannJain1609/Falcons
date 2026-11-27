@@ -48,8 +48,16 @@ uv run fp approve <plan_id> --as siddhesh    # ✅ APPROVED, bound to the plan h
 Before applying, simulate someone editing production:
 
 ```bash
-# in another shell: change demo_checkout-v2 in the Flagsmith dashboard,
-# or re-run a tweak via the API, then:
+# in another shell: edit demo_checkout-v2 on the Target env in the Flagsmith dashboard,
+# or make the same edit through the API client:
+uv run python - <<'PY'
+from flagpromote.client import FlagsmithClient
+from flagpromote.config import Settings
+s = Settings.from_env(); c = FlagsmithClient(s, auth="token")
+f = next(x for x in c.list_features(s.target_env_id) if x["name"] == "demo_checkout-v2")
+c.patch_flag(s.target_env_key, f["id"], {"environment_default": {"enabled": True, "value": {"type": "string", "value": "v1-hotfix"}}})
+PY
+# then:
 uv run fp apply <plan_id> --as siddhesh      # ❌ VOIDED: "target changed: [demo_checkout-v2]"
 ```
 
@@ -80,6 +88,8 @@ uv run fp undo <new_id> --as mann            # builds a restore plan (+ honesty 
 uv run fp approve <undo_id> --as vedang
 uv run fp apply   <undo_id> --as vedang      # production restored exactly
 ```
+
+Note: undo restores the **pre-apply snapshot**, so after the Beat 3 drift production returns to the drifted `v1-hotfix` value (shown in the undo diff), not the original seed value.
 
 > "Undo is itself an approved plan. It restores config from the snapshot — and tells
 > you honestly what it can't undo: audit rows, fired webhooks, evaluations already served."
