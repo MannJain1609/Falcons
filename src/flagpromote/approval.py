@@ -171,7 +171,8 @@ def withdraw(store: Store, plan_id: str, requester: str, *, reason: str | None =
                 f"cannot withdraw plan {plan_id} in state {cur.value} (only PLANNED plans can be withdrawn); "
                 f"inspect with `fp status {plan_id}`"
             )
-        if requester != plan["requester"] and requester not in store.editors(plan_id):
+        canon = _canon_actor(requester)
+        if canon != _canon_actor(plan["requester"]) and canon not in {_canon_actor(e) for e in store.editors(plan_id)}:
             raise ApprovalError(
                 f"only the requester or an editor may withdraw plan {plan_id} "
                 f"(requester {plan['requester']!r}); run `fp withdraw {plan_id} --as {plan['requester']}`"
