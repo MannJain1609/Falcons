@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS plans (
     approved_hash TEXT,
     reason TEXT,
     requester TEXT NOT NULL,
+    scope_tag TEXT,
     editors TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
@@ -83,7 +84,14 @@ class Store:
         self._c = sqlite3.connect(db_path)
         self._c.row_factory = sqlite3.Row
         self._c.executescript(SCHEMA)
+        self._migrate()
         self._c.commit()
+
+    def _migrate(self) -> None:
+        # additive, idempotent: bring older databases up to the current column set
+        cols = {r["name"] for r in self._c.execute("PRAGMA table_info(plans)")}
+        if "scope_tag" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN scope_tag TEXT")
 
     def close(self) -> None:
         self._c.close()
@@ -92,15 +100,16 @@ class Store:
     def create_plan(self, *, source_env_id: int, source_env_key: str,
                     target_env_id: int, target_env_key: str, plan_hash: str,
                     reason: str, requester: str, ttl_hours: int = 24,
-                    kind: str = "promote", parent_plan_id: str | None = None) -> str:
+                    kind: str = "promote", parent_plan_id: str | None = None,
+                    scope_tag: str | None = None) -> str:
         pid = uuid.uuid4().hex[:12]
         now = self.clock()
         self._c.execute(
             "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
-            "target_env_id, target_env_key, state, plan_hash, reason, requester, created_at, expires_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
+            "created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
-             target_env_key, "PLANNED", plan_hash, reason, requester,
+             target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
              now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
         self._c.commit()
         return pid
@@ -210,12 +219,55 @@ class Store:
         self._c.commit()
 
     # -- ledger ------------------------------------------------------------
-    def ledger(self, *, target_env_id: int | None = None, requester: str | None = None) -> list[dict[str, Any]]:
+    def ledger(self, *, target_env_id: int | None = None, requester: str | None = None,
+               actor: str | None = None, tag: str | None = None,
+               since: str | None = None, until: str | None = None) -> list[dict[str, Any]]:
+        """Queryable plan ledger (flow 21). Filter by target env, requester, actor
+        (requester OR an approver on the plan), scope tag, and created-at date range.
+        Each row is enriched with its binding approver, any voided-approval event, the
+        linked undo plan id, and retry count — the audit fields a reviewer needs."""
         q = "SELECT * FROM plans WHERE 1=1"
         args: list[Any] = []
         if target_env_id is not None:
             q += " AND target_env_id=?"; args.append(target_env_id)
         if requester is not None:
             q += " AND requester=?"; args.append(requester)
+        if tag is not None:
+            q += " AND scope_tag=?"; args.append(tag)
+        if since is not None:
+            q += " AND created_at>=?"; args.append(since)
+        if until is not None:
+            q += " AND created_at<=?"; args.append(until)
+        if actor is not None:
+            q += (" AND (requester=? OR id IN "
+                  "(SELECT plan_id FROM approvals WHERE actor=?))")
+            args += [actor, actor]
         q += " ORDER BY created_at DESC"
-        return [dict(r) for r in self._c.execute(q, args).fetchall()]
+        rows = [dict(r) for r in self._c.execute(q, args).fetchall()]
+        for r in rows:
+            r["approver"] = self._binding_approver(r["id"])
+            r["voided_approval"] = self._was_voided_after_approval(r["id"])
+            r["undo_plan_id"] = self._undo_link(r["id"])
+            r["retries"] = sum(1 for j in self.journal(r["id"]) if j["status"] == "FLAG_FAILED")
+        return rows
+
+    def _binding_approver(self, plan_id: str) -> str | None:
+        row = self._c.execute(
+            "SELECT actor FROM approvals WHERE plan_id=? AND decision='APPROVED' "
+            "ORDER BY id DESC LIMIT 1", (plan_id,)).fetchone()
+        return row["actor"] if row else None
+
+    def _was_voided_after_approval(self, plan_id: str) -> bool:
+        has_approval = self._c.execute(
+            "SELECT 1 FROM approvals WHERE plan_id=? AND decision='APPROVED' LIMIT 1",
+            (plan_id,)).fetchone() is not None
+        voided = self._c.execute(
+            "SELECT 1 FROM journal WHERE plan_id=? AND status='VOIDED' LIMIT 1",
+            (plan_id,)).fetchone() is not None
+        return has_approval and voided
+
+    def _undo_link(self, plan_id: str) -> str | None:
+        row = self._c.execute(
+            "SELECT id FROM plans WHERE parent_plan_id=? ORDER BY created_at DESC LIMIT 1",
+            (plan_id,)).fetchone()
+        return row["id"] if row else None

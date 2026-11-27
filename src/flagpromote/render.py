@@ -65,6 +65,22 @@ def plan_to_dict(res: PlanResult, *, reveal: bool = False) -> dict[str, Any]:
     }
 
 
+def prune_summary(res: PlanResult) -> tuple[int, list[tuple[str, int]]]:
+    """Count target-only override removals a `--prune` plan would make (flow 22) and
+    the flags that would lose ALL their overrides (flow 30 — the extra-confirm case).
+    Returns (total_removals, [(feature_name, removed_count), ...])."""
+    total = 0
+    losing_all: list[tuple[str, int]] = []
+    for d in res.diffs:
+        seg = [c for c in d.changes if c.aspect.startswith("segment:")]
+        removals = [c for c in seg if c.kind == "-"]
+        kept = [c for c in seg if c.kind in ("+", "~", "=")]
+        total += len(removals)
+        if removals and not kept:
+            losing_all.append((d.feature_name, len(removals)))
+    return total, losing_all
+
+
 _KIND_GLYPH = {"+": "＋", "~": "~", "-": "－", "=": "="}
 
 

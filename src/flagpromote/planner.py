@@ -210,7 +210,8 @@ def build_plan(
         plan_id = store.create_plan(
             source_env_id=source.id, source_env_key=source.key,
             target_env_id=target.id, target_env_key=target.key,
-            plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours)
+            plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
+            scope_tag=tag)
         for fd in changing:
             store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
                            before=[dataclasses.asdict(c) for c in fd.changes],

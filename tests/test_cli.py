@@ -1,34 +1,13 @@
 """CLI smoke tests: drive the real verbs through Typer's runner against live Flagsmith,
 sharing one store across invocations (as separate processes would via the db file).
 Also asserts the CI exit-code convention (0 none / 2 changes / 1 error)."""
-import contextlib
 import json
 
-import pytest
 from typer.testing import CliRunner
 
 from flagpromote import cli
-from flagpromote.runtime import Runtime
-from flagpromote.store import Store
 
 runner = CliRunner()
-
-
-@pytest.fixture
-def cli_env(world, tmp_path, monkeypatch):
-    store = Store(str(tmp_path / "cli.db"))
-    rt = Runtime(settings=world.client.s, client=world.client, store=store,
-                 source=world.source, target=world.target)
-
-    @contextlib.contextmanager
-    def fake_open_runtime(settings=None):
-        yield rt
-
-    monkeypatch.setattr(cli, "open_runtime", fake_open_runtime)
-    try:
-        yield world, rt
-    finally:
-        store.close()
 
 
 def test_cli_version():

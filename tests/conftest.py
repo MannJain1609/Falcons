@@ -145,3 +145,27 @@ def store(tmp_path):
         yield s
     finally:
         s.close()
+
+
+@pytest.fixture
+def cli_env(world, tmp_path, monkeypatch):
+    """Drive the Typer CLI against live Flagsmith with a shared store, as separate
+    process invocations would via the db file. Yields (world, runtime)."""
+    import contextlib
+
+    from flagpromote import cli
+    from flagpromote.runtime import Runtime
+
+    store = Store(str(tmp_path / "cli.db"))
+    rt = Runtime(settings=world.client.s, client=world.client, store=store,
+                 source=world.source, target=world.target)
+
+    @contextlib.contextmanager
+    def fake_open_runtime(settings=None):
+        yield rt
+
+    monkeypatch.setattr(cli, "open_runtime", fake_open_runtime)
+    try:
+        yield world, rt
+    finally:
+        store.close()
