@@ -213,4 +213,26 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 - `tests/depth/test_cli_mcp_parity.py` (`2` tests): CLI (`--json` + exit codes) vs MCP (`Client(server.mcp)`) parity across `diff`, `plan`, `apply`, `verify`, `undo`, `withdraw`, and `ledger`.
 - `tests/depth/test_ttl_boundaries.py` (`2` tests): injected-clock boundaries (`TTL-1s`, `TTL`, `TTL+1us`, `TTL+1s`, `ttl_hours=0`) across `approve`, `apply`, idempotent replay, `resume`, `verify`, `undo`, and `withdraw`.
 
+---
+
+## T4 — Fault Injection & Crash Recovery (`toxiproxy`, `docker pause`, `kill -9`, `tmpfs` ENOSPC)
+
+### Real Bugs Exposed & Fixed (Failing-Test-First)
+8. **Blind write-retry on lost HTTP replies re-sent `PATCH`/`PUT` & leaked unhandled `httpx` errors** (`src/flagpromote/client.py`, `apply.py`, `verify.py`, `cli.py`):
+   - *Root cause on `main`*: `FlagsmithClient._request` (`src/flagpromote/client.py:130`) retried ALL exceptions in `(httpx.HTTPError,)` identically across `GET`, `PATCH`, and `PUT` without reading target state first. If a `PATCH` landed on Flagsmith and the TCP reply was dropped/reset by a proxy, `_request` blindly re-sent `PATCH`; persistent drops raised raw `httpx.HTTPError` past `apply_plan`/`verify_plan`/`cli` without recording `FLAG_UNKNOWN` (Flow 32), leaving `APPLYING` locked with an ambiguous journal.
+   - *Fix*: Added `retry_on_transport_error` (defaulting `False` on `PATCH`/`PUT` in `client.py`, preserving 429/5xx retries), wrapped pre-apply reads in `apply_plan` so `APPROVED` remains clean and lock-free on Flagsmith outage, and implemented bounded **read-first retry** in `_write_flag`: on `httpx.HTTPError`, sleep and call `get_flag_raw`; if live state matches desired fingerprint, journal `RETRY_READ` + `FLAG_APPLIED` without re-sending `PATCH`/`PUT`; if drifted, journal `FLAG_DRIFT` and halt; on retry exhaustion, journal **`FLAG_UNKNOWN`** and halt `FAILED` (allowing `resume_plan` to recover idempotently once Flagsmith returns). Wrapped `(FlagsmithError, httpx.HTTPError)` cleanly across `apply.py`, `verify.py` (preserving Flow 39 `evaluate_transient` inconclusive behavior), and `cli.py`.
+9. **`resume_plan` falsely halted as drift when a paused/in-flight `PATCH` landed between scan and write** (`src/flagpromote/apply.py`):
+   - *Root cause*: Triggered by the real `docker pause flagsmith_api` fault test — an in-flight `PATCH` buffered while `flagsmith_api` was frozen completed asynchronously right after `docker unpause`, between `resume_plan`'s initial target-state scan (which still saw `pre_fp` and queued the flag) and `_write_flag`'s pre-write re-read (which saw `desired_fp != pre_fp`), causing `_write_flag` to journal `FLAG_DRIFT` (`"changed during apply window"`) even though target had reached the exact `desired_fp`.
+   - *Fix*: Added `allow_already_desired=True` on `_write_flag` calls from `resume_plan` so a late-landing identical `desired_fp` resolves cleanly as `FLAG_APPLIED` (zero redundant rewrite) while any unexpected third value still halts immediately on `FLAG_DRIFT`.
+
+### T4 Fault-Injection Suite (`tests/depth/test_fault_injection.py` — `9/9` passing)
+- **Toxiproxy (`ghcr.io/shopify/toxiproxy:2.11.0`, 3 tests)**:
+  - Transient lost reply (`limit_data` + `reset_peer` on 1st `PATCH` of flag 3): verified exactly **1 `PATCH` reached Flagsmith**, `RETRY_READ` + `APPLIED` recorded, and live target matches source.
+  - Persistent lost reply on flag 3 (`reset_peer` on all retries): verified `FLAG_UNKNOWN` recorded in journal, `state == "FAILED"`, lock released, and `resume_plan` after toxic removal skipped re-writing flag 3 (`patch_counts == 0`) while completing flag 4 -> `APPLIED`.
+  - Latency / timeout toxics (`latency` exceeding `FlagsmithClient.timeout`): verified `apply_plan` fails cleanly (`APPROVED` preserved, lock released, zero target writes) and `verify_plan` records `VerifyError` cleanly without altering target state.
+- **Docker `pause` / `unpause` (`1` test)**: Paused `flagsmith_api` mid-batch before flag 3, verified clean timeout/halt without lock leak, unpaused, and verified `resume_plan` finishes `APPLIED` cleanly with target matching source.
+- **Subprocess `SIGKILL` (`kill -9`) matrix (`4` journal boundary points)**: `before_patch`, `after_patch_before_journal`, `after_journal_before_next`, and `before_lock_release`. Every point recovered via `unlock` + `resume_plan` to `APPLIED` with intact SQLite (`PRAGMA integrity_check == "ok"`) and exact target parity.
+- **Real `tmpfs` disk-full (`ENOSPC`, `1` test)**: Mounted a `512k` `tmpfs` (`sudo mount -t tmpfs`), filled free space to `ENOSPC`, forced `sqlite3.OperationalError` during journal writes, verified zero silent partial commits and `PRAGMA integrity_check == "ok"` after freeing space.
+
+
 

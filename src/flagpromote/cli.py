@@ -10,12 +10,14 @@ from __future__ import annotations
 import json as _json
 from typing import Optional
 
+import httpx
 import typer
 
 from flagpromote import __version__
 from flagpromote import apply as apply_mod
 from flagpromote import render, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
+from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
 
@@ -51,7 +53,7 @@ def diff(
             res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
                              requester="(diff)", reason="standalone diff",
                              feature_names=_features(feature), tag=tag, prune=prune, persist=False)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         typer.echo(_json.dumps(render.plan_to_dict(res, reveal=reveal), indent=2, default=str)
                    if as_json else render.plan_to_text(res, reveal=reveal))
@@ -81,7 +83,7 @@ def plan(
             if prune and not _confirm_prune(preview, yes):
                 typer.echo("aborted (prune not confirmed)", err=True); raise typer.Exit(1)
             res = build_plan(rt.client, rt.store, **common)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         typer.echo(_json.dumps(render.plan_to_dict(res), indent=2, default=str)
                    if as_json else render.plan_to_text(res))
@@ -259,7 +261,7 @@ def undo(plan_id: str, requester: str = typer.Option(..., "--as"),
     with open_runtime() as rt:
         try:
             res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=requester, reason=reason)
-        except PlanError as e:
+        except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         if res.diffs:
             typer.echo(render.plan_to_text(res))   # what the undo will restore (flow 16)

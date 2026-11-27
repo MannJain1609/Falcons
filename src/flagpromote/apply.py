@@ -14,6 +14,9 @@ Guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import time
+
+import httpx
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint, plan_hash
@@ -100,23 +103,36 @@ def _verify_approved_integrity(
 def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
                 is_undo: bool, it: dict, desired_raw: dict, snapshots: dict,
                 seg_cache: dict[str, dict[int, str] | None] | None = None,
-                *, replace: bool = False) -> tuple[str, str]:
+                *, replace: bool = False, allow_already_desired: bool = False) -> tuple[str, str]:
     """Flow 35: re-read a flag immediately before writing it; refuse to clobber a
     concurrent change. Then write it atomically (PATCH promote / PUT restore or prune).
+    On transport ambiguity (httpx.HTTPError), read target state BEFORE retrying so a
+    landed write with a lost reply is never re-sent blindly; persistent transport
+    failures record FLAG_UNKNOWN (flow 32).
     Returns ('applied'|'drift'|'error', detail) and journals the outcome."""
     fid, name = it["feature_id"], it["feature_name"]
+    sc = seg_cache if seg_cache is not None else {}
+    desired_fp = _norm_fp(client, sc, _cfg(fid, name, desired_raw), is_undo=is_undo)
     pre = snapshots.get(fid)
+    pre_fp = _norm_fp(client, sc, _cfg(fid, name, pre), is_undo=is_undo) if pre is not None else None
     live_now = None
     if pre is not None:
-        live_now = client.get_flag_raw(target_key, fid)
-        sc = seg_cache if seg_cache is not None else {}
-        if _norm_fp(client, sc, _cfg(fid, name, live_now), is_undo=is_undo) != _norm_fp(client, sc, _cfg(fid, name, pre), is_undo=is_undo):
+        try:
+            live_now = client.get_flag_raw(target_key, fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid,
+                              detail=f"{name}: unreadable before write ({e})")
+            return "error", f"{name}: {e}"
+        live_fp = _norm_fp(client, sc, _cfg(fid, name, live_now), is_undo=is_undo)
+        if live_fp != pre_fp:
+            if allow_already_desired and live_fp == desired_fp:
+                store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+                return "applied", name
             store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
                               detail=f"{name} changed during apply window; halting")
             return "drift", name
     body = desired_raw
     if replace and not is_undo and live_now is not None and live_now.get("segment_overrides"):
-        sc = seg_cache if seg_cache is not None else {}
         if "names" not in sc:
             try:
                 sc["names"] = {s["id"]: s.get("name") for s in client.list_segments()}
@@ -136,16 +152,48 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
             body = {**desired_raw, "segment_overrides": sorted(
                 non_pipe + live_pipe, key=lambda o: (int(o.get("priority", 0)), int(o["segment"]["id"]))
             )}
-    try:
-        if is_undo or replace:
-            client.put_flag(target_key, fid, body)   # full replace (undo restore or --prune)
-        else:
-            client.patch_flag(target_key, fid, body)  # atomic promote (upsert)
-    except FlagsmithError as e:
-        store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
-        return "error", f"{name}: {e}"
-    store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
-    return "applied", name
+
+    max_retries = max(0, int(getattr(client, "max_retries", 0) or 0))
+    sleep_fn = getattr(client, "_sleep", time.sleep)
+    for attempt in range(max_retries + 1):
+        try:
+            if is_undo or replace:
+                client.put_flag(target_key, fid, body)   # full replace (undo restore or --prune)
+            else:
+                client.patch_flag(target_key, fid, body)  # atomic promote (upsert)
+            store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+            return "applied", name
+        except FlagsmithError as e:
+            store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
+            return "error", f"{name}: {e}"
+        except httpx.HTTPError as e:
+            if attempt < max_retries:
+                sleep_fn(0.1 * (2 ** attempt))
+                try:
+                    cur_raw = client.get_flag_raw(target_key, fid)
+                except (FlagsmithError, httpx.HTTPError):
+                    continue
+                cur_fp = _norm_fp(client, sc, _cfg(fid, name, cur_raw), is_undo=is_undo)
+                if cur_fp == desired_fp:
+                    store.add_journal(
+                        plan_id, "RETRY_READ", feature_id=fid,
+                        detail=f"{name}: write confirmed landed via read-first after {type(e).__name__}",
+                    )
+                    store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+                    return "applied", name
+                if pre_fp is not None and cur_fp != pre_fp:
+                    store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
+                                      detail=f"{name} drifted during retry window; halting")
+                    return "drift", name
+                continue
+            store.add_journal(
+                plan_id, "FLAG_UNKNOWN", feature_id=fid,
+                detail=f"{name}: transport error ({e}); outcome unknown",
+            )
+            return "error", f"{name}: unknown outcome ({e})"
+    # unreachable, defensive fallback
+    store.add_journal(plan_id, "FLAG_UNKNOWN", feature_id=fid, detail=f"{name}: outcome unknown")
+    return "error", f"{name}: unknown outcome"
 
 
 def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
@@ -222,12 +270,15 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
             fid, name = it["feature_id"], it["feature_name"]
             desired_raw = _json(it["after_json"])
             desired_fp = _norm_fp(client, seg_cache, _cfg(fid, name, desired_raw), is_undo=is_undo)
-            if not is_undo:
-                live_src_fp = _norm_fp(client, seg_cache, client.get_flag(source_key, fid, name), is_undo=False)
-                if live_src_fp != desired_fp:
-                    source_drift.append(name)
-                    continue
-            live_tgt_fp = _norm_fp(client, seg_cache, client.get_flag(target_key, fid, name), is_undo=is_undo)
+            try:
+                if not is_undo:
+                    live_src_fp = _norm_fp(client, seg_cache, client.get_flag(source_key, fid, name), is_undo=False)
+                    if live_src_fp != desired_fp:
+                        source_drift.append(name)
+                        continue
+                live_tgt_fp = _norm_fp(client, seg_cache, client.get_flag(target_key, fid, name), is_undo=is_undo)
+            except (FlagsmithError, httpx.HTTPError) as e:
+                raise ApplyError(f"Flagsmith unreadable during pre-apply check: {e}") from e
             if live_tgt_fp == desired_fp:
                 already_desired.append(name)
                 continue
@@ -346,7 +397,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
                 continue
             try:
                 live_fp = _norm_fp(client, seg_cache, client.get_flag(target_key, fid, name), is_undo=is_undo)
-            except FlagsmithError as e:
+            except (FlagsmithError, httpx.HTTPError) as e:
                 store.add_journal(plan_id, "RESUME_STOP", feature_id=fid, detail=f"{name}: unreadable ({e})")
                 store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
                 return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
@@ -367,7 +418,8 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         for it, desired_raw in pending:
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
                                           it, desired_raw, snapshots, seg_cache,
-                                          replace=(is_undo or is_prune))
+                                          replace=(is_undo or is_prune),
+                                          allow_already_desired=True)
             if outcome == "applied":
                 applied.append(detail)
                 continue

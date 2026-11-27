@@ -78,10 +78,15 @@ class FlagsmithClient:
         return h
 
     def _request(self, method: str, url: str, *, body: Any = None,
-                 auth: str | None = None, env_key: str | None = None) -> Any:
+                 auth: str | None = None, env_key: str | None = None,
+                 retry_on_transport_error: bool | None = None) -> Any:
         # flow 19: bounded retries with exponential backoff on transient errors
         # (429 / 5xx). Per-flag atomicity + idempotent writes mean a retried PATCH
         # cannot half-apply a flag. Change-request 409s are NOT retried.
+        # Non-idempotent-in-window mutations (PATCH/PUT) must NOT blindly retry
+        # transport errors (httpx.HTTPError) before reading target state first.
+        if retry_on_transport_error is None:
+            retry_on_transport_error = method.upper() not in ("PATCH", "PUT")
         headers = self._headers(auth, env_key)
         last_exc: httpx.HTTPError | None = None
         for attempt in range(self.max_retries + 1):
@@ -89,7 +94,7 @@ class FlagsmithClient:
                 r = self._http.request(method, url, json=body, headers=headers)
             except httpx.HTTPError as e:  # connection refused, timeout, etc.
                 last_exc = e
-                if attempt < self.max_retries:
+                if retry_on_transport_error and attempt < self.max_retries:
                     self._sleep(0.1 * (2 ** attempt))
                     continue
                 raise
