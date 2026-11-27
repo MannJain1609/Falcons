@@ -152,7 +152,8 @@ def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
                                            requester=requester, reason=reason)
         except PlanError as e:
             raise ToolError(f"{e}. Undo needs an applied plan; check `plan_status`.") from e
-        out = {"undo_plan_id": res.plan_id, "message": res.message}
+        out = {"undo_plan_id": res.plan_id, "message": res.message,
+               "changes": render.plan_to_dict(res)["changes"]}   # what it will restore
         if res.plan_id:
             out["next_step"] = (f"awaiting out-of-band approval by an allowlisted person who is "
                                 f"not {requester!r}; then `apply` the undo plan")

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 
 from .client import FlagsmithClient
+from .diff import diff_flag
 from .hashing import plan_hash
 from .models import FlagConfig, PlanState
 from .planner import PlanError, PlanResult
@@ -45,6 +46,8 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
 
     restore_items: list[tuple[int, str, dict, dict]] = []  # (fid, name, restore_body, live_now_raw)
     hash_pairs: list[tuple[FlagConfig, FlagConfig]] = []
+    diffs: list = []
+    noops: list[str] = []
     for fid, snap in snapshots.items():
         if applied_fids and fid not in applied_fids:
             continue
@@ -54,6 +57,11 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
         live_cfg = FlagConfig.from_future(fid, name, live_now)
         restore_items.append((fid, name, snap, live_now))
         hash_pairs.append((restore_cfg, live_cfg))
+        fd = diff_flag(restore_cfg, live_cfg, prune=True)   # exact restore: removals included
+        if fd.refused_reason or fd.has_changes:
+            diffs.append(fd)
+        else:
+            noops.append(name)
 
     if not restore_items:
         return PlanResult(plan_id=None, plan_hash="", message="nothing applied to undo")
@@ -77,6 +85,6 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
     honesty = ("restores environment default, segment overrides and MV weights from the "
                "pre-apply snapshot. Cannot restore: audit-log rows, already-fired webhooks, "
                "or evaluations already served to end users.")
-    return PlanResult(plan_id=plan_id, plan_hash=ph,
+    return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=diffs, noops=noops,
                       message=(f"undo plan {plan_id} created for {len(restore_items)} flag(s); "
                                f"approve to restore. {honesty}"))

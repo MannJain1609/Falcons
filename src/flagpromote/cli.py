@@ -237,7 +237,10 @@ def undo(plan_id: str, requester: str = typer.Option(..., "--as"),
             res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=requester, reason=reason)
         except PlanError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
-        typer.echo(res.message or f"undo plan {res.plan_id}")
+        if res.diffs:
+            typer.echo(render.plan_to_text(res))   # what the undo will restore (flow 16)
+        else:
+            typer.echo(res.message or f"undo plan {res.plan_id}")
 
 
 @app.command()
