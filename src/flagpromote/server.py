@@ -38,14 +38,14 @@ def _apply_hint(msg: str) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
-def health() -> dict:
+def health() -> str:
     """Report that the Flag Promote server is alive and which version it is. Read-only."""
-    return {"status": "ok", "server": "flag-promote", "version": __version__}
+    return render.compact_json({"status": "ok", "server": "flag-promote", "version": __version__})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
 def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
-         prune: bool = False) -> dict:
+         prune: bool = False) -> str:
     """Show what promoting the source env to the target env would change. Creates no plan.
 
     `feature`: optional list of feature names (default: all). `tag`: expand a tag to flags.
@@ -58,13 +58,13 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
                              tag=tag, prune=prune, persist=False)
         except PlanError as e:
             raise ToolError(str(e)) from e
-        return render.plan_to_dict(res)
+        return render.compact_json(render.plan_to_dict(res))
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
          tag: Optional[str] = None, prune: bool = False,
-         include: Optional[list[str]] = None, confirm_prune: Optional[str] = None) -> dict:
+         include: Optional[list[str]] = None, confirm_prune: Optional[str] = None) -> str:
     """Create an approvable promotion plan and persist it. Returns the plan id and diff.
 
     The plan must then be approved out-of-band (CLI) by an allowlisted person who is not
@@ -97,27 +97,37 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
         if res.plan_id:   # no-op / all-refused plans persist nothing, so nothing to approve
             out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
                                 f"not {requester!r}; this agent cannot approve")
-        return out
+        return render.compact_json(out)
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
-def plan_status(plan_id: str) -> dict:
-    """Return a plan's state, approvals and journal."""
+def plan_status(plan_id: str, include_journal: bool = False) -> str:
+    """Return a plan's summary: state, approvals, flag/event counts and the last event.
+    Pass `include_journal=true` for the full per-flag journal (large)."""
     with open_runtime() as rt:
         p = rt.store.get_plan(plan_id)
         if not p:
             raise ToolError(f"no such plan {plan_id}; list plans with the `ledger` tool")
-        return {
+        journal = rt.store.journal(plan_id)
+        last = journal[-1] if journal else None
+        out = {
             "plan_id": plan_id, "state": p["state"], "kind": p["kind"],
             "requester": p["requester"], "plan_hash": p["plan_hash"],
             "approved_hash": p["approved_hash"], "expires_at": p["expires_at"],
-            "approvals": rt.store.approvals(plan_id),
-            "journal": rt.store.journal(plan_id),
+            "approvals": [{"actor": a["actor"], "decision": a["decision"],
+                           "reason": a.get("reason")} for a in rt.store.approvals(plan_id)],
+            "flags": len([i for i in rt.store.items(plan_id) if i["action"] != "refused"]),
+            "journal_events": len(journal),
+            "last_event": ({"status": last["status"], "detail": last["detail"], "at": last["at"]}
+                           if last else None),
         }
+        if include_journal:
+            out["journal"] = journal
+        return render.compact_json(out)
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
-def apply(plan_id: str, actor: str) -> dict:
+def apply(plan_id: str, actor: str) -> str:
     """Apply an APPROVED plan to the target environment. Re-hashes both sides first and
     refuses on drift; per-flag atomic; idempotent on re-invocation."""
     with open_runtime() as rt:
@@ -125,13 +135,14 @@ def apply(plan_id: str, actor: str) -> dict:
             res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
         except apply_mod.ApplyError as e:
             raise ToolError(_apply_hint(str(e))) from e
-        return {"plan_id": plan_id, "state": res.state, "applied": res.applied,
-                "already_desired": res.noop, "failed": res.failed,
-                "idempotent": res.idempotent, "message": res.message}
+        return render.compact_json({
+            "plan_id": plan_id, "state": res.state, "applied": res.applied,
+            "already_desired": res.noop, "failed": res.failed,
+            "idempotent": res.idempotent, "message": res.message})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-def withdraw(plan_id: str, requester: str) -> dict:
+def withdraw(plan_id: str, requester: str) -> str:
     """Withdraw your own pending plan (flow 7) -> WITHDRAWN, freeing its flags for a new
     plan (flow 28). Only the requester/editor may; reviewers reject out-of-band via the CLI."""
     with open_runtime() as rt:
@@ -139,11 +150,11 @@ def withdraw(plan_id: str, requester: str) -> dict:
             d = withdraw_fn(rt.store, plan_id, requester)
         except ApprovalError as e:
             raise ToolError(str(e)) from e
-        return {"plan_id": plan_id, "state": d.state}
+        return render.compact_json({"plan_id": plan_id, "state": d.state})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
-def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
+def undo(plan_id: str, requester: str, reason: str = "revert") -> str:
     """Propose an undo of an APPLIED plan (flow 16): creates a NEW plan restoring the
     pre-apply snapshot. It needs its own out-of-band approval before `apply`."""
     with open_runtime() as rt:
@@ -157,40 +168,44 @@ def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
         if res.plan_id:
             out["next_step"] = (f"awaiting out-of-band approval by an allowlisted person who is "
                                 f"not {requester!r}; then `apply` the undo plan")
-        return out
+        return render.compact_json(out)
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
-def verify(plan_id: str) -> dict:
+def verify(plan_id: str) -> str:
     """Verify an applied plan: structural re-read + behavioural transient-identity checks."""
     with open_runtime() as rt:
         try:
             vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
         except verify_mod.VerifyError as e:
             raise ToolError(f"{e}. Verify only works on an applied plan; check `plan_status`.") from e
-        return {"plan_id": plan_id, "state": vr.state, "ok": vr.ok,
-                "verdicts": [{"feature": v.feature_name, "structural_ok": v.structural_ok,
-                              "behavioural": v.behavioural, "notes": v.notes} for v in vr.verdicts]}
+        return render.compact_json({
+            "plan_id": plan_id, "state": vr.state, "ok": vr.ok,
+            "verdicts": [{"feature": v.feature_name, "structural_ok": v.structural_ok,
+                          "behavioural": v.behavioural, "notes": v.notes} for v in vr.verdicts]})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
 def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
            actor: Optional[str] = None, tag: Optional[str] = None,
-           since: Optional[str] = None, until: Optional[str] = None) -> dict:
+           since: Optional[str] = None, until: Optional[str] = None,
+           limit: int = 20) -> str:
     """Query the Flag Promote audit ledger by env / requester / actor / tag / date range.
+    Newest first, at most `limit` rows (default 20); `total` is the unlimited match count.
 
     Each row carries plan hash, binding approver, linked undo plan, retry count and any
     voided-after-approval event (flow 21)."""
     with open_runtime() as rt:
         rows = rt.store.ledger(target_env_id=target_env_id, requester=requester,
                                actor=actor, tag=tag, since=since, until=until)
-        return {"count": len(rows), "plans": [
+        total, rows = len(rows), rows[:max(limit, 0)]
+        return render.compact_json({"count": len(rows), "total": total, "plans": [
             {"plan_id": r["id"], "state": r["state"], "kind": r["kind"],
              "requester": r["requester"], "target_env_id": r["target_env_id"],
              "plan_hash": r["plan_hash"], "approver": r["approver"],
              "undo_plan_id": r["undo_plan_id"], "scope_tag": r["scope_tag"],
              "retries": r["retries"], "voided_after_approval": r["voided_approval"],
-             "created_at": r["created_at"]} for r in rows]}
+             "created_at": r["created_at"]} for r in rows]})
 
 
 def main() -> None:

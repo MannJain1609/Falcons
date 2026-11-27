@@ -19,6 +19,10 @@ class PlanError(RuntimeError):
     pass
 
 
+TARGET_NEWER_WARNING = ("target was updated more recently than source (possible hotfix); "
+                        "review direction before applying — never silently overwritten")
+
+
 @dataclass
 class PlanResult:
     plan_id: str | None
@@ -177,8 +181,7 @@ def build_plan(
             fd.warnings.append(f"segment:{sn} is pipeline-managed; skipped (not converted)")
         # flow 14: production-ahead — note aspects where the target was changed more recently.
         if fd.has_changes and _target_is_newer(client, source.key, target.key, fid):
-            fd.warnings.append("target was updated more recently than source (possible hotfix); "
-                               "review direction before applying — never silently overwritten")
+            fd.warnings.append(TARGET_NEWER_WARNING)
         if fd.refused_reason:
             refusals.append(fd)
             continue

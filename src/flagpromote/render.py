@@ -9,7 +9,9 @@ import re
 from typing import Any
 
 from .models import AspectChange, FlagDiff
-from .planner import PlanResult
+import json
+
+from .planner import TARGET_NEWER_WARNING, PlanResult
 
 _SECRET_HINT = re.compile(r"(secret|token|password|api[_-]?key|private[_-]?key)", re.I)
 
@@ -39,7 +41,10 @@ def aspect_to_dict(c: AspectChange, *, feature: str, reveal: bool) -> dict[str, 
         after = mask(after)
     elif not reveal and c.aspect.startswith("segment:"):
         before, after = _mask_override(before, feature), _mask_override(after, feature)
-    return {"aspect": c.aspect, "kind": c.kind, "before": before, "after": after, "note": c.note}
+    out = {"aspect": c.aspect, "kind": c.kind, "before": before, "after": after}
+    if c.note:
+        out["note"] = c.note
+    return out
 
 
 def _mask_override(ov: Any, feature: str) -> Any:
@@ -52,29 +57,57 @@ def _mask_override(ov: Any, feature: str) -> Any:
 
 
 def diff_to_dict(fd: FlagDiff, *, reveal: bool = False) -> dict[str, Any]:
-    return {
-        "feature": fd.feature_name,
-        "feature_id": fd.feature_id,
-        "refused_reason": fd.refused_reason,
-        "warnings": fd.warnings,
-        "changes": [aspect_to_dict(c, feature=fd.feature_name, reveal=reveal)
-                    for c in fd.changes if c.kind != "="],
-    }
+    out: dict[str, Any] = {"feature": fd.feature_name, "feature_id": fd.feature_id}
+    if fd.refused_reason:
+        out["refused_reason"] = fd.refused_reason
+    warns = [w for w in fd.warnings if w != TARGET_NEWER_WARNING]   # collapsed per plan
+    if warns:
+        out["warnings"] = warns
+    out["changes"] = [aspect_to_dict(c, feature=fd.feature_name, reveal=reveal)
+                      for c in fd.changes if c.kind != "="]
+    return out
+
+
+def target_newer_flags(res: PlanResult) -> list[str]:
+    return [d.feature_name for d in res.diffs if TARGET_NEWER_WARNING in d.warnings]
+
+
+def compact_json(obj: Any) -> str:
+    """Token-lean JSON for MCP tool output: no whitespace, null fields omitted (a null
+    `before`/`after` inside a change is meaningful and kept; top-level plan_id too)."""
+    def strip(o: Any, keep: tuple[str, ...] = ()) -> Any:
+        if isinstance(o, dict):
+            return {k: (v if k in ("before", "after") else strip(v)) for k, v in o.items()
+                    if v is not None or k in keep or k in ("before", "after")}
+        if isinstance(o, list):
+            return [strip(x) for x in o]
+        return o
+    return json.dumps(strip(obj, ("plan_id",)), separators=(",", ":"), default=str,
+                      ensure_ascii=False)
 
 
 def plan_to_dict(res: PlanResult, *, reveal: bool = False) -> dict[str, Any]:
-    return {
+    out: dict[str, Any] = {
         "plan_id": res.plan_id,
         "plan_hash": res.plan_hash,
         "can_write_target": res.can_write_target,
-        "partial": partial_banner(res),
-        "message": res.message,
-        "changes": [diff_to_dict(d, reveal=reveal) for d in res.diffs],
-        "noops": res.noops,
-        "refusals": [{"feature": d.feature_name, "reason": d.refused_reason} for d in res.refusals],
-        "summary": {"changing": len(res.diffs), "noop": len(res.noops),
-                    "refused": len(res.refusals)},
     }
+    if partial_banner(res):
+        out["partial"] = partial_banner(res)
+    if res.message:
+        out["message"] = res.message
+    out["changes"] = [diff_to_dict(d, reveal=reveal) for d in res.diffs]
+    if res.noops:
+        out["noops"] = res.noops
+    if res.refusals:
+        out["refusals"] = [{"feature": d.feature_name, "reason": d.refused_reason}
+                           for d in res.refusals]
+    newer = target_newer_flags(res)
+    if newer:
+        out["warnings"] = {"target_newer": {"text": TARGET_NEWER_WARNING, "flags": newer}}
+    out["summary"] = {"changing": len(res.diffs), "noop": len(res.noops),
+                      "refused": len(res.refusals)}
+    return out
 
 
 def prune_summary(res: PlanResult) -> tuple[int, list[tuple[str, int]]]:
@@ -103,7 +136,7 @@ def prune_token(res: PlanResult) -> str:
 _KIND_GLYPH = {"+": "＋", "~": "~", "-": "－", "=": "="}
 
 
-def diff_to_text(fd: FlagDiff, *, reveal: bool = False) -> str:
+def diff_to_text(fd: FlagDiff, *, reveal: bool = False, collapse_newer: bool = False) -> str:
     if fd.refused_reason:
         return f"  ⊘ {fd.feature_name}: REFUSED — {fd.refused_reason}"
     lines = [f"  ● {fd.feature_name}"]
@@ -115,6 +148,8 @@ def diff_to_text(fd: FlagDiff, *, reveal: bool = False) -> str:
         lines.append(f"      {glyph} {c.aspect}: {d['before']}  →  {d['after']}"
                      + (f"   ({c.note})" if c.note else ""))
     for w in fd.warnings:
+        if collapse_newer and w == TARGET_NEWER_WARNING:
+            continue
         lines.append(f"      ⚠ {w}")
     return "\n".join(lines)
 
@@ -136,9 +171,14 @@ def plan_to_text(res: PlanResult, *, reveal: bool = False) -> str:
         out.append(banner)
     out.append(f"can write target: {'yes' if res.can_write_target else 'NO'}")
     for d in res.diffs:
-        out.append(diff_to_text(d, reveal=reveal))
+        out.append(diff_to_text(d, reveal=reveal, collapse_newer=True))
     for d in res.refusals:
         out.append(diff_to_text(d))
+    newer = target_newer_flags(res)
+    if newer:
+        out.append(f"  ⚠ target was updated more recently than source for {len(newer)} flag(s) "
+                   f"({', '.join(newer)}): possible hotfix; review direction before applying — "
+                   "never silently overwritten")
     if res.noops:
         out.append(f"  = {len(res.noops)} flag(s) identical (no change): {', '.join(res.noops)}")
     out.append(f"summary: {len(res.diffs)} changing · {len(res.noops)} no-op · {len(res.refusals)} refused")
