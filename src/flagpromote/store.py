@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS plans (
     reason TEXT,
     requester TEXT NOT NULL,
     scope_tag TEXT,
+    prune INTEGER NOT NULL DEFAULT 0,
     editors TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
@@ -97,6 +98,8 @@ class Store:
         cols = {r["name"] for r in self._c.execute("PRAGMA table_info(plans)")}
         if "scope_tag" not in cols:
             self._c.execute("ALTER TABLE plans ADD COLUMN scope_tag TEXT")
+        if "prune" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN prune INTEGER NOT NULL DEFAULT 0")
 
     def close(self) -> None:
         self._c.close()
@@ -106,16 +109,16 @@ class Store:
                     target_env_id: int, target_env_key: str, plan_hash: str,
                     reason: str, requester: str, ttl_hours: int = 24,
                     kind: str = "promote", parent_plan_id: str | None = None,
-                    scope_tag: str | None = None) -> str:
+                    scope_tag: str | None = None, prune: bool = False) -> str:
         pid = uuid.uuid4().hex[:12]
         now = self.clock()
         self._c.execute(
             "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
             "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
-            "created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "prune, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
              target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
-             now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
+             int(bool(prune)), now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
         self._c.commit()
         return pid
 

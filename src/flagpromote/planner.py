@@ -163,6 +163,10 @@ def build_plan(
             tgt_cfg = FlagConfig(feature_id=fid, feature_name=name, enabled=False, value=None)
 
         # flow 12: pipeline-managed overrides are skipped, never converted.
+        tgt_pipe_overrides = tuple(
+            o for o in tgt_cfg.segment_overrides
+            if pipeline_segment_prefix and o.segment_name and o.segment_name.startswith(pipeline_segment_prefix)
+        )
         src_cfg, skipped = _strip_pipeline_overrides(src_cfg, pipeline_segment_prefix)
         tgt_cfg, _ = _strip_pipeline_overrides(tgt_cfg, pipeline_segment_prefix)
 
@@ -181,7 +185,12 @@ def build_plan(
         changing.append(fd)
         hash_pairs.append((src_cfg, tgt_cfg))
         target_snapshots[fid] = tgt_raw
-        desired_bodies[fid] = src_cfg.to_future_body()
+        if prune and tgt_pipe_overrides:
+            merged = tuple(sorted(src_cfg.segment_overrides + tgt_pipe_overrides,
+                                  key=lambda o: (o.priority, o.segment_id)))
+            desired_bodies[fid] = dataclasses.replace(src_cfg, segment_overrides=merged).to_future_body(replace=True)
+        else:
+            desired_bodies[fid] = src_cfg.to_future_body(replace=prune)
 
     ph = plan_hash(hash_pairs) if hash_pairs else ""
 
@@ -204,7 +213,7 @@ def build_plan(
             source_env_id=source.id, source_env_key=source.key,
             target_env_id=target.id, target_env_key=target.key,
             plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
-            scope_tag=tag)
+            scope_tag=tag, prune=prune)
         for fd in changing:
             store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
                            before=[dataclasses.asdict(c) for c in fd.changes],

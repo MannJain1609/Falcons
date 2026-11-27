@@ -78,6 +78,7 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
 
     target_key = plan["target_env_key"]
     is_undo = plan["kind"] == "undo"
+    is_prune = bool(plan.get("prune"))
     items = [i for i in store.items(plan_id) if i["action"] != "refused"]
     segments = {s["id"]: s for s in client.list_segments()}
     seg_names = {sid: s.get("name") for sid, s in segments.items()}
@@ -94,7 +95,7 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
         # intended config against the live target. Any PLANNED aspect still differing is
         # a contradiction / plan-accuracy bug; target-only overrides we never touched
         # surface as warnings, not contradictions.
-        rediff = diff_flag(desired, live)
+        rediff = diff_flag(desired, live, prune=is_prune)
         structural = not rediff.has_changes and not rediff.refused_reason
         v = FlagVerdict(feature_name=name, structural_ok=structural)
         if not structural:

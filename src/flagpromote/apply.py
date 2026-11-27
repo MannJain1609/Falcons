@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint
-from .models import FlagConfig, PlanState, enrich_segment_names, strip_pipeline_overrides
+from .models import FlagConfig, PlanState, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import can, next_state
 from .store import Store
 
@@ -55,12 +55,14 @@ def _norm_fp(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None
 
 def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
                 is_undo: bool, it: dict, desired_raw: dict, snapshots: dict,
-                seg_cache: dict[str, dict[int, str] | None] | None = None) -> tuple[str, str]:
+                seg_cache: dict[str, dict[int, str] | None] | None = None,
+                *, replace: bool = False) -> tuple[str, str]:
     """Flow 35: re-read a flag immediately before writing it; refuse to clobber a
-    concurrent change. Then write it atomically (PATCH promote / PUT restore).
+    concurrent change. Then write it atomically (PATCH promote / PUT restore or prune).
     Returns ('applied'|'drift'|'error', detail) and journals the outcome."""
     fid, name = it["feature_id"], it["feature_name"]
     pre = snapshots.get(fid)
+    live_now = None
     if pre is not None:
         live_now = client.get_flag_raw(target_key, fid)
         sc = seg_cache if seg_cache is not None else {}
@@ -68,11 +70,33 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
             store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
                               detail=f"{name} changed during apply window; halting")
             return "drift", name
+    body = desired_raw
+    if replace and not is_undo and live_now is not None and live_now.get("segment_overrides"):
+        sc = seg_cache if seg_cache is not None else {}
+        if "names" not in sc:
+            try:
+                sc["names"] = {s["id"]: s.get("name") for s in client.list_segments()}
+            except Exception:
+                sc["names"] = {}
+        names = sc["names"] or {}
+        live_pipe = [
+            SegmentOverride.from_api(o).to_api()
+            for o in live_now.get("segment_overrides", [])
+            if (names.get(int(o["segment"]["id"])) or "").startswith("pipeline:")
+        ]
+        if live_pipe:
+            non_pipe = [
+                o for o in desired_raw.get("segment_overrides", [])
+                if not (names.get(int(o["segment"]["id"])) or "").startswith("pipeline:")
+            ]
+            body = {**desired_raw, "segment_overrides": sorted(
+                non_pipe + live_pipe, key=lambda o: (int(o.get("priority", 0)), int(o["segment"]["id"]))
+            )}
     try:
-        if is_undo:
-            client.put_flag(target_key, fid, desired_raw)   # full restore
+        if is_undo or replace:
+            client.put_flag(target_key, fid, body)   # full replace (undo restore or --prune)
         else:
-            client.patch_flag(target_key, fid, desired_raw)  # atomic promote
+            client.patch_flag(target_key, fid, body)  # atomic promote (upsert)
     except FlagsmithError as e:
         store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
         return "error", f"{name}: {e}"
@@ -110,6 +134,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         raise ApplyError("plan expired before apply; re-plan")
 
     is_undo = plan["kind"] == "undo"
+    is_prune = bool(plan.get("prune"))
     target_env_id = plan["target_env_id"]
     target_key = plan["target_env_key"]
     source_key = plan["source_env_key"]
@@ -184,7 +209,8 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                                    message=(f"aborted after {len(applied)} flag(s); {len(remaining)} untouched — "
                                             "resume to continue or undo to roll back"))
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
-                                          it, desired_raw, snapshots, seg_cache)
+                                          it, desired_raw, snapshots, seg_cache,
+                                          replace=(is_undo or is_prune))
             if outcome == "applied":
                 applied.append(detail)
                 continue
@@ -231,6 +257,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         raise ApplyError(f"resume only recovers a plan left APPLYING or FAILED (state is {cur.value})")
 
     is_undo = plan["kind"] == "undo"
+    is_prune = bool(plan.get("prune"))
     target_env_id = plan["target_env_id"]
     target_key = plan["target_env_key"]
 
@@ -275,7 +302,8 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         store.add_journal(plan_id, "RESUME", detail=f"by {actor}; recovered {len(applied)}, {len(pending)} to write")
         for it, desired_raw in pending:
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
-                                          it, desired_raw, snapshots, seg_cache)
+                                          it, desired_raw, snapshots, seg_cache,
+                                          replace=(is_undo or is_prune))
             if outcome == "applied":
                 applied.append(detail)
                 continue
