@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .client import FlagsmithClient, FlagsmithError
-from .hashing import flag_fingerprint
+from .hashing import flag_fingerprint, plan_hash
 from .models import FlagConfig, PlanState
 from .statemachine import can, next_state
 from .store import Store
@@ -66,6 +66,32 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
     return "applied", name
 
 
+def _integrity_ok(store: Store, plan: dict, items: list[dict], snapshots: dict) -> bool:
+    """Hash binding (CONTEXT rule 3): the stored plan content (desired bodies + pre-apply
+    snapshots) must still hash to exactly what the approver approved. Catches a plan row
+    edited or extended after approval before anything is written."""
+    approved = plan.get("approved_hash")
+    if not approved or approved != plan.get("plan_hash"):
+        return False
+    pairs = []
+    for it in items:
+        pre = snapshots.get(it["feature_id"])
+        if pre is None:
+            return False
+        pairs.append((_cfg(it["feature_id"], it["feature_name"], _json(it["after_json"])),
+                      _cfg(it["feature_id"], it["feature_name"], pre)))
+    return bool(pairs) and plan_hash(pairs) == approved
+
+
+def _void_tampered(store: Store, plan_id: str, cur: PlanState) -> ApplyResult:
+    msg = ("integrity check failed: stored plan content no longer matches the approved hash "
+           "(plan row edited after approval?); nothing written — re-plan and re-approve")
+    if can(cur, "void"):
+        store.set_state(plan_id, next_state(cur, "void").value)
+    store.add_journal(plan_id, "INTEGRITY_FAILED", detail=msg)
+    return ApplyResult(plan_id=plan_id, state=store.get_plan(plan_id)["state"], message=msg)
+
+
 def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
     """A successful undo flips its parent to UNDONE (best-effort; only if legal)."""
     if plan["kind"] == "undo" and plan["parent_plan_id"]:
@@ -109,6 +135,8 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     try:
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
+        if not _integrity_ok(store, plan, items, snapshots):
+            return _void_tampered(store, plan_id, cur)
 
         # --- flows 8 / 25: re-read both sides live and classify each flag ---
         # Compare against the state approved (source side = desired; target side =
@@ -226,6 +254,8 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
     try:
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
+        if not _integrity_ok(store, plan, items, snapshots):
+            return _void_tampered(store, plan_id, cur)
         done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
 
         applied: list[str] = []
