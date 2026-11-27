@@ -1,13 +1,23 @@
-"""Flag Promote CLI (skeleton).
+"""Flag Promote CLI: diff, plan, approve, reject, withdraw, apply, verify, undo, status,
+ledger. The CLI is where humans make out-of-band decisions — note there is an `approve`
+verb here but NO approve tool on the MCP server (separation of duties, flow 5).
 
-Phase 0 placeholder so the `flagpromote` / `fp` entry points resolve. Real verbs
-(diff, plan, approve, apply, verify, undo, ledger) are added in later phases.
+Exit codes (CI convention, flows 3/38): 0 = no differences / success, 2 = differences
+found (diff/plan), 1 = error.
 """
 from __future__ import annotations
+
+import json as _json
+from typing import Optional
 
 import typer
 
 from flagpromote import __version__
+from flagpromote import apply as apply_mod
+from flagpromote import render, undo as undo_mod, verify as verify_mod
+from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
+from flagpromote.planner import PlanError, build_plan
+from flagpromote.runtime import open_runtime
 
 app = typer.Typer(help="Flag Promote — promote Flagsmith flags like code ships.", no_args_is_help=True)
 
@@ -21,6 +31,159 @@ def _root() -> None:
 def version() -> None:
     """Print the Flag Promote version."""
     typer.echo(f"flagpromote {__version__}")
+
+
+def _features(names: Optional[list[str]]) -> Optional[list[str]]:
+    return list(names) if names else None
+
+
+@app.command()
+def diff(
+    feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s); default = all"),
+    tag: Optional[str] = typer.Option(None, "--tag", help="expand a tag to its flags"),
+    prune: bool = typer.Option(False, "--prune", help="render target-only overrides as removals"),
+    reveal: bool = typer.Option(False, "--reveal", help="reveal masked sensitive values"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable output"),
+) -> None:
+    """Show what promoting source -> target would change. Creates no plan."""
+    with open_runtime() as rt:
+        try:
+            res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
+                             requester="(diff)", reason="standalone diff",
+                             feature_names=_features(feature), tag=tag, prune=prune, persist=False)
+        except PlanError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(_json.dumps(render.plan_to_dict(res, reveal=reveal), indent=2, default=str)
+                   if as_json else render.plan_to_text(res, reveal=reveal))
+        raise typer.Exit(2 if res.diffs else 0)
+
+
+@app.command()
+def plan(
+    requester: str = typer.Option(..., "--requester", "-r", help="who is requesting the promotion"),
+    reason: str = typer.Option(..., "--reason", help="why"),
+    feature: list[str] = typer.Option(None, "--feature", "-f"),
+    tag: Optional[str] = typer.Option(None, "--tag"),
+    prune: bool = typer.Option(False, "--prune"),
+    include: list[str] = typer.Option(None, "--include", help="force-include a kill-switch-tagged flag"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Create an approvable promotion plan."""
+    with open_runtime() as rt:
+        try:
+            res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
+                             requester=requester, reason=reason, feature_names=_features(feature),
+                             tag=tag, prune=prune, include=tuple(include or ()),
+                             batch_cap=rt.settings.batch_cap, ttl_hours=rt.settings.plan_ttl_hours)
+        except PlanError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(_json.dumps(render.plan_to_dict(res), indent=2, default=str)
+                   if as_json else render.plan_to_text(res))
+        raise typer.Exit(2 if res.diffs else 0)
+
+
+@app.command()
+def approve(plan_id: str, approver: str = typer.Option(..., "--as", help="your name (allowlisted)")) -> None:
+    """Approve a plan (out-of-band; requester/editor may not approve)."""
+    with open_runtime() as rt:
+        allow = rt.settings.approvers_for(rt.target.id)
+        try:
+            d = approve_fn(rt.store, plan_id, approver, approvers=allow)
+        except ApprovalError as e:
+            typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {d.state} by {d.actor} (hash {(d.bound_hash or '')[:12]})")
+
+
+@app.command()
+def reject(plan_id: str, approver: str = typer.Option(..., "--as"),
+           reason: str = typer.Option(..., "--reason", help="required")) -> None:
+    """Reject a plan with a required reason."""
+    with open_runtime() as rt:
+        try:
+            d = reject_fn(rt.store, plan_id, approver, approvers=rt.settings.approvers_for(rt.target.id), reason=reason)
+        except ApprovalError as e:
+            typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {d.state}")
+
+
+@app.command()
+def withdraw(plan_id: str, requester: str = typer.Option(..., "--as")) -> None:
+    """Withdraw your own plan."""
+    with open_runtime() as rt:
+        try:
+            d = withdraw_fn(rt.store, plan_id, requester)
+        except ApprovalError as e:
+            typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {d.state}")
+
+
+@app.command()
+def apply(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
+    """Apply an approved plan to the target environment."""
+    with open_runtime() as rt:
+        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        typer.echo(f"{plan_id}: {res.state}")
+        if res.applied:
+            typer.echo(f"  applied: {', '.join(res.applied)}")
+        if res.noop:
+            typer.echo(f"  already desired: {', '.join(res.noop)}")
+        if res.message:
+            typer.echo(f"  {res.message}")
+        raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
+
+
+@app.command()
+def verify(plan_id: str) -> None:
+    """Verify an applied plan structurally and behaviourally."""
+    with open_runtime() as rt:
+        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        typer.echo(f"{plan_id}: {vr.state}")
+        for v in vr.verdicts:
+            mark = "✓" if v.structural_ok else "✗"
+            typer.echo(f"  {mark} {v.feature_name} [{v.behavioural}]")
+            for n in v.notes:
+                typer.echo(f"      - {n}")
+        raise typer.Exit(0 if vr.ok else 1)
+
+
+@app.command()
+def undo(plan_id: str, requester: str = typer.Option(..., "--as"),
+         reason: str = typer.Option("revert", "--reason")) -> None:
+    """Build an undo (restore) plan from an applied plan's snapshot."""
+    with open_runtime() as rt:
+        try:
+            res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=requester, reason=reason)
+        except PlanError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(res.message or f"undo plan {res.plan_id}")
+
+
+@app.command()
+def status(plan_id: str) -> None:
+    """Show a plan's current state, approvals and journal."""
+    with open_runtime() as rt:
+        p = rt.store.get_plan(plan_id)
+        if not p:
+            typer.echo(f"no such plan {plan_id}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {p['state']}  kind={p['kind']}  requester={p['requester']}")
+        typer.echo(f"  hash={p['plan_hash'][:12]} approved={ (p['approved_hash'] or '')[:12] } expires={p['expires_at']}")
+        for a in rt.store.approvals(plan_id):
+            typer.echo(f"  approval: {a['decision']} by {a['actor']} ({a.get('reason') or ''})")
+        for j in rt.store.journal(plan_id):
+            typer.echo(f"  journal: {j['status']} {j.get('detail') or ''}")
+
+
+@app.command()
+def ledger(target_env: Optional[int] = typer.Option(None, "--target-env"),
+           requester: Optional[str] = typer.Option(None, "--requester")) -> None:
+    """List plans (the Flag Promote ledger)."""
+    with open_runtime() as rt:
+        rows = rt.store.ledger(target_env_id=target_env, requester=requester)
+        for r in rows:
+            typer.echo(f"{r['created_at']}  {r['id']}  {r['state']:<11} {r['kind']:<8} "
+                       f"by {r['requester']}  → env {r['target_env_id']}")
+        if not rows:
+            typer.echo("(no plans)")
 
 
 if __name__ == "__main__":

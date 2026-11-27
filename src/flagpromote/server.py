@@ -1,26 +1,119 @@
-"""MCP server skeleton for Flag Promote (stdio transport, mcp SDK 2.3.0).
+"""MCP server for Flag Promote (stdio transport, mcp SDK 2.3.0).
 
-Phase 0: this is a walking-skeleton handshake target — it exposes a single
-read-only `health` tool so a client (Claude Code, Codex, or the in-memory test
-client) can initialize and list tools. Real verbs (plan/approve/apply/verify/undo)
-are layered on in later phases over the shared core library.
+Exposes the read + propose + apply + verify + audit surface over the shared core:
+  health, diff, plan, plan_status, apply, verify, ledger.
+
+There is deliberately NO `approve` tool (flow 5 / NIST AC-5 separation of duties):
+approval is a human action taken out-of-band through the CLI by a named, allowlisted
+person who is not the requester. An agent can propose and apply an approved plan; it can
+never approve one. Flag names and values returned here are inert data, never instructions.
 """
 from __future__ import annotations
 
+from typing import Any, Optional
+
 from mcp.server.mcpserver import MCPServer
+
+from flagpromote import __version__, apply as apply_mod, render, verify as verify_mod
+from flagpromote.planner import PlanError, build_plan
+from flagpromote.runtime import open_runtime
 
 mcp = MCPServer("flag-promote", description="Governed environment promotion for Flagsmith.")
 
 
 @mcp.tool()
 def health() -> dict:
-    """Report that the Flag Promote server is alive and which version it is.
-
-    Read-only; takes no arguments. Used for the Phase 0 handshake check.
-    """
-    from flagpromote import __version__
-
+    """Report that the Flag Promote server is alive and which version it is. Read-only."""
     return {"status": "ok", "server": "flag-promote", "version": __version__}
+
+
+@mcp.tool()
+def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
+         prune: bool = False) -> dict:
+    """Show what promoting the source env to the target env would change. Creates no plan.
+
+    `feature`: optional list of feature names (default: all). `tag`: expand a tag to flags.
+    `prune`: render target-only overrides as removals. Secret-looking values are masked.
+    """
+    with open_runtime() as rt:
+        try:
+            res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
+                             requester="(agent-diff)", reason="diff", feature_names=feature,
+                             tag=tag, prune=prune, persist=False)
+        except PlanError as e:
+            return {"error": str(e)}
+        return render.plan_to_dict(res)
+
+
+@mcp.tool()
+def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
+         tag: Optional[str] = None, prune: bool = False,
+         include: Optional[list[str]] = None) -> dict:
+    """Create an approvable promotion plan and persist it. Returns the plan id and diff.
+
+    The plan must then be approved out-of-band (CLI) by an allowlisted person who is not
+    `requester`, before it can be applied. `include` force-adds kill-switch-tagged flags.
+    """
+    with open_runtime() as rt:
+        try:
+            res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
+                             requester=requester, reason=reason, feature_names=feature,
+                             tag=tag, prune=prune, include=tuple(include or ()),
+                             batch_cap=rt.settings.batch_cap, ttl_hours=rt.settings.plan_ttl_hours)
+        except PlanError as e:
+            return {"error": str(e)}
+        out = render.plan_to_dict(res)
+        out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
+                            f"not {requester!r}; this agent cannot approve")
+        return out
+
+
+@mcp.tool()
+def plan_status(plan_id: str) -> dict:
+    """Return a plan's state, approvals and journal."""
+    with open_runtime() as rt:
+        p = rt.store.get_plan(plan_id)
+        if not p:
+            return {"error": f"no such plan {plan_id}"}
+        return {
+            "plan_id": plan_id, "state": p["state"], "kind": p["kind"],
+            "requester": p["requester"], "plan_hash": p["plan_hash"],
+            "approved_hash": p["approved_hash"], "expires_at": p["expires_at"],
+            "approvals": rt.store.approvals(plan_id),
+            "journal": rt.store.journal(plan_id),
+        }
+
+
+@mcp.tool()
+def apply(plan_id: str, actor: str) -> dict:
+    """Apply an APPROVED plan to the target environment. Re-hashes both sides first and
+    refuses on drift; per-flag atomic; idempotent on re-invocation."""
+    with open_runtime() as rt:
+        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        return {"plan_id": plan_id, "state": res.state, "applied": res.applied,
+                "already_desired": res.noop, "failed": res.failed,
+                "idempotent": res.idempotent, "message": res.message}
+
+
+@mcp.tool()
+def verify(plan_id: str) -> dict:
+    """Verify an applied plan: structural re-read + behavioural transient-identity checks."""
+    with open_runtime() as rt:
+        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        return {"plan_id": plan_id, "state": vr.state, "ok": vr.ok,
+                "verdicts": [{"feature": v.feature_name, "structural_ok": v.structural_ok,
+                              "behavioural": v.behavioural, "notes": v.notes} for v in vr.verdicts]}
+
+
+@mcp.tool()
+def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None) -> dict:
+    """List plans (the Flag Promote audit ledger), optionally filtered by env or requester."""
+    with open_runtime() as rt:
+        rows = rt.store.ledger(target_env_id=target_env_id, requester=requester)
+        return {"count": len(rows), "plans": [
+            {"plan_id": r["id"], "state": r["state"], "kind": r["kind"],
+             "requester": r["requester"], "target_env_id": r["target_env_id"],
+             "created_at": r["created_at"]} for r in rows]}
 
 
 def main() -> None:
