@@ -247,13 +247,42 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
     - *Fix*: Reversed merge order to `{**load_env(), **os.environ}` (`os.environ` wins over `.env`) and wired `FLAGPROMOTE_DB_PATH` into `Settings.from_env()`.
 
 ### T5 Operational Drill Summary (`tests/depth/test_operational_drills.py` — `6/6` passing)
-- **Bounded multi-cycle live soak**: `15` full `plan -> approve -> apply -> verify -> undo -> approve -> apply` cycles (`30` Flagsmith write+verify lifecycles across `3` flags each) over **`24.14s`** (bounded cycle soak rather than a multi-hour wall-clock run). Measured deltas via `/proc/<pid>/fd`, `lsof -a -nP -p <pid> -i TCP:8000`, and file stats:
-  - Open file descriptors: **`7 -> 7` (max `7`, delta `0`)**
-  - TCP sockets to Flagsmith `:8000`: **`1 -> 1` (max `1`, delta `0`, session fixture client only)**
-  - SQLite DB size after checkpoint: **`135,168` bytes (`wal=0`, `shm=0`)**, `30` ledger rows, `PRAGMA integrity_check == "ok"`.
+- **Live wall-clock soak (standalone, `scripts/soak_live.py`; not collected by `pytest -q`)**: `846` full `plan -> approve -> apply -> verify -> undo -> approve -> apply` cycles (`5,076` Flagsmith write+verify lifecycles across `3` flags each, `1,714` ledger plans) plus `11` real wall-clock lock-heartbeat probes over **`2.101 h` (`7,562 s`) of process-active runtime, `0` failures**. Full timeline, methodology, and deltas are in the **T5b** section below; the original `15`-cycle / `24.14s` test (`test_operational_soak_cycles_fd_socket_and_db_growth`) is retained only as a fast in-suite smoke check (`fds 7 -> 7`, `tcp 1 -> 1`, DB `135,168` bytes, `integrity_check == "ok"`).
 - **Mid-lifecycle backup & restore**: Verified both online `sqlite3.Connection.backup()` and WAL-aware file backup (`.db` + `-wal` + `-shm`) capture active `APPLIED`, `APPROVED`, and `PLANNED` states in uncheckpointed WAL, pass `PRAGMA integrity_check == "ok"`, and drive `apply`, `verify`, `withdraw`, and `undo` cleanly against live Flagsmith.
 - **MCP stdio server restarts (`3` separate `python -m flagpromote.server` subprocesses)**: Preserved pending `PLANNED` plans, out-of-band `APPROVED` decisions, and exact `expires_at` TTL timestamps across restarts, then executed `apply`, `verify`, `undo`, `withdraw`, and `ledger` cleanly.
 - **NTP clock-skew sanity**: Verified backward skew (`-2h`, `-30s`) does not falsely expire plans, retains negative `lock_age_seconds < lock_stale_seconds` fail-closed, preserves ledger visibility, and forward jump (`+25h`) expires plans cleanly while allowing recovery when clock skew settles.
+
+### T5b — Real Multi-Hour Live Soak (follow-up)
+
+**What ran**: `uv run python scripts/soak_live.py --hours 2.1 --sample-seconds 300` against live local Flagsmith OSS (`2.295.2`, project `1`, source/target envs from `.env`), in a standalone process outside the pytest suite (marked as a script, so `pytest -q` is unaffected and still `223 passed`). Raw artifacts: `research/soak/soak_timeline.jsonl` (start + `26` samples + `11` heartbeat probes + end) and `research/soak/soak_summary.json`.
+
+**Workload**: three isolated features (`fp_soak_<uid>_{a,b,c}`, deleted at the end) were promoted `source -> target`, then undone, on a fresh `open_runtime()` (new `FlagsmithClient` + SQLite `Store`) every cycle, with one cycle started every ~8 s. Each cycle: `build_plan -> approve (siddhesh) -> apply_plan -> verify_plan -> build_undo_plan -> approve -> apply_plan`, asserting `APPLIED`/`VERIFIED` states and no residual target lock. Every ~10 minutes a **lock-heartbeat probe** replaced a cycle with a real apply whose `patch_flag` slept `25 s` per flag (`3` flags, held lock `75.6 s` > `lock_stale_seconds=60`) while a watcher thread (own SQLite connection) sampled `lock_age_seconds` every `1 s`.
+
+**Timeline (UTC) and clocks**: started `15:57:29`, ended `18:22:57` (`2h25m` wall-clock span). The process-active monotonic runtime was `7,562.2 s = 2.101 h`; the sandbox VM was suspended between agent turns (observed as wall-clock advancing faster than process `etime`), so the `2.101 h` figure is the honest active-load duration and the wall-clock span is larger. Both exceed the required 2 h.
+
+**Sampled every 5 min (`26` samples)**:
+
+| Metric | Base (t=0) | Min / Max over run | End (t=126 min) | Delta |
+|---|---:|---:|---:|---:|
+| Open fds of soak process (`/proc/<pid>/fd`) | `6` | `6 / 6` | `6` | **`0`** |
+| TCP connections to Flagsmith `:8000` (`lsof -a -nP -p <pid> -i TCP:8000`) | `1` | `1 / 1` | `1` (idle seed client, `CLOSE_WAIT`) | **`0`** |
+| SQLite DB size (`soak.db`) | `53,248 B` | - | `4,472,832 B` (`wal=0`, `shm=0`) | `+4.42 MB` (`~2.6 KB` per ledger plan, linear: `1,714` plans) |
+| Soak process RSS | `36,316 kB` | `41,864 / 60,140 kB` | `59,640 kB` | `+23.3 MB`, plateaued at `60,132 kB` from minute `90` to the end |
+| `flagsmith_api` container memory | `738.2 MiB` | - | `741.0 MiB` | `+2.8 MiB` |
+| `flagsmith_task_processor` container memory | `247.7 MiB` | - | `250.4 MiB` | `+2.7 MiB` |
+| `flagsmith_postgres` container memory | `175.0 MiB` | `213 / 266 MiB` | `212.1 MiB` | page-cache noise |
+| Postgres connections to `flagsmith` DB | `29` | `29 / 45` | `45` | `+16` (see finding below) |
+
+**Cycle latency** (start to finish of one `plan -> ... -> undo` cycle, excluding heartbeat probes): `p50 1.467 s`, `p95 3.095 s`; the only outlier (`79.6 s`) is the cycle that absorbed a heartbeat probe. No degradation trend over time.
+
+**Heartbeat result**: `11 / 11` probes held the target lock `75.6 s` (past the `60 s` stale threshold) with a maximum observed `lock_age_seconds` of `24.9 s` (about one `25 s` flag interval, so the per-flag heartbeat kept it fresh); `locks_left == 0` at the end.
+
+**Final integrity**: `PRAGMA integrity_check == "ok"`, `1,714` plans (`857 APPLIED` undo plans, `846 VERIFIED` originals, `11 UNDONE` heartbeat-probe originals), `0` leftover locks, `0` `fp_soak_*` features left in Flagsmith project `1` (verified in Postgres), temp DB directory removed, demo data re-seeded.
+
+**Findings from the soak**
+1. **No client-side leak**: fds and Flagsmith TCP connections were flat for `846` cycles with a new client per cycle. RSS rose with ledger growth then plateaued (Python allocator + SQLite page cache), no unbounded trend.
+2. **Flagsmith-side connection growth (not caused by Flag Promote's client)**: `pg_stat_activity` connections from `flagsmith_task_processor` grew `29 -> 45` (`+16` in `2.1 h`) while `flagsmith_api` (`3` gunicorn workers x `2` threads) held a constant `7`. The growth tracks Flagsmith's own task-processor connection handling under sustained write load (about `7` feature-state writes per second of audit/webhook-style tasks); at `~8` per hour it would take well over `6 h` of the same load to approach Postgres `max_connections=100`. This was not reproduced to a plateau within the window, so it is recorded as a residual operational risk for Flagsmith deployments (set `CONN_MAX_AGE`/pool limits on the task processor) rather than a Flag Promote defect.
+3. **Ledger growth is linear** (`~2.6 KB` per plan including snapshots), so a busy team at hundreds of plans per day stays in single-digit MB per month; `fp ledger` latency was not measured past `1,714` rows.
 
 ---
 
@@ -451,3 +480,4 @@ Executed two time-boxed exploratory charters against live Flagsmith (`2.295.2`),
 
 
 
+7. **Flagsmith task-processor Postgres connection growth under sustained writes**: observed `+16` connections in `2.1 h` (`29 -> 45` of `max_connections=100`) in the T5b soak; originates in Flagsmith's task processor, not Flag Promote's client (whose fds and TCP sockets stayed flat). Monitor it, and bound it with a connection pool or `CONN_MAX_AGE` in long-lived Flagsmith deployments.
