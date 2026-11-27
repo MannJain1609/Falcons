@@ -166,7 +166,7 @@ def test_canary_scan_cli_mcp_verify_undo_ledger_and_errors(world, tmp_path, monk
             ("plans", "id, kind, plan_hash, reason, requester, scope_tag"),
             ("approvals", "actor, decision, reason, bound_hash"),
             ("journal", "status, detail"),
-            ("plan_items", "feature_name, action, before_json, refused_reason"),
+            ("plan_items", "feature_name, action, refused_reason")   # before_json holds faithful values by design (lead decision 2),
         ):
             rows = con.execute(f"SELECT {cols} FROM {table}").fetchall()
             blob = json.dumps(rows)

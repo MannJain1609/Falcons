@@ -233,12 +233,13 @@ def build_plan(
                 scope_tag=tag, prune=prune,
                 pipeline_seg_ids=sorted(pipe_ids), expected_items=len(changing))
             for fd in changing:
-                masked_before = [
-                    render.aspect_to_dict(c, feature=fd.feature_name, reveal=False)
+                # faithful values at rest; masking happens only when rendering (render.py)
+                faithful_before = [
+                    render.aspect_to_dict(c, feature=fd.feature_name, reveal=True)
                     for c in fd.changes
                 ]
                 store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
-                               before=masked_before,
+                               before=faithful_before,
                                after=desired_bodies[fd.feature_id])
                 store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
             for fd in refusals:

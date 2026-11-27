@@ -30,12 +30,19 @@ class Decision:
     bound_hash: str | None = None
 
 
+# Visible-looking-blank letters/symbols that are not in C*/Z*/M* but render as nothing.
+_INVISIBLE_FILLERS = {"\u2800", "\u3164", "\u115f", "\u1160", "\uffa0", "\u180e"}
+
+
 def _canon_actor(name: str) -> str:
-    cleaned = "".join(
-        ch for ch in unicodedata.normalize("NFKC", name)
-        if unicodedata.category(ch) not in ("Cf", "Cc")
+    """Identity canonicalisation for separation-of-duties comparisons only (the allowlist
+    stays exact): NFKC + casefold, then drop every control/format/unassigned (C*),
+    separator (Z*) and combining-mark (M*) codepoint plus blank filler glyphs."""
+    folded = unicodedata.normalize("NFKC", name).casefold()
+    return "".join(
+        ch for ch in folded
+        if unicodedata.category(ch)[0] not in ("C", "Z", "M") and ch not in _INVISIBLE_FILLERS
     )
-    return cleaned.strip().casefold()
 
 
 def _strip_seg_ids(cfg: FlagConfig, skip_ids: set[int]) -> FlagConfig:
@@ -171,7 +178,8 @@ def withdraw(store: Store, plan_id: str, requester: str, *, reason: str | None =
                 f"cannot withdraw plan {plan_id} in state {cur.value} (only PLANNED plans can be withdrawn); "
                 f"inspect with `fp status {plan_id}`"
             )
-        if requester != plan["requester"] and requester not in store.editors(plan_id):
+        canon = _canon_actor(requester)
+        if canon != _canon_actor(plan["requester"]) and canon not in {_canon_actor(e) for e in store.editors(plan_id)}:
             raise ApprovalError(
                 f"only the requester or an editor may withdraw plan {plan_id} "
                 f"(requester {plan['requester']!r}); run `fp withdraw {plan_id} --as {plan['requester']}`"
