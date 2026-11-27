@@ -217,7 +217,7 @@ def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
 def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
     plan = store.get_plan(plan_id)
     if plan is None:
-        raise ApplyError(f"plan {plan_id} not found")
+        raise ApplyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
 
     cur = PlanState(plan["state"])
 
@@ -231,11 +231,14 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         held = store.get_lock(plan["target_env_id"])
         if held:
             raise ApplyError(f"target env {plan['target_env_id']} is locked by apply of plan "
-                             f"{held['plan_id']} (holder {held['holder']}); try again later")
+                             f"{held['plan_id']} (holder {held['holder']}); wait or run `fp unlock {plan['target_env_id']}` if stale")
     if cur != PlanState.APPROVED:
-        raise ApplyError(f"cannot apply a plan in state {cur.value} (must be APPROVED)")
+        raise ApplyError(
+            f"cannot apply plan {plan_id} in state {cur.value} (must be APPROVED); "
+            f"run `fp approve {plan_id} --as <approver>` or check `fp status {plan_id}`"
+        )
     if store.is_expired(plan_id):
-        raise ApplyError("plan expired before apply; re-plan")
+        raise ApplyError(f"plan {plan_id} expired before apply; run `fp plan` again")
 
     is_undo = plan["kind"] == "undo"
     is_prune = bool(plan.get("prune"))
@@ -247,7 +250,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     if not store.acquire_lock(target_env_id, holder=actor, plan_id=plan_id):
         held = store.get_lock(target_env_id)
         raise ApplyError(f"target env {target_env_id} is locked by apply of plan "
-                         f"{held['plan_id']} (holder {held['holder']}); try again later")
+                         f"{held['plan_id']} (holder {held['holder']}); wait or run `fp unlock {target_env_id}` if stale")
 
     try:
         plan = store.get_plan(plan_id) or plan
@@ -366,7 +369,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
     """
     plan = store.get_plan(plan_id)
     if plan is None:
-        raise ApplyError(f"plan {plan_id} not found")
+        raise ApplyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
     cur = PlanState(plan["state"])
     if cur in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
         applied = [j["detail"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"]
@@ -374,7 +377,10 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
                            idempotent=True, message="plan already applied")
     # APPLYING = crashed mid-apply; FAILED = halted mid-batch or aborted (flows 18, 32).
     if cur not in (PlanState.APPLYING, PlanState.FAILED):
-        raise ApplyError(f"resume only recovers a plan left APPLYING or FAILED (state is {cur.value})")
+        raise ApplyError(
+            f"resume only recovers plan {plan_id} when left APPLYING or FAILED (state is {cur.value}); "
+            f"inspect with `fp status {plan_id}`"
+        )
 
     is_undo = plan["kind"] == "undo"
     is_prune = bool(plan.get("prune"))
@@ -384,7 +390,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
     if not store.acquire_lock(target_env_id, holder=actor, plan_id=plan_id):
         held = store.get_lock(target_env_id)
         raise ApplyError(f"target env {target_env_id} is locked by apply of plan "
-                         f"{held['plan_id']} (holder {held['holder']}); try again later")
+                         f"{held['plan_id']} (holder {held['holder']}); wait or run `fp unlock {target_env_id}` if stale")
     try:
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)

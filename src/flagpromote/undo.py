@@ -27,10 +27,13 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
                     requester: str, reason: str, ttl_hours: int = 24) -> PlanResult:
     orig = store.get_plan(applied_plan_id)
     if orig is None:
-        raise PlanError(f"plan {applied_plan_id} not found")
+        raise PlanError(f"plan {applied_plan_id} not found; run `fp ledger` to list recent plan IDs")
     cur = PlanState(orig["state"])
     if cur not in _UNDOABLE:
-        raise PlanError(f"cannot undo a plan in state {cur.value}")
+        raise PlanError(
+            f"cannot undo plan {applied_plan_id} in state {cur.value} (must be APPLIED or VERIFIED); "
+            f"inspect with `fp status {applied_plan_id}`"
+        )
 
     snapshots = store.snapshots(applied_plan_id)
     if not snapshots:

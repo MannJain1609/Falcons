@@ -106,13 +106,21 @@ def build_plan(
     if feature_names:
         scope = [n for n in feature_names]
     elif tag:
+        if tag not in tag_labels.values():
+            raise PlanError(
+                f"tag {tag!r} not found in project {client.s.project_id}; "
+                "check tags in Flagsmith or omit --tag to inspect all flags"
+            )
         scope = [name for name, f in src_features.items()
                  if any(tag_labels.get(tid) == tag for tid in f.get("tags", []))]
     else:
         scope = list(src_features.keys())  # diff-all
 
     if len(scope) > batch_cap:
-        raise PlanError(f"scope of {len(scope)} flags exceeds batch cap {batch_cap}")
+        raise PlanError(
+            f"scope of {len(scope)} flags exceeds batch cap {batch_cap}; "
+            "narrow scope with -f/--feature or --tag"
+        )
 
     names = _name_map(client)
 
@@ -135,7 +143,10 @@ def build_plan(
     for name in scope:
         sf = src_features.get(name)
         if sf is None:
-            raise PlanError(f"feature {name!r} not found in source environment")
+            raise PlanError(
+                f"feature {name!r} not found in source environment {source.id}; "
+                "run `fp diff` without -f to list available flags"
+            )
         fid = sf["id"]
         feat_tags = {tag_labels.get(tid) for tid in sf.get("tags", [])}
 
@@ -211,8 +222,9 @@ def build_plan(
                 clash = store.pending_plans_for_flag(target.id, fd.feature_id)
                 if clash:
                     raise PlanError(
-                        f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into this "
-                        f"target; the first author may withdraw it to free the flag")
+                        f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into target "
+                        f"env {target.id}; run `fp withdraw {clash[0]} --as <author>` or inspect with "
+                        f"`fp status {clash[0]}`")
 
             plan_id = store.create_plan(
                 source_env_id=source.id, source_env_key=source.key,

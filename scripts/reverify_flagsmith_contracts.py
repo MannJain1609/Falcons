@@ -488,13 +488,14 @@ def run_scoped_schemathesis(s: Settings, *, max_examples: int = 10, seed: int = 
                     "--phases", "examples,coverage,fuzzing",
                     "--mode", "positive",
                     "--max-examples", str(max_examples),
-                    "--seed", str(seed),
+                    "--seed", str(seed), "--generation-database", "none",
                     "--output-sanitize", "true",
                     "-H", f"Authorization: Token {s.api_token}",
                     "-H", f"X-Environment-Key: {ek}",
                 ],
                 capture_output=True,
                 text=True,
+                cwd=tempfile.gettempdir(),
                 timeout=120,
             )
             return res.returncode, res.stdout + ("\n" + res.stderr if res.stderr else "")

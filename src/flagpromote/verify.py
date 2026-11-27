@@ -74,10 +74,13 @@ def _first_equal_condition(rules: Any) -> dict | None:
 def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyResult:
     plan = store.get_plan(plan_id)
     if plan is None:
-        raise VerifyError(f"plan {plan_id} not found")
+        raise VerifyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
     cur = PlanState(plan["state"])
     if cur not in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
-        raise VerifyError(f"cannot verify a plan in state {cur.value} (must be APPLIED)")
+        raise VerifyError(
+            f"cannot verify plan {plan_id} in state {cur.value} (must be APPLIED); "
+            f"run `fp apply {plan_id} --as <actor>` first or check `fp status {plan_id}`"
+        )
 
     target_key = plan["target_env_key"]
     is_undo = plan["kind"] == "undo"

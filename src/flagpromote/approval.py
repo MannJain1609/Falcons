@@ -74,7 +74,7 @@ def _verify_plan_integrity(store: Store, plan: dict) -> None:
 def _load(store: Store, plan_id: str) -> dict:
     plan = store.get_plan(plan_id)
     if plan is None:
-        raise ApprovalError(f"plan {plan_id} not found")
+        raise ApprovalError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
     return plan
 
 
@@ -90,18 +90,32 @@ def approve(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, 
                             actor=(prior or {}).get("actor", approver),
                             bound_hash=plan["approved_hash"])
         if cur != PlanState.PLANNED:
-            raise ApprovalError(f"cannot approve a plan in state {cur.value} "
-                                "(decided plans are immutable)")
+            raise ApprovalError(
+                f"cannot approve plan {plan_id} in state {cur.value} "
+                f"(decided plans are immutable); inspect with `fp status {plan_id}`"
+            )
         if store.is_expired(plan_id):
-            raise ApprovalError("plan has expired; re-plan to refresh the hash")
+            raise ApprovalError(
+                f"plan {plan_id} has expired; run `fp plan` again to refresh the hash"
+            )
 
         if approver not in approvers:
-            raise ApprovalError(f"{approver!r} is not on the approver allowlist {list(approvers)}")
+            raise ApprovalError(
+                f"{approver!r} is not on the approver allowlist {list(approvers)} for plan {plan_id}; "
+                f"run `fp approve {plan_id} --as <approver>` with an allowlisted reviewer"
+            )
         canon_apv = _canon_actor(approver)
         if canon_apv == _canon_actor(plan["requester"]):
-            raise ApprovalError("separation of duties: the requester cannot approve their own plan")
+            raise ApprovalError(
+                f"separation of duties: the requester cannot approve their own plan {plan_id} "
+                f"(requester {plan['requester']!r}); have an allowlisted reviewer run "
+                f"`fp approve {plan_id} --as <approver>`"
+            )
         if canon_apv in {_canon_actor(e) for e in store.editors(plan_id)}:
-            raise ApprovalError("separation of duties: an editor of the plan cannot approve it")
+            raise ApprovalError(
+                f"separation of duties: an editor of plan {plan_id} cannot approve it; "
+                f"have another allowlisted reviewer run `fp approve {plan_id} --as <approver>`"
+            )
         _verify_plan_integrity(store, plan)
 
         new = next_state(cur, "approve")
@@ -118,15 +132,25 @@ def reject(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, .
         plan = _load(store, plan_id)
         cur = PlanState(plan["state"])
         if cur != PlanState.PLANNED:
-            raise ApprovalError(f"cannot reject a plan in state {cur.value}")
+            raise ApprovalError(
+                f"cannot reject plan {plan_id} in state {cur.value}; inspect with `fp status {plan_id}`"
+            )
         if not (reason and reason.strip()):
-            raise ApprovalError("rejection requires a reason (flow 7)")
+            raise ApprovalError(
+                f"rejection of plan {plan_id} requires a reason (flow 7); "
+                f"run `fp reject {plan_id} --as {approver} --reason \"...\"`"
+            )
         if approver not in approvers:
-            raise ApprovalError(f"{approver!r} is not on the approver allowlist {list(approvers)}")
+            raise ApprovalError(
+                f"{approver!r} is not on the approver allowlist {list(approvers)} for plan {plan_id}; "
+                f"run `fp reject {plan_id} --as <approver> --reason \"...\"` with an allowlisted reviewer"
+            )
         canon_apv = _canon_actor(approver)
         if canon_apv == _canon_actor(plan["requester"]) or canon_apv in {_canon_actor(e) for e in store.editors(plan_id)}:
-            raise ApprovalError("the requester/an editor cannot reject their own plan (reject is a "
-                                "reviewer decision); use `withdraw` to cancel it")
+            raise ApprovalError(
+                f"the requester/an editor cannot reject their own plan {plan_id} (reject is a "
+                f"reviewer decision); run `fp withdraw {plan_id} --as {approver}` to cancel it"
+            )
         new = next_state(cur, "reject")
         store.record_approval(plan_id, approver, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])
         store.set_state(plan_id, new.value)
@@ -139,9 +163,15 @@ def withdraw(store: Store, plan_id: str, requester: str, *, reason: str | None =
         plan = _load(store, plan_id)
         cur = PlanState(plan["state"])
         if cur != PlanState.PLANNED:
-            raise ApprovalError(f"cannot withdraw a plan in state {cur.value}")
+            raise ApprovalError(
+                f"cannot withdraw plan {plan_id} in state {cur.value} (only PLANNED plans can be withdrawn); "
+                f"inspect with `fp status {plan_id}`"
+            )
         if requester != plan["requester"] and requester not in store.editors(plan_id):
-            raise ApprovalError("only the requester or an editor may withdraw a plan")
+            raise ApprovalError(
+                f"only the requester or an editor may withdraw plan {plan_id} "
+                f"(requester {plan['requester']!r}); run `fp withdraw {plan_id} --as {plan['requester']}`"
+            )
         new = next_state(cur, "withdraw")
         store.set_state(plan_id, new.value)
         store.add_journal(plan_id, "WITHDRAWN", detail=f"withdrawn by {requester}: {reason or ''}")

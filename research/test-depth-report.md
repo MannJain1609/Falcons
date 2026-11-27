@@ -359,6 +359,25 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
     - *Root cause on `main`*: `_verify_plan_integrity` (`approval.py`) and `_verify_approved_integrity` (`apply.py`) parsed `after_json` and snapshot JSON outside a typed integrity guard, leaking raw `json.JSONDecodeError`/`TypeError` instead of raising `ApprovalError` or voiding + raising `ApplyError`.
     - *Fix*: Wrapped stored-plan JSON parsing in both integrity verifiers to raise `ApprovalError` and void + raise `ApplyError` cleanly.
 
+---
+
+## T10 — Usability & Consumability (Cold-Run README, `--help`, Error Rubric, Demo Rehearsal)
+
+### Cold-Run README Replay & `docs/demo.md` Rehearsal
+- **Cold-run fresh clone replay (`/tmp/fp_cold_replay`)**: Cloned `cursor/test-depth-remote-af98` into an isolated temp directory, ran `uv sync --frozen` (installed 46 packages in 269ms), ran `uv run python scripts/demo_seed.py`, and executed the README quickstart flow (`diff` exit `2` -> `plan` -> `approve` -> `apply` -> `verify` `confirmed` -> `undo` -> `approve` -> `apply` -> `ledger`).
+- **Full `docs/demo.md` 6-beat rehearsal**: Executed Beat 1 (`--tag release-42`, `PARTIAL` banner + `demo_payouts` refusal + `demo_pricing-tiers` no-op), Beat 2 (SoD self-approve refused exit `1`, second human approved), Beat 3 (simulated `v1-hotfix` target drift -> `VOIDED`, re-planned & applied), Beat 4 (`verify` confirmed default + `demo_premium` segment via transient identities), Beat 5 (`undo` snapshot restore + honest non-restorable caveat), and Beat 6 (`ledger` showing `VERIFIED`, `undo=...`, and `VOIDED-AFTER-APPROVAL`).
+- **Minor non-blocking UX notes observed**: `fp undo` renders numeric segment IDs (`segment:341`) instead of segment names in its diff preview and lacks `--json` output on CLI (`status`/`verify`/`undo`).
+
+### `--help` Completeness & Error-Message Rubric (`tests/depth/test_usability_audit.py` — `2/2` passing)
+- **`--help` audit (`14` subcommands + root)**: Found 13 options across `plan`, `reject`, `withdraw`, `apply`, `resume`, `abort`, `undo`, `ledger` with blank option descriptions and zero usage examples across commands. Added `help=` descriptions on every CLI option, `epilog="Example: ..."` on root + all 14 subcommands, and confirmed zero secret/credential CLI flags exist (`clig.dev` compliance).
+- **Error-message rubric pass (`20` error/refusal paths)**: Verified rule + object + exact next command across all 20 paths.
+
+### Real UX Bug Exposed & Fixed (Failing-Test-First)
+16. **Unknown `--tag` silently returned exit `0` (`"No changes"`) instead of failing** (`src/flagpromote/planner.py`):
+    - *Root cause on `main`*: `build_plan(..., tag=...)` filtered `src_features` without verifying `tag` existed in `tag_labels.values()`, so a mistyped tag (e.g. `fp diff --tag releae-42`) exited `0` claiming `"No changes"`.
+    - *Fix*: Raised `PlanError(f"tag {tag!r} not found in project {client.s.project_id}; ...")` when `tag` is unknown, and enriched `planner.py`, `approval.py`, `apply.py`, `verify.py`, `undo.py`, and `cli.py` error messages with object IDs and next commands.
+
+
 
 
 

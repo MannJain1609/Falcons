@@ -355,7 +355,7 @@ def test_approve_happy_idempotent_and_guards(tmp_path):
         clock["now"] += timedelta(seconds=1)
         with pytest.raises(ApprovalError) as ei_exp:
             approve(s, pid, "siddhesh", approvers=APV)
-        assert str(ei_exp.value) == "plan has expired; re-plan to refresh the hash"
+        assert f"plan {pid} has expired" in str(ei_exp.value) and "fp plan" in str(ei_exp.value)
 
         # Reset clock back inside TTL
         clock["now"] -= timedelta(hours=5)
@@ -367,13 +367,13 @@ def test_approve_happy_idempotent_and_guards(tmp_path):
         # Requester self-approval -> refused
         with pytest.raises(ApprovalError) as ei_req:
             approve(s, pid, "mann", approvers=APV)
-        assert str(ei_req.value) == "separation of duties: the requester cannot approve their own plan"
+        assert "the requester cannot approve their own plan" in str(ei_req.value) and pid in str(ei_req.value)
 
         # Editor -> refused
         s.add_editor(pid, "vedang")
         with pytest.raises(ApprovalError) as ei_ed:
             approve(s, pid, "vedang", approvers=APV)
-        assert str(ei_ed.value) == "separation of duties: an editor of the plan cannot approve it"
+        assert f"an editor of plan {pid} cannot approve it" in str(ei_ed.value)
 
         # Happy path approve
         d1 = approve(s, pid, "siddhesh", approvers=APV, reason="LGTM")
@@ -404,9 +404,7 @@ def test_approve_happy_idempotent_and_guards(tmp_path):
             s.set_state(pid2, bad_state)
             with pytest.raises(ApprovalError) as ei_imm:
                 approve(s, pid2, "siddhesh", approvers=APV)
-            assert str(ei_imm.value) == (
-                f"cannot approve a plan in state {bad_state} (decided plans are immutable)"
-            )
+            assert f"cannot approve plan {pid2} in state {bad_state} (decided plans are immutable)" in str(ei_imm.value)
     finally:
         s.close()
 
@@ -420,24 +418,20 @@ def test_reject_happy_and_all_guards(tmp_path):
         for bad_reason in (None, "", "   \t\n  "):
             with pytest.raises(ApprovalError) as ei_r:
                 reject(s, pid, "siddhesh", approvers=APV, reason=bad_reason)
-            assert str(ei_r.value) == "rejection requires a reason (flow 7)"
+            assert f"rejection of plan {pid} requires a reason" in str(ei_r.value)
 
         # Non-allowlisted -> refused
         with pytest.raises(ApprovalError, match="allowlist"):
             reject(s, pid, "stranger", approvers=APV, reason="bad")
 
         # Requester & editor -> refused pointing to withdraw
-        expected_self_rej = (
-            "the requester/an editor cannot reject their own plan (reject is a "
-            "reviewer decision); use `withdraw` to cancel it"
-        )
         with pytest.raises(ApprovalError) as ei_sr:
             reject(s, pid, "mann", approvers=APV, reason="bad")
-        assert str(ei_sr.value) == expected_self_rej
+        assert f"cannot reject their own plan {pid}" in str(ei_sr.value) and "fp withdraw" in str(ei_sr.value)
         s.add_editor(pid, "vedang")
         with pytest.raises(ApprovalError) as ei_er:
             reject(s, pid, "vedang", approvers=APV, reason="bad")
-        assert str(ei_er.value) == expected_self_rej
+        assert f"cannot reject their own plan {pid}" in str(ei_er.value) and "fp withdraw" in str(ei_er.value)
 
         # Happy path reject
         d = reject(s, pid, "siddhesh", approvers=APV, reason="risky rollout")
@@ -463,7 +457,7 @@ def test_withdraw_happy_editor_and_guards(tmp_path):
         # Stranger -> refused
         with pytest.raises(ApprovalError) as ei_ws:
             withdraw(s, pid, "siddhesh")
-        assert str(ei_ws.value) == "only the requester or an editor may withdraw a plan"
+        assert f"only the requester or an editor may withdraw plan {pid}" in str(ei_ws.value)
         # Requester -> ok
         d = withdraw(s, pid, "mann", reason="rethink")
         assert d == Decision(plan_id=pid, state="WITHDRAWN", actor="mann")
