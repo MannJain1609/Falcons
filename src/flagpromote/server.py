@@ -77,8 +77,9 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
         except PlanError as e:
             raise ToolError(str(e)) from e
         out = render.plan_to_dict(res)
-        out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
-                            f"not {requester!r}; this agent cannot approve")
+        if res.plan_id:   # no-op / all-refused plans persist nothing, so nothing to approve
+            out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
+                                f"not {requester!r}; this agent cannot approve")
         return out
 
 
