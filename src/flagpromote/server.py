@@ -13,12 +13,26 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from flagpromote import __version__, apply as apply_mod, render, verify as verify_mod
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
 
 mcp = MCPServer("flag-promote", description="Governed environment promotion for Flagsmith.")
+
+
+def _apply_hint(msg: str) -> str:
+    """Tell the agent how to fix a refused apply (isError text must be actionable)."""
+    if "must be APPROVED" in msg:
+        return (msg + ". An allowlisted person other than the requester must approve it "
+                "out-of-band (`fp approve <plan_id> --as <name>`); this agent cannot. "
+                "Check progress with `plan_status`.")
+    if "not found" in msg:
+        return msg + ". List plans with the `ledger` tool."
+    if "expired" in msg:
+        return msg + " (call `plan` again)."
+    return msg
 
 
 @mcp.tool()
@@ -41,7 +55,7 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
                              requester="(agent-diff)", reason="diff", feature_names=feature,
                              tag=tag, prune=prune, persist=False)
         except PlanError as e:
-            return {"error": str(e)}
+            raise ToolError(str(e)) from e
         return render.plan_to_dict(res)
 
 
@@ -61,7 +75,7 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
                              tag=tag, prune=prune, include=tuple(include or ()),
                              batch_cap=rt.settings.batch_cap, ttl_hours=rt.settings.plan_ttl_hours)
         except PlanError as e:
-            return {"error": str(e)}
+            raise ToolError(str(e)) from e
         out = render.plan_to_dict(res)
         out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
                             f"not {requester!r}; this agent cannot approve")
@@ -74,7 +88,7 @@ def plan_status(plan_id: str) -> dict:
     with open_runtime() as rt:
         p = rt.store.get_plan(plan_id)
         if not p:
-            return {"error": f"no such plan {plan_id}"}
+            raise ToolError(f"no such plan {plan_id}; list plans with the `ledger` tool")
         return {
             "plan_id": plan_id, "state": p["state"], "kind": p["kind"],
             "requester": p["requester"], "plan_hash": p["plan_hash"],
@@ -89,7 +103,10 @@ def apply(plan_id: str, actor: str) -> dict:
     """Apply an APPROVED plan to the target environment. Re-hashes both sides first and
     refuses on drift; per-flag atomic; idempotent on re-invocation."""
     with open_runtime() as rt:
-        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        try:
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        except apply_mod.ApplyError as e:
+            raise ToolError(_apply_hint(str(e))) from e
         return {"plan_id": plan_id, "state": res.state, "applied": res.applied,
                 "already_desired": res.noop, "failed": res.failed,
                 "idempotent": res.idempotent, "message": res.message}
@@ -99,7 +116,10 @@ def apply(plan_id: str, actor: str) -> dict:
 def verify(plan_id: str) -> dict:
     """Verify an applied plan: structural re-read + behavioural transient-identity checks."""
     with open_runtime() as rt:
-        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        try:
+            vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        except verify_mod.VerifyError as e:
+            raise ToolError(f"{e}. Verify only works on an applied plan; check `plan_status`.") from e
         return {"plan_id": plan_id, "state": vr.state, "ok": vr.ok,
                 "verdicts": [{"feature": v.feature_name, "structural_ok": v.structural_ok,
                               "behavioural": v.behavioural, "notes": v.notes} for v in vr.verdicts]}
