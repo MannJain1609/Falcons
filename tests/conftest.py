@@ -99,6 +99,24 @@ class World:
         self._segments.append(seg["id"])
         return seg["id"]
 
+    def mismatch_mv_options(self, monkeypatch) -> None:
+        """Seed helper (flow 4): Flagsmith shares MV options per feature, so a real
+        option-set mismatch cannot be created through the API. Make the planner's raw
+        TARGET read report a disjoint option set instead."""
+        real = self.client.get_flag_raw
+        target_key = self.target.key
+
+        def fake(env_key, fid, **kw):
+            body = real(env_key, fid, **kw)
+            if env_key == target_key:
+                body = dict(body)
+                ed = dict(body.get("environment_default") or {})
+                ed["variants"] = [{"id": 999001, "weight": 50.0}, {"id": 999002, "weight": 50.0}]
+                body["environment_default"] = ed
+            return body
+
+        monkeypatch.setattr(self.client, "get_flag_raw", fake)
+
     def tag(self, label: str) -> int:
         """Create (once per World) a project tag with the given exact label; return its id."""
         if label not in self._tags:
