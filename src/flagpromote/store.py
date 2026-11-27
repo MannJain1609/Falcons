@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sqlite3
 import time
 import uuid
@@ -95,8 +96,18 @@ class Store:
         self.clock = clock
         self._tx_depth = 0
         self._c = sqlite3.connect(db_path, timeout=30.0, isolation_level=None)
+        self._restrict_permissions()
         self._c.row_factory = sqlite3.Row
         self._init_db()
+
+    def _restrict_permissions(self) -> None:
+        """The ledger holds faithful (unmasked) values: keep the file owner-only (0600)."""
+        if self.db_path == ":memory:" or not os.path.exists(self.db_path):
+            return
+        try:
+            os.chmod(self.db_path, 0o600)
+        except OSError:
+            pass
 
     def _init_db(self) -> None:
         self._c.execute("PRAGMA busy_timeout=30000")
