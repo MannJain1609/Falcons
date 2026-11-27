@@ -82,6 +82,13 @@ def prune_summary(res: PlanResult) -> tuple[int, list[tuple[str, int]]]:
     return total, losing_all
 
 
+def prune_token(res: PlanResult) -> str:
+    """The typed-confirm token for a --prune plan (flows 22/30): 'prune', or 'prune N' when
+    N flags would lose ALL their overrides."""
+    _, losing_all = prune_summary(res)
+    return f"prune {len(losing_all)}" if losing_all else "prune"
+
+
 _KIND_GLYPH = {"+": "＋", "~": "~", "-": "－", "=": "="}
 
 

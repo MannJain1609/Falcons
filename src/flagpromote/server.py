@@ -64,14 +64,29 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
          tag: Optional[str] = None, prune: bool = False,
-         include: Optional[list[str]] = None) -> dict:
+         include: Optional[list[str]] = None, confirm_prune: Optional[str] = None) -> dict:
     """Create an approvable promotion plan and persist it. Returns the plan id and diff.
 
     The plan must then be approved out-of-band (CLI) by an allowlisted person who is not
     `requester`, before it can be applied. `include` force-adds kill-switch-tagged flags.
+    `prune` removes target-only overrides and needs `confirm_prune` = the typed token the
+    first (refused) call reports; show the removals to a human before passing it (flow 22).
     """
     with open_runtime() as rt:
         try:
+            if prune:
+                preview = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
+                                     requester=requester, reason=reason, feature_names=feature,
+                                     tag=tag, prune=True, include=tuple(include or ()),
+                                     batch_cap=rt.settings.batch_cap, persist=False)
+                total, losing_all = render.prune_summary(preview)
+                token = render.prune_token(preview)
+                if total and (confirm_prune or "").strip() != token:
+                    lines = [f"--prune would remove {total} target-only override(s); no plan was created."]
+                    lines += [f"{n} would lose ALL {c} of its override(s)" for n, c in losing_all]
+                    lines.append(f"Show these removals to the human; to proceed, call plan again "
+                                 f"with confirm_prune='{token}'.")
+                    raise ToolError(" ".join(lines))
             res = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
                              requester=requester, reason=reason, feature_names=feature,
                              tag=tag, prune=prune, include=tuple(include or ()),
