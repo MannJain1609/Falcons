@@ -286,9 +286,22 @@ class Store:
         row = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
         return dict(row) if row else None
 
-    def release_lock(self, target_env_id: int) -> None:
+    def heartbeat_lock(self, target_env_id: int, plan_id: str) -> None:
         with self.transaction():
-            self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
+            self._c.execute(
+                "UPDATE locks SET heartbeat_at=? WHERE target_env_id=? AND plan_id=?",
+                (self.clock().isoformat(), target_env_id, plan_id),
+            )
+
+    def release_lock(self, target_env_id: int, *, plan_id: str | None = None) -> None:
+        with self.transaction():
+            if plan_id is not None:
+                self._c.execute(
+                    "DELETE FROM locks WHERE target_env_id=? AND plan_id=?",
+                    (target_env_id, plan_id),
+                )
+            else:
+                self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
 
     def lock_age_seconds(self, target_env_id: int) -> float | None:
         """Seconds since the held lock last heartbeat, or None if no lock is held (flow 27)."""

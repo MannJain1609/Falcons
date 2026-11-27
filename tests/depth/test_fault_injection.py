@@ -336,10 +336,10 @@ def _kill9_worker(settings_dict: dict, db_path: str, plan_id: str, f2_id: int, c
         if feature_id == f2_id and status == "FLAG_APPLIED" and crash_point == "after_journal_before_next":
             os.kill(os.getpid(), signal.SIGKILL)
 
-    def patched_release(target_env_id):
+    def patched_release(target_env_id, **kw):
         if crash_point == "before_lock_release":
             os.kill(os.getpid(), signal.SIGKILL)
-        return real_release(target_env_id)
+        return real_release(target_env_id, **kw)
 
     client.patch_flag = patched_patch
     store.add_journal = patched_journal

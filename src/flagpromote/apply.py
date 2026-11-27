@@ -319,9 +319,11 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                 return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
                                    message=(f"aborted after {len(applied)} flag(s); {len(remaining)} untouched — "
                                             "resume to continue or undo to roll back"))
+            store.heartbeat_lock(target_env_id, plan_id)
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
                                           it, desired_raw, snapshots, seg_cache,
                                           replace=(is_undo or is_prune))
+            store.heartbeat_lock(target_env_id, plan_id)
             if outcome == "applied":
                 applied.append(detail)
                 continue
@@ -344,7 +346,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value,
                            applied=applied, noop=already_desired)
     finally:
-        store.release_lock(target_env_id)
+        store.release_lock(target_env_id, plan_id=plan_id)
 
 
 def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
@@ -416,10 +418,12 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
 
         store.add_journal(plan_id, "RESUME", detail=f"by {actor}; recovered {len(applied)}, {len(pending)} to write")
         for it, desired_raw in pending:
+            store.heartbeat_lock(target_env_id, plan_id)
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
                                           it, desired_raw, snapshots, seg_cache,
                                           replace=(is_undo or is_prune),
                                           allow_already_desired=True)
+            store.heartbeat_lock(target_env_id, plan_id)
             if outcome == "applied":
                 applied.append(detail)
                 continue
@@ -434,7 +438,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         _flip_parent_if_undone(store, plan, plan_id)
         return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=applied)
     finally:
-        store.release_lock(target_env_id)
+        store.release_lock(target_env_id, plan_id=plan_id)
 
 
 def _json(s):

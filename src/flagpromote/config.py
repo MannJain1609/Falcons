@@ -53,7 +53,7 @@ class Settings:
 
     @staticmethod
     def from_env(env: dict[str, str] | None = None) -> "Settings":
-        e = env if env is not None else {**os.environ, **load_env()}
+        e = env if env is not None else {**load_env(), **os.environ}
 
         def _int(key: str, default: int = 0) -> int:
             try:
@@ -70,4 +70,5 @@ class Settings:
             source_env_id=_int("SOURCE_ENV_ID"),
             target_env_key=e.get("TARGET_ENV_KEY", ""),
             target_env_id=_int("TARGET_ENV_ID"),
+            db_path=e.get("FLAGPROMOTE_DB_PATH") or str(REPO_ROOT / "flagpromote.db"),
         )

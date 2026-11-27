@@ -234,5 +234,27 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
 - **Subprocess `SIGKILL` (`kill -9`) matrix (`4` journal boundary points)**: `before_patch`, `after_patch_before_journal`, `after_journal_before_next`, and `before_lock_release`. Every point recovered via `unlock` + `resume_plan` to `APPLIED` with intact SQLite (`PRAGMA integrity_check == "ok"`) and exact target parity.
 - **Real `tmpfs` disk-full (`ENOSPC`, `1` test)**: Mounted a `512k` `tmpfs` (`sudo mount -t tmpfs`), filled free space to `ENOSPC`, forced `sqlite3.OperationalError` during journal writes, verified zero silent partial commits and `PRAGMA integrity_check == "ok"` after freeing space.
 
+---
+
+## T5 — Operational Drills (Soak, Lock Heartbeat, WAL Backup/Restore, MCP Server Restarts, Clock Skew)
+
+### Real Bugs Exposed & Fixed (Failing-Test-First)
+10. **Apply lock heartbeat never refreshed during slow batches & unconditional `release_lock` could delete another plan's lock** (`src/flagpromote/store.py`, `apply.py`):
+    - *Root cause on `main`*: `Store.acquire_lock` wrote `locks.heartbeat_at` once, and neither `apply_plan` nor `resume_plan` updated `heartbeat_at` between flags (`lock_age_seconds` grew past `lock_stale_seconds=60s` to `105s` during a 3-flag slow apply, making a live apply lock look stale to `fp unlock` without `--force`). Worse, `Store.release_lock(target_env_id)` deleted `WHERE target_env_id=?` without checking `plan_id`, allowing a delayed cleanup after an operator `unlock` to delete a subsequent active worker's lock.
+    - *Fix*: Added `Store.heartbeat_lock(target_env_id, plan_id)` called before and after each flag write in `apply_plan` and `resume_plan`, and scoped `Store.release_lock(target_env_id, *, plan_id=...)` so workers only release locks they still own (while `fp unlock` remains unscoped).
+11. **`Settings.from_env()` ignored `FLAGPROMOTE_DB_PATH` and let `.env` overwrite `os.environ`** (`src/flagpromote/config.py`):
+    - *Root cause on `main`*: `Settings.from_env()` merged `{**os.environ, **load_env()}` (so `.env` overrode process environment overrides) and hardcoded `db_path = REPO_ROOT / "flagpromote.db"` without reading `FLAGPROMOTE_DB_PATH`. Launching `python -m flagpromote.server` or `fp` with `FLAGPROMOTE_DB_PATH` or overridden target env vars silently ignored them and wrote to the repo-root DB.
+    - *Fix*: Reversed merge order to `{**load_env(), **os.environ}` (`os.environ` wins over `.env`) and wired `FLAGPROMOTE_DB_PATH` into `Settings.from_env()`.
+
+### T5 Operational Drill Summary (`tests/depth/test_operational_drills.py` — `6/6` passing)
+- **Bounded multi-cycle live soak**: `15` full `plan -> approve -> apply -> verify -> undo -> approve -> apply` cycles (`30` Flagsmith write+verify lifecycles across `3` flags each) over **`24.14s`** (bounded cycle soak rather than a multi-hour wall-clock run). Measured deltas via `/proc/<pid>/fd`, `lsof -a -nP -p <pid> -i TCP:8000`, and file stats:
+  - Open file descriptors: **`7 -> 7` (max `7`, delta `0`)**
+  - TCP sockets to Flagsmith `:8000`: **`1 -> 1` (max `1`, delta `0`, session fixture client only)**
+  - SQLite DB size after checkpoint: **`135,168` bytes (`wal=0`, `shm=0`)**, `30` ledger rows, `PRAGMA integrity_check == "ok"`.
+- **Mid-lifecycle backup & restore**: Verified both online `sqlite3.Connection.backup()` and WAL-aware file backup (`.db` + `-wal` + `-shm`) capture active `APPLIED`, `APPROVED`, and `PLANNED` states in uncheckpointed WAL, pass `PRAGMA integrity_check == "ok"`, and drive `apply`, `verify`, `withdraw`, and `undo` cleanly against live Flagsmith.
+- **MCP stdio server restarts (`3` separate `python -m flagpromote.server` subprocesses)**: Preserved pending `PLANNED` plans, out-of-band `APPROVED` decisions, and exact `expires_at` TTL timestamps across restarts, then executed `apply`, `verify`, `undo`, `withdraw`, and `ledger` cleanly.
+- **NTP clock-skew sanity**: Verified backward skew (`-2h`, `-30s`) does not falsely expire plans, retains negative `lock_age_seconds < lock_stale_seconds` fail-closed, preserves ledger visibility, and forward jump (`+25h`) expires plans cleanly while allowing recovery when clock skew settles.
+
+
 
 
