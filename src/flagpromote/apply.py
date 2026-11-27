@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .client import FlagsmithClient, FlagsmithError
-from .hashing import flag_fingerprint, plan_hash
+from .hashing import flag_fingerprint
 from .models import FlagConfig, PlanState
 from .statemachine import can, next_state
 from .store import Store
@@ -31,6 +31,7 @@ class ApplyResult:
     plan_id: str
     state: str
     applied: list[str] = field(default_factory=list)   # feature names written
+    noop: list[str] = field(default_factory=list)      # already in desired state (flow 25)
     failed: str | None = None                           # feature name that failed
     message: str | None = None
     idempotent: bool = False
@@ -73,34 +74,54 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
 
-        # --- flow 8: live re-hash of both sides; must equal the approved hash ---
-        pairs: list[tuple[FlagConfig, FlagConfig]] = []
+        # --- flows 8 / 25: re-read both sides live and classify each flag ---
+        # Compare against the state approved (source side = desired; target side =
+        # the pre-apply snapshot). Name the side and the flags that drifted (flow 8);
+        # a target already in the desired state is a no-op, not a drift (flow 25).
+        source_drift: list[str] = []
+        target_drift: list[str] = []
+        already_desired: list[str] = []
+        write_set: list[tuple[dict, dict]] = []   # (item, desired_raw)
         for it in items:
             fid, name = it["feature_id"], it["feature_name"]
             desired_raw = _json(it["after_json"])
-            if is_undo:
-                source_cfg = _cfg(fid, name, desired_raw)       # frozen restore target
-            else:
-                source_cfg = client.get_flag(source_key, fid, name)  # live source
-            target_cfg = client.get_flag(target_key, fid, name)      # live target
-            pairs.append((source_cfg, target_cfg))
+            desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+            if not is_undo:
+                live_src_fp = flag_fingerprint(client.get_flag(source_key, fid, name))
+                if live_src_fp != desired_fp:
+                    source_drift.append(name)
+                    continue
+            live_tgt_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+            if live_tgt_fp == desired_fp:
+                already_desired.append(name)
+                continue
+            pre = snapshots.get(fid)
+            plan_tgt_fp = flag_fingerprint(_cfg(fid, name, pre)) if pre is not None else None
+            if plan_tgt_fp is not None and live_tgt_fp != plan_tgt_fp:
+                target_drift.append(name)
+                continue
+            write_set.append((it, desired_raw))
 
-        live_hash = plan_hash(pairs)
-        if live_hash != plan["approved_hash"]:
+        if source_drift or target_drift:
             store.set_state(plan_id, next_state(cur, "void").value)
-            store.add_journal(plan_id, "VOIDED",
-                              detail="live hash != approved hash; source or target drifted after approval")
+            parts = []
+            if source_drift:
+                parts.append(f"source changed: {source_drift}")
+            if target_drift:
+                parts.append(f"target changed: {target_drift}")
+            msg = "; ".join(parts)
+            store.add_journal(plan_id, "VOIDED", detail=msg)
             return ApplyResult(plan_id=plan_id, state=PlanState.VOIDED.value,
-                               message="aborted: the environments changed after approval; re-plan")
+                               message=f"aborted ({msg}); re-plan to pick up the delta")
 
         # --- apply ---
         store.set_state(plan_id, next_state(cur, "start_apply").value)
-        store.add_journal(plan_id, "APPLY_START", detail=f"by {actor}; {len(items)} flag(s)")
+        store.add_journal(plan_id, "APPLY_START",
+                          detail=f"by {actor}; {len(write_set)} to write, {len(already_desired)} already desired")
 
         applied: list[str] = []
-        for it in items:
+        for it, desired_raw in write_set:
             fid, name = it["feature_id"], it["feature_name"]
-            desired_raw = _json(it["after_json"])
 
             # flow 35: re-read this flag right before writing; it must still match
             # the pre-apply snapshot or we refuse to clobber a concurrent change.
@@ -130,8 +151,12 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
             applied.append(name)
             store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
 
+        for name in already_desired:
+            store.add_journal(plan_id, "FLAG_NOOP", detail=f"{name}: already in desired state")
+
         store.set_state(plan_id, next_state(PlanState.APPLYING, "applied").value)
-        store.add_journal(plan_id, "APPLY_DONE", detail=f"{len(applied)} flag(s) applied")
+        store.add_journal(plan_id, "APPLY_DONE",
+                          detail=f"{len(applied)} applied, {len(already_desired)} already desired")
 
         # a successful undo flips its parent to UNDONE (best-effort; only if legal)
         if is_undo and plan["parent_plan_id"]:
@@ -142,7 +167,8 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                     store.set_state(parent["id"], next_state(pstate, "undone").value)
                     store.add_journal(parent["id"], "UNDONE", detail=f"restored by undo plan {plan_id}")
 
-        return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=applied)
+        return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value,
+                           applied=applied, noop=already_desired)
     finally:
         store.release_lock(target_env_id)
 

@@ -5,7 +5,7 @@ No secrets are logged. The .env is parsed by hand (no python-dotenv dependency).
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -39,9 +39,15 @@ class Settings:
     target_env_id: int
     # Demo approver allowlist (CONTEXT.md pre-approved decision).
     approvers: tuple[str, ...] = ("siddhesh", "mann", "vedang")
+    # Per-target-env allowlists (flow 6); falls back to `approvers` when an env is absent.
+    env_approvers: dict[int, tuple[str, ...]] = field(default_factory=dict)
     db_path: str = str(REPO_ROOT / "flagpromote.db")
     plan_ttl_hours: int = 24
     batch_cap: int = 50
+
+    def approvers_for(self, target_env_id: int) -> tuple[str, ...]:
+        """Approver allowlist scoped to a target environment (flow 6)."""
+        return self.env_approvers.get(target_env_id, self.approvers)
 
     @staticmethod
     def from_env(env: dict[str, str] | None = None) -> "Settings":

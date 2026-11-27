@@ -74,5 +74,9 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
         store.save_snapshot(plan_id, fid, live_now)  # pre-undo state (for drift guard / undo-of-undo)
 
     store.add_journal(plan_id, "PLANNED", detail=f"undo of {applied_plan_id}, {len(restore_items)} flag(s)")
+    honesty = ("restores environment default, segment overrides and MV weights from the "
+               "pre-apply snapshot. Cannot restore: audit-log rows, already-fired webhooks, "
+               "or evaluations already served to end users.")
     return PlanResult(plan_id=plan_id, plan_hash=ph,
-                      message=f"undo plan {plan_id} created for {len(restore_items)} flag(s); approve to restore")
+                      message=(f"undo plan {plan_id} created for {len(restore_items)} flag(s); "
+                               f"approve to restore. {honesty}"))

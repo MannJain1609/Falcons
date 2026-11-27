@@ -37,8 +37,15 @@ def approve(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, 
             reason: str | None = None) -> Decision:
     plan = _load(store, plan_id)
     cur = PlanState(plan["state"])
+    # flow 9: approving an already-approved plan is idempotent (no second write).
+    if cur == PlanState.APPROVED:
+        prior = next((a for a in store.approvals(plan_id) if a["decision"] == "APPROVED"), None)
+        return Decision(plan_id=plan_id, state=cur.value,
+                        actor=(prior or {}).get("actor", approver),
+                        bound_hash=plan["approved_hash"])
     if cur != PlanState.PLANNED:
-        raise ApprovalError(f"cannot approve a plan in state {cur.value}")
+        raise ApprovalError(f"cannot approve a plan in state {cur.value} "
+                            "(decided plans are immutable)")
     if store.is_expired(plan_id):
         raise ApprovalError("plan has expired; re-plan to refresh the hash")
 
@@ -63,6 +70,8 @@ def reject(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, .
     cur = PlanState(plan["state"])
     if cur != PlanState.PLANNED:
         raise ApprovalError(f"cannot reject a plan in state {cur.value}")
+    if not (reason and reason.strip()):
+        raise ApprovalError("rejection requires a reason (flow 7)")
     if approver not in approvers:
         raise ApprovalError(f"{approver!r} is not on the approver allowlist {list(approvers)}")
     new = next_state(cur, "reject")
