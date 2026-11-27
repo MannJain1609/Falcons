@@ -74,6 +74,9 @@ def reject(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, .
         raise ApprovalError("rejection requires a reason (flow 7)")
     if approver not in approvers:
         raise ApprovalError(f"{approver!r} is not on the approver allowlist {list(approvers)}")
+    if approver == plan["requester"] or approver in store.editors(plan_id):
+        raise ApprovalError("the requester/an editor cannot reject their own plan (reject is a "
+                            "reviewer decision); use `withdraw` to cancel it")
     new = next_state(cur, "reject")
     store.record_approval(plan_id, approver, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])
     store.set_state(plan_id, new.value)
