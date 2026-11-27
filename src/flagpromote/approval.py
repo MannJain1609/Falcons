@@ -31,7 +31,11 @@ class Decision:
 
 
 def _canon_actor(name: str) -> str:
-    return unicodedata.normalize("NFKC", name).strip().casefold()
+    cleaned = "".join(
+        ch for ch in unicodedata.normalize("NFKC", name)
+        if unicodedata.category(ch) not in ("Cf", "Cc")
+    )
+    return cleaned.strip().casefold()
 
 
 def _strip_seg_ids(cfg: FlagConfig, skip_ids: set[int]) -> FlagConfig:

@@ -377,6 +377,72 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
     - *Root cause on `main`*: `build_plan(..., tag=...)` filtered `src_features` without verifying `tag` existed in `tag_labels.values()`, so a mistyped tag (e.g. `fp diff --tag releae-42`) exited `0` claiming `"No changes"`.
     - *Fix*: Raised `PlanError(f"tag {tag!r} not found in project {client.s.project_id}; ...")` when `tag` is unknown, and enriched `planner.py`, `approval.py`, `apply.py`, `verify.py`, `undo.py`, and `cli.py` error messages with object IDs and next commands.
 
+---
+
+## T11 — Exploratory Close-Out & Final Campaign Summary
+
+### Chartered Exploratory Sessions (`research/exploratory-sessions.md` & `tests/depth/test_exploratory_charters.py`)
+Executed two time-boxed exploratory charters against live Flagsmith (`2.295.2`), SQLite WAL, CLI, and MCP:
+1. **Charter 1 — Adversarial Requester**: Verified `include=` cannot override `running-experiment` blocks, trailing-space author names stay guarded on `withdraw`, `undo` of an `undo` transitions both ancestors to `UNDONE` cleanly, and `confirm_prune` binds to preview override removals. Caught **Bug #17**:
+   - **17. Invisible Unicode format/control characters (`Cf`/`Cc`) bypassed SoD canonicalization** (`src/flagpromote/approval.py`):
+     - *Root cause on `main`*: `_canon_actor` used `unicodedata.normalize("NFKC", name).strip().casefold()`, which leaves Unicode `Cf` invisible format characters (`\u200b` ZWSP, `\u200c`, `\u200d`, `\ufeff` BOM, `\u00ad`) and `Cc` characters intact, allowing requester `"\u200bmann"` to be self-approved by allowlisted `"mann"`.
+     - *Fix*: Filtered `unicodedata.category(ch) not in ("Cf", "Cc")` inside `_canon_actor`; verified failing-test-first across 6 invisible-char test cases in `tests/depth/test_exploratory_charters.py` (`8/8` passing).
+2. **Charter 2 — Operational Chaos**: Verified fail-closed handling when a Flagsmith feature is deleted between `approve` and `apply` (`404` `ApplyError`, lock released, nothing written), mid-batch cooperative `abort` + `resume_plan` completion, malformed `--since`/`--until` ledger bounds, and closed Flagsmith port (`Connection refused`, exit `1`, zero tracebacks).
+
+---
+
+## Final Before-vs-After Campaign Comparison (`9620843` -> `HEAD`)
+
+| Metric | Baseline (T1) | Final (Post-T11) | Delta |
+|---|---:|---:|---:|
+| Test files (`tests/` + `tests/depth/`) | 23 | **44** | `+21` in `tests/depth/` |
+| Test functions (`def test_*`) | 99 | **184** | `+85` |
+| Collected pytest items | 101 | **223** | `+122` (`+120.8%`) |
+| Test suite LOC | 2,058 | **7,097** | `+5,039` (`3.45×`) |
+| Inline `assert` / `pytest.raises` statements | 283 | **790** | `+507` (`+179.2%`) |
+| Assertions per test (mean / median / max) | 2.86 / 2 / 18 | **4.29 / 3 / 26** | `+50%` mean density |
+| Zero-assert tests | 0 | **0** | `test_golden_render` asserts via helper |
+| `time.sleep` calls inside test functions | 2 (2.2s) | 4 | `+2` (`test_operational_drills` lock age) |
+| Independent-state Flagsmith oracle coverage | 0 / 101 (`0.0%`) | **Raw REST + SDK `/flags/` + `/identities/` + `/document/`** | Covers all flagged flows + T7 11-feature oracle |
+| Pure-module `mutmut 3.8.1` kill score | 152 / 486 (`31.3%`) | **481 / 486 (`99.0%` at T2; `508 / 609` post-T11)** | Post-T11 adds 118 new error-hint/`_canon_actor` mutants (`99.4%` `diff`, `100%` `statemachine`, `92.4%` `hashing`) |
+| Hand-rolled `statemachine` table mutations | 5 / 12 (`41.7%`) | **12 / 12 (`100.0%`)** | Full transition table + `TERMINAL_STATES` |
+| Real bugs uncovered & fixed (failing-test-first) | 0 | **17** | Across `apply`, `approval`, `cli`, `client`, `config`, `hashing`, `models`, `planner`, `render`, `server`, `store`, `undo`, `verify` |
+| All `T1–T11` phases executed | — | **11 / 11 COMPLETE** | All pushed to `cursor/test-depth-remote-af98` |
+
+### Complete Defect Registry (17 Real Bugs Found & Fixed)
+
+| # | Defect | Root-Cause Module(s) | Commit |
+|---:|---|---|---|
+| 1 | `pipeline:` overrides caused spurious `VOIDED` drift during `apply`/`verify` | `apply.py`, `verify.py`, `models.py` | `9932126` |
+| 2 | `--prune` never deleted target-only overrides (used `PATCH` instead of `PUT`) | `store.py`, `apply.py`, `verify.py` | `07b5cff` |
+| 3 | `undo` bypassed Flow 28 single-pending-plan clash guard | `undo.py` | `da47f5e` |
+| 4 | Non-atomic SQLite lock/approval transitions & missing WAL/`BEGIN IMMEDIATE` | `store.py`, `approval.py`, `apply.py` | `da47f5e` |
+| 5 | Case/whitespace/NFKC requester spoofing & unverified DB row tampering | `approval.py`, `apply.py`, `planner.py`, `store.py` | `da47f5e` |
+| 6 | Neutral-named scalar secrets, `before` secrets & verify notes leaked unmasked | `render.py`, `verify.py`, `planner.py` | `176b57e` |
+| 7 | Missing CLI `apply --json` parity & unhandled `ApplyError`/`VerifyError`/MCP `FlagsmithError` | `cli.py`, `server.py` | `f41fbba` |
+| 8 | Blind transport retry on `PATCH`/`PUT` & unhandled `httpx.HTTPError` | `client.py`, `apply.py`, `verify.py`, `cli.py` | `f92ffd0` |
+| 9 | `resume_plan` falsely halted as `FLAG_DRIFT` when a paused `PATCH` landed | `apply.py` | `f92ffd0` |
+| 10 | `locks.heartbeat_at` never refreshed in loops & unscoped `release_lock` | `store.py`, `apply.py` | `72ab3da` |
+| 11 | `Settings.from_env()` let `.env` override `os.environ` & ignored `FLAGPROMOTE_DB_PATH` | `config.py` | `72ab3da` |
+| 12 | Embedded secret prefixes (`sk_live_`, `ghp_`, `AKIA`, `xox*`, `Bearer`) bypassed masking | `render.py` | `a64fda4` |
+| 13 | Explicit JSON `null` fields (`variants`, `segment_overrides`, `priority`, `type`) crashed `from_future` | `models.py` | `9e8de05` |
+| 14 | IEEE-754 `-0.0` variant weight hashed differently from `0.0` & `_digest` allowed `NaN` | `models.py`, `hashing.py` | `9e8de05` |
+| 15 | Corrupted stored plan JSON leaked untyped `JSONDecodeError`/`TypeError` | `approval.py`, `apply.py` | `9e8de05` |
+| 16 | Unknown `--tag` silently returned exit `0` `"No changes"` & sparse `--help`/error hints | `planner.py`, `cli.py`, `approval.py`, `apply.py`, `verify.py`, `undo.py` | `283c686` |
+| 17 | Invisible Unicode `Cf`/`Cc` chars (`\u200b` etc.) bypassed SoD `_canon_actor` | `approval.py` | T11 commit |
+
+---
+
+## Ranked Residual Risks
+
+1. **Identity / authentication model (by hackathon design)**: Requesters/approvers/actors are caller-supplied strings checked against `FLAGPROMOTE_APPROVERS`, not cryptographic identities; Cyrillic/confusable homoglyphs (`mаnn` vs `mann`) remain distinct strings unless allowlists are restricted to ASCII.
+2. **Sub-millisecond TOCTOU window in Flagsmith**: Flagsmith's `__future__` write API provides no ETag/optimistic-lock header, so a dashboard edit landing in the millisecond window between `get_flag_raw` and `PATCH`/`PUT` inside `_write_flag` cannot be prevented atomically server-side.
+3. **Deleted Flagsmith feature while plan is `APPROVED`**: An approved plan whose upstream Flagsmith feature was externally deleted cannot be withdrawn (only `PLANNED` plans allow `withdraw`), so it stays `APPROVED` until TTL expiry.
+4. **Enterprise Flagsmith Change-Request `409` path**: Verified via recorded/mocked Enterprise `409` contract and `EnvInfo.minimum_change_request_approvals` unit/live-monkeypatch tests because local OSS Flagsmith `2.295.2` ignores `minimum_change_request_approvals=1` without the Enterprise module.
+5. **Informational `target newer` timestamp & `undo` display polish**: Flagsmith `__future__` writes do not bump `featurestates.updated_at` (causing eager hotfix warnings on newly seeded features); CLI `undo` renders numeric segment IDs (`segment:<id>`) and lacks `--json`; `mcp.withdraw` carries `idempotentHint=true` yet raises `ToolError` on repeat calls.
+6. **Unbounded ledger date format**: `fp ledger --since/--until` performs SQL string comparison without strict ISO-8601 syntax validation, returning `(no plans)` rather than an error on malformed date strings.
+
+
 
 
 
