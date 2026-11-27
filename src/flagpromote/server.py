@@ -101,6 +101,7 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
         except (FlagsmithError, httpx.HTTPError) as e:
             raise ToolError(f"Flagsmith request failed: {e}") from e
         out = render.plan_to_dict(res)
+        out["target_environment"] = rt.settings.environment_banner()
         if res.plan_id:   # no-op / all-refused plans persist nothing, so nothing to approve
             out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
                                 f"not {requester!r}; this agent cannot approve")
@@ -147,7 +148,8 @@ def apply(plan_id: str, actor: str) -> str:
         return render.compact_json({
             "plan_id": plan_id, "state": res.state, "applied": res.applied,
             "already_desired": res.noop, "failed": res.failed,
-            "idempotent": res.idempotent, "message": res.message})
+            "idempotent": res.idempotent, "message": res.message,
+            "target_environment": rt.settings.environment_banner()})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))

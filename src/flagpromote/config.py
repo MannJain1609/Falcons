@@ -27,6 +27,10 @@ def load_env(path: Path | str | None = None) -> dict[str, str]:
     return out
 
 
+def _origin(src: str, name: str) -> str:
+    return f"env var {name}" if src == "env var" else src
+
+
 @dataclass(frozen=True)
 class Settings:
     api_url: str
@@ -46,14 +50,43 @@ class Settings:
     batch_cap: int = 50
     # a lock whose heartbeat is younger than this is "fresh" and needs --force to break (flow 27)
     lock_stale_seconds: int = 60
+    # provenance of each resolved key: "env var" | ".env" | "default" | "explicit settings"
+    sources: dict[str, str] = field(default_factory=dict, compare=False)
+    # keys where a process env var replaced a DIFFERENT value present in .env (silent-redirect guard)
+    overridden: dict[str, str] = field(default_factory=dict, compare=False)
 
     def approvers_for(self, target_env_id: int) -> tuple[str, ...]:
         """Approver allowlist scoped to a target environment (flow 6)."""
         return self.env_approvers.get(target_env_id, self.approvers)
 
+    def environment_banner(self) -> str:
+        """One line naming the resolved source/target environments and where each value came
+        from, so an exported env var that redirects a promotion can never be silent."""
+        def part(role: str, key_name: str, id_name: str, key: str, eid: int) -> str:
+            src = lambda n: self.sources.get(n, "unknown source")
+            txt = (f"{role} environment {key or '(unset)'} (id {eid}) "
+                   f"[key from {_origin(src(key_name), key_name)}; id from {_origin(src(id_name), id_name)}]")
+            for n in (key_name, id_name):
+                if n in self.overridden:
+                    txt += f" -- {n} from the environment OVERRIDES .env value {self.overridden[n]!r}"
+            return txt
+        return ("Flag Promote: " + part("source", "SOURCE_ENV_KEY", "SOURCE_ENV_ID", self.source_env_key, self.source_env_id)
+                + " -> " + part("TARGET", "TARGET_ENV_KEY", "TARGET_ENV_ID", self.target_env_key, self.target_env_id))
+
     @staticmethod
     def from_env(env: dict[str, str] | None = None) -> "Settings":
-        e = env if env is not None else {**load_env(), **os.environ}
+        sources: dict[str, str] = {}
+        overridden: dict[str, str] = {}
+        if env is not None:
+            e = env
+            sources = {k: "explicit settings" for k in e}
+        else:
+            file_env = load_env()
+            e = {**file_env, **os.environ}
+            for k in e:
+                sources[k] = "env var" if k in os.environ else ".env"
+                if k in os.environ and k in file_env and file_env[k] != os.environ[k]:
+                    overridden[k] = file_env[k]
 
         def _int(key: str, default: int = 0) -> int:
             try:
@@ -71,4 +104,5 @@ class Settings:
             target_env_key=e.get("TARGET_ENV_KEY", ""),
             target_env_id=_int("TARGET_ENV_ID"),
             db_path=e.get("FLAGPROMOTE_DB_PATH") or str(REPO_ROOT / "flagpromote.db"),
+            sources=sources, overridden=overridden,
         )

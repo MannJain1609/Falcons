@@ -19,7 +19,28 @@ from flagpromote import render, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
-from flagpromote.runtime import open_runtime
+from flagpromote.runtime import open_runtime as _open_runtime
+
+
+def open_runtime(*a, **kw):
+    """open_runtime + a loud stderr banner naming the resolved environments and their source.
+    Printed for every verb that opens a runtime so a silent redirect is impossible; stderr
+    keeps --json stdout machine-parseable."""
+    cm = _open_runtime(*a, **kw)
+    return _Announced(cm)
+
+
+class _Announced:
+    def __init__(self, cm):
+        self._cm = cm
+
+    def __enter__(self):
+        rt = self._cm.__enter__()
+        typer.echo(rt.settings.environment_banner(), err=True)
+        return rt
+
+    def __exit__(self, *exc):
+        return self._cm.__exit__(*exc)
 
 app = typer.Typer(
     help="Flag Promote — promote Flagsmith flags like code ships.",
@@ -89,8 +110,12 @@ def plan(
             res = build_plan(rt.client, rt.store, **common)
         except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
-        typer.echo(_json.dumps(render.plan_to_dict(res), indent=2, default=str)
-                   if as_json else render.plan_to_text(res))
+        if as_json:
+            payload = render.plan_to_dict(res)
+            payload["target_environment"] = rt.settings.environment_banner()   # parity with MCP
+            typer.echo(_json.dumps(payload, indent=2, default=str))
+        else:
+            typer.echo(render.plan_to_text(res))
         raise typer.Exit(2 if res.diffs else 0)
 
 
@@ -180,6 +205,7 @@ def apply(
                 "failed": res.failed,
                 "idempotent": res.idempotent,
                 "message": res.message,
+                "target_environment": rt.settings.environment_banner(),
             }
             typer.echo(_json.dumps(payload, indent=2, default=str))
         else:
