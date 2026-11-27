@@ -156,7 +156,18 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                           detail=f"by {actor}; {len(write_set)} to write, {len(already_desired)} already desired")
 
         applied: list[str] = []
-        for it, desired_raw in write_set:
+        for i, (it, desired_raw) in enumerate(write_set):
+            # flow 32: cooperative abort checkpoint — stop *between* flags, never
+            # mid-flag, leaving a resumable/undoable partial.
+            if store.is_abort_requested(plan_id) and applied:
+                remaining = [w[0]["feature_name"] for w in write_set[i:]]
+                store.add_journal(plan_id, "ABORTED",
+                                  detail=f"aborted after {len(applied)}; untouched: {remaining}")
+                store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+                store.clear_abort(plan_id)
+                return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
+                                   message=(f"aborted after {len(applied)} flag(s); {len(remaining)} untouched — "
+                                            "resume to continue or undo to roll back"))
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
                                           it, desired_raw, snapshots)
             if outcome == "applied":
@@ -200,8 +211,9 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         applied = [j["detail"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"]
         return ApplyResult(plan_id=plan_id, state=cur.value, applied=applied,
                            idempotent=True, message="plan already applied")
-    if cur != PlanState.APPLYING:
-        raise ApplyError(f"resume only recovers a plan stuck APPLYING (state is {cur.value})")
+    # APPLYING = crashed mid-apply; FAILED = halted mid-batch or aborted (flows 18, 32).
+    if cur not in (PlanState.APPLYING, PlanState.FAILED):
+        raise ApplyError(f"resume only recovers a plan left APPLYING or FAILED (state is {cur.value})")
 
     is_undo = plan["kind"] == "undo"
     target_env_id = plan["target_env_id"]

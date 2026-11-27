@@ -207,6 +207,14 @@ def unlock(target_env: int = typer.Argument(..., help="target env id whose lock 
 
 
 @app.command()
+def abort(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
+    """Request a cooperative abort: a running apply stops after its current flag (flow 32)."""
+    with open_runtime() as rt:
+        rt.store.request_abort(plan_id, requested_by=actor)
+        typer.echo(f"{plan_id}: abort requested by {actor}; the apply will stop after the current flag")
+
+
+@app.command()
 def verify(plan_id: str) -> None:
     """Verify an applied plan structurally and behaviourally."""
     with open_runtime() as rt:

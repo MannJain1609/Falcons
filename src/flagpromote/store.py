@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS locks (
     plan_id TEXT,
     heartbeat_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS aborts (
+    plan_id TEXT PRIMARY KEY,
+    requested_by TEXT,
+    at TEXT NOT NULL
+);
 """
 
 
@@ -224,6 +229,19 @@ class Store:
         if not lk:
             return None
         return (self.clock() - datetime.fromisoformat(lk["heartbeat_at"])).total_seconds()
+
+    # -- cooperative abort (flow 32) --------------------------------------
+    def request_abort(self, plan_id: str, requested_by: str | None = None) -> None:
+        self._c.execute("INSERT OR REPLACE INTO aborts (plan_id, requested_by, at) VALUES (?,?,?)",
+                        (plan_id, requested_by, self.clock().isoformat()))
+        self._c.commit()
+
+    def is_abort_requested(self, plan_id: str) -> bool:
+        return self._c.execute("SELECT 1 FROM aborts WHERE plan_id=?", (plan_id,)).fetchone() is not None
+
+    def clear_abort(self, plan_id: str) -> None:
+        self._c.execute("DELETE FROM aborts WHERE plan_id=?", (plan_id,))
+        self._c.commit()
 
     # -- ledger ------------------------------------------------------------
     def ledger(self, *, target_env_id: int | None = None, requester: str | None = None,
