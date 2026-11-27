@@ -19,7 +19,8 @@ def _value_key(v: Value | None):
 
 def _variants_key(variants: Iterable[Variant]):
     # weights only; option ids are stable per project and part of identity
-    return sorted([[v.id, round(float(v.weight), 6)] for v in variants])
+    # (+ 0.0 normalises IEEE-754 -0.0 to 0.0 so JSON serialisation stays canonical)
+    return sorted([[v.id, round(float(v.weight), 6) + 0.0] for v in variants])
 
 
 def flag_fingerprint(f: FlagConfig) -> dict:
@@ -46,7 +47,7 @@ def flag_fingerprint(f: FlagConfig) -> dict:
 
 
 def _digest(obj) -> str:
-    blob = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+    blob = json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     return hashlib.sha256(blob).hexdigest()
 
 

@@ -51,17 +51,23 @@ def _verify_plan_integrity(store: Store, plan: dict) -> None:
         if snapshots:
             raise ApprovalError("plan integrity check failed: missing plan items")
         return
-    skip_ids = set(json.loads(plan.get("pipeline_seg_ids") or "[]")) if plan.get("kind") != "undo" else set()
-    pairs: list[tuple[FlagConfig, FlagConfig]] = []
-    for it in items:
-        fid, name = it["feature_id"], it["feature_name"]
-        if fid not in snapshots:
-            raise ApprovalError("plan integrity check failed: missing snapshot")
-        after_raw = json.loads(it["after_json"])
-        after_cfg = _strip_seg_ids(FlagConfig.from_future(fid, name, after_raw), skip_ids)
-        snap_cfg = _strip_seg_ids(FlagConfig.from_future(fid, name, snapshots[fid]), skip_ids)
-        pairs.append((after_cfg, snap_cfg))
-    if plan_hash(pairs) != plan["plan_hash"]:
+    try:
+        skip_ids = set(json.loads(plan.get("pipeline_seg_ids") or "[]")) if plan.get("kind") != "undo" else set()
+        pairs: list[tuple[FlagConfig, FlagConfig]] = []
+        for it in items:
+            fid, name = it["feature_id"], it["feature_name"]
+            if fid not in snapshots:
+                raise ApprovalError("plan integrity check failed: missing snapshot")
+            after_raw = json.loads(it["after_json"])
+            after_cfg = _strip_seg_ids(FlagConfig.from_future(fid, name, after_raw), skip_ids)
+            snap_cfg = _strip_seg_ids(FlagConfig.from_future(fid, name, snapshots[fid]), skip_ids)
+            pairs.append((after_cfg, snap_cfg))
+        computed = plan_hash(pairs)
+    except ApprovalError:
+        raise
+    except (json.JSONDecodeError, TypeError, KeyError, ValueError) as e:
+        raise ApprovalError(f"plan integrity check failed: malformed stored plan ({e})") from e
+    if computed != plan["plan_hash"]:
         raise ApprovalError("plan integrity check failed: stored plan does not match plan_hash")
 
 

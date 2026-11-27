@@ -14,6 +14,7 @@ Guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import time
 
 import httpx
@@ -87,14 +88,20 @@ def _verify_approved_integrity(
         _fail("plan integrity check failed: stored item count does not match")
     if items:
         pairs: list[tuple[FlagConfig, FlagConfig]] = []
-        for it in items:
-            fid, name = it["feature_id"], it["feature_name"]
-            if fid not in snapshots:
-                _fail(f"plan integrity check failed: missing snapshot for {name}")
-            desired_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, _json(it["after_json"])), is_undo=is_undo)
-            snap_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, snapshots[fid]), is_undo=is_undo)
-            pairs.append((desired_cfg, snap_cfg))
-        if plan_hash(pairs) != plan["approved_hash"]:
+        try:
+            for it in items:
+                fid, name = it["feature_id"], it["feature_name"]
+                if fid not in snapshots:
+                    _fail(f"plan integrity check failed: missing snapshot for {name}")
+                desired_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, _json(it["after_json"])), is_undo=is_undo)
+                snap_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, snapshots[fid]), is_undo=is_undo)
+                pairs.append((desired_cfg, snap_cfg))
+            computed = plan_hash(pairs)
+        except ApplyError:
+            raise
+        except (json.JSONDecodeError, TypeError, KeyError, ValueError) as e:
+            _fail(f"plan integrity check failed: malformed stored plan ({e})")
+        if computed != plan["approved_hash"]:
             _fail("plan integrity check failed: stored plan does not match approved_hash")
     elif snapshots:
         _fail("plan integrity check failed: orphaned snapshots with no items")
@@ -442,7 +449,6 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
 
 
 def _json(s):
-    import json
     if s is None:
         return None
     return json.loads(s) if isinstance(s, str) else s

@@ -340,6 +340,26 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
     - On unconstrained OpenAPI fuzzing, upstream Flagsmith OSS returns HTML `500` on `GET /api/v1/projects/{id}/features/?environment=9223372036854775808` (`bigint` overflow) and `GET /api/v1/projects/{id}/segments/?identity=0` (parameters `FlagsmithClient` never sends).
     - Local OSS Flagsmith silently leaves `minimum_change_request_approvals: None` when `PATCH`ed without the Enterprise CR module, so `409 change_requests_enabled` remains verified via recorded/simulated Enterprise response shape.
 
+---
+
+## T9 — Coverage-Guided Parser Fuzzing (`Atheris` + `Hypothesis`)
+
+### Harness & Coverage (`scripts/fuzz_parsers_atheris.py`, `tests/depth/test_parser_fuzz.py`)
+- **Atheris libFuzzer on Python 3.12 (`scripts/fuzz_parsers_atheris.py`)**: Coverage-guided fuzzing across structured `__future__` payloads, arbitrary untrusted JSON bytes (`FlagConfig.from_future`), `render` (`_unwrap_scalar`, `_looks_secret`, `mask`, `compact_json`), and corrupted stored plan JSON in SQLite. Achieved **50,000 runs (`cov: 309`, `ft: 675`, `3,233 exec/s`)** in `16s` with zero crashes after fixes.
+- **Hypothesis & regression suite (`tests/depth/test_parser_fuzz.py` — `15/15` passing)**: `200`-example structured `FlagConfig` / `hashing` / `diff_flag` invariant fuzzing plus `250`-example `render` fuzzing, running offline in `~1s`.
+
+### Real Bugs Exposed & Fixed (Failing-Test-First)
+13. **`FlagConfig.from_future` & `SegmentOverride.from_api` crashed on explicit JSON `null` fields** (`src/flagpromote/models.py`):
+    - *Root cause on `main`*: `body.get("segment_overrides", [])`, `ed.get("variants", [])`, `d.get("variants", [])`, `d.get("priority", 0)`, and `d.get("type", "string")` used dict `.get(key, default)` which returns `None` whenever the key is present with JSON `null`, raising `TypeError: 'NoneType' object is not iterable` (or `int(None)` / `Value(type=None)`), and didn't validate container types (`isinstance(..., dict/list)`).
+    - *Fix*: Added strict container validation (`dict`/`list`/`null`), explicit `None` fallback (`raw_vars or ()`, `raw_overs or ()`, `0 if raw_prio is None else int(raw_prio)`, `d.get("type") or "string"`), and rejected non-finite (`NaN`/`Inf`) variant weights.
+14. **IEEE-754 `-0.0` variant weight diverged between `diff_flag` and `flag_hash`** (`src/flagpromote/models.py`, `hashing.py`):
+    - *Root cause on `main`*: `round(-0.0, 6)` stayed `-0.0`, so `json.dumps` serialized `"-0.0"` vs `"0.0"` (`diff_flag.is_noop == True` while `flag_hash` differed). Also `_digest` lacked `allow_nan=False`.
+    - *Fix*: Normalised `-0.0 -> 0.0` in `Variant.from_api` and `hashing._variants_key` (`+ 0.0`) and enabled `allow_nan=False` in `_digest`.
+15. **Corrupted/malformed stored plan JSON leaked untyped `JSONDecodeError`/`TypeError` instead of typed integrity failures** (`src/flagpromote/approval.py`, `apply.py`):
+    - *Root cause on `main`*: `_verify_plan_integrity` (`approval.py`) and `_verify_approved_integrity` (`apply.py`) parsed `after_json` and snapshot JSON outside a typed integrity guard, leaking raw `json.JSONDecodeError`/`TypeError` instead of raising `ApprovalError` or voiding + raising `ApplyError`.
+    - *Fix*: Wrapped stored-plan JSON parsing in both integrity verifiers to raise `ApprovalError` and void + raise `ApplyError` cleanly.
+
+
 
 
 
