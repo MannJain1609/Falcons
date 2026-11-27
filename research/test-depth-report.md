@@ -1,0 +1,158 @@
+# Flag Promote — Test Depth Audit & Deepening Report
+
+Baseline commit on `main`: `9620843` (`101 passed in 109.29s`, live local OSS Flagsmith `2.295.2`).
+Branch: `cursor/test-depth-remote-af98`.
+
+---
+
+## Executive Verdict (T1 Baseline)
+
+**The lead's suspicion of shallowness is confirmed with hard numbers.**
+
+1. **Zero independent-state oracles (`0 / 101`, `0.0%`).** Every live test that checks Flagsmith state after a write reads through `world.client.get_flag(...)` (`FlagsmithClient.get_flag` -> `FlagConfig.from_future`), the exact same client and model layer that serialised and sent the write (`14 / 101` tests). A symmetric bug in `client.py` or `models.py` (e.g., dropped priority, mis-parsed typed value, wrong override merge) would pass 100% of the suite. Not a single test reads Flagsmith via raw HTTP or the SDK `/environment-document/` endpoint.
+2. **83.2% (`84 / 101`) never read Flagsmith back at all** (return values, raised exceptions, or SQLite `Store` only), and **3.0% (`3 / 101`) are smoke-only** (`exit_code` checks). High-risk mutating flows — `--prune` override deletion (flows 22, 30), `--include` kill-switch promotion (flow 10), multivariate weight promotion (flow 4), tag-batch apply (flow 2), pipeline-override skipping on apply (flow 12), and read-before-write race preservation (flow 35) — are never verified in Flagsmith after apply, or are never applied at all.
+3. **Pure-module mutation score is `31.3%` (`152 / 486` killed) under `mutmut 3.8.1`** when running only Flagsmith-free unit tests:
+   - `approval.py`: **`0.0%` (`0 / 230`)** — zero Flagsmith-free unit tests exist for `approval.py`; every approval test is coupled to the live `world` fixture.
+   - `hashing.py`: **`55.4%` (`41 / 74`)** — segment-override value mutation (`_value_key(None)`) and sub-integer variant weight rounding (`round(w, None)`) survive undetected.
+   - `diff.py`: **`60.1%` (`104 / 173`)** — `_override_signature` has `0%` unit coverage (`5 no tests`), and the entire `sid in t_over` (`~` / `=`) override diff path (`27` mutants) plus one-sided `None`/variant checks survive because `test_diff.py` only asserts `.kind` without checking `.before`/`.after`/`.note`.
+   - `statemachine.py`: **`77.8%` (`7 / 9`)** under `mutmut` (error-message mutations survive), **but `41.7%` (`5 / 12`)** against hand-rolled breaks of module-level `_TABLE` and `TERMINAL_STATES` (which `mutmut 3.8.1` does not mutate). `PlanState.CONTRADICTED` is omitted from `test_terminal_states_reject_all_events`.
+
+---
+
+## T1.1 — Oracle Audit
+
+### Classification Criteria
+Every collected test item (`101` items across `99` functions in `23` files) is classified by its **strongest** assertion:
+- **Independent-state (`ind`)**: reads Flagsmith back via raw HTTP / environment document outside `flagpromote.client` / `FlagConfig`.
+- **Own-output (`own`)**: asserts `flagpromote` return objects, CLI stdout/JSON, MCP responses, SQLite `Store`, or reads Flagsmith through `world.client.get_flag` (the **self-confirming** subset is tracked explicitly in `self-confirm`).
+- **Smoke (`smoke`)**: asserts only `exit_code` (or `--version` banner).
+
+### Per-File Audit Table
+
+| Test File | Funcs | Items | Independent (`ind`) | Own-output (`own`) | Self-confirm subset | Smoke (`smoke`) | Notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `test_cleanup_reject.py` | 2 | 2 | 0 | 2 | 0 | 0 | `ApprovalError`, CLI stdout, `Store` only |
+| `test_cleanup_token_efficiency.py` | 4 | 4 | 0 | 4 | 0 | 0 | MCP compact JSON / text formatting only |
+| `test_cleanup_undo_diff.py` | 2 | 2 | 0 | 2 | 0 | 0 | CLI stdout / MCP `undo` payload only |
+| `test_cli.py` | 3 | 3 | 0 | 2 | 1 | 1 | `test_cli_version` smoke; lifecycle self-confirms via `world.client.get_flag` |
+| `test_diff.py` | 9 | 9 | 0 | 9 | 0 | 0 | Pure unit; misses `~`/`=` overrides & field values |
+| `test_flow01_walking_skeleton.py` | 3 | 3 | 0 | 3 | 2 | 0 | `get_flag` self-confirm; idempotent reapply never checks Flagsmith |
+| `test_flow21_ledger.py` | 2 | 2 | 0 | 2 | 0 | 0 | `Store.ledger()` only |
+| `test_flow22_30_prune.py` | 3 | 3 | 0 | 3 | 0 | 0 | CLI `plan --prune` only; never approves/applies prune |
+| `test_flow24_27_recovery.py` | 4 | 4 | 0 | 4 | 1 | 0 | `b` via `get_flag`; `a` (recovered) never read back |
+| `test_flow32_abort.py` | 1 | 1 | 0 | 1 | 1 | 0 | `get_flag` self-confirm; abort pre-set before `apply` |
+| `test_hardening.py` | 7 | 7 | 0 | 5 | 0 | 2 | Flows 26/28/33/34/35 own-output; flow 38 (`exit_code` 0/1) smoke |
+| `test_hashing.py` | 7 | 7 | 0 | 7 | 0 | 0 | Pure unit; misses override value & sub-int weights |
+| `test_mcp_annot.py` | 1 | 1 | 0 | 1 | 0 | 0 | MCP `list_tools()` metadata |
+| `test_mcp_errors.py` | 2 | 2 | 0 | 2 | 0 | 0 | MCP `is_error` + text |
+| `test_mcp_flows_4_8_23.py` | 3 | 3 | 0 | 3 | 2 | 0 | Flows 8/23 via `get_flag`; flow 4 mocked mismatch |
+| `test_mcp_mask.py` | 1 | 1 | 0 | 1 | 0 | 0 | `render.aspect_to_dict` unit check |
+| `test_mcp_noop.py` | 1 | 1 | 0 | 1 | 0 | 0 | MCP JSON only |
+| `test_mcp_prune.py` | 1 | 1 | 0 | 1 | 0 | 0 | MCP prune prompt + `Store.ledger()` only |
+| `test_mcp_withdraw.py` | 3 | 3 | 0 | 3 | 0 | 0 | MCP tool list / `Store.get_plan()` only |
+| `test_robustness_apply_verify.py` | 9 | 9 | 0 | 9 | 3 | 0 | Flows 13/17/18 via `get_flag`; 19 mocked `_Resp`; 20/29/31/39 verify return only |
+| `test_robustness_planner.py` | 8 | 8 | 0 | 8 | 0 | 0 | Planner return only; none of flows 2/4/10/11/12/14 apply to Flagsmith |
+| `test_spine_flows.py` | 15 | 15 | 0 | 15 | 3 | 0 | Flows 7/15/16 via `get_flag`; remaining 12 never read Flagsmith back |
+| `test_statemachine.py` | 8 | 10 | 0 | 10 | 0 | 0 | Pure unit; misses `CONTRADICTED` terminal & table targets |
+| **TOTAL** | **99** | **101** | **0 (0.0%)** | **98 (97.0%)** | **14 (13.9%)** | **3 (3.0%)** | **0 independent oracles across entire suite** |
+
+### Flagged Flows (Own-Output / Smoke Only or Self-Confirming Only)
+Every single flow (1–39) currently lacks an independent raw-HTTP / environment-document oracle. Broken down by current shallow pattern:
+
+- **Smoke only**: Flow 38 (`test_flow38_plan_noop_exit_0`, `test_flow38_plan_error_exit_1`).
+- **Own-output only (never reads Flagsmith back after operation, or never executes `apply`)**:
+  - **Flow 2** (Tag batch): planned & approved, never applied (`test_flow02_tag_batch`).
+  - **Flow 3** (Standalone diff): `PlanResult` / CLI JSON only (`test_flow03_*`, `test_cli_diff_exit_codes`).
+  - **Flow 4** (Multivariate weights): planned only, never applied (`test_flow04_mv_matching_option_set_copies_weights`).
+  - **Flows 5, 6, 9, 21, 26, 27, 28, 33, 34**: SQLite / approval / render / lock flows without independent verification or concurrent stress.
+  - **Flow 8** (Hash drift, core Python tests): `test_flow08_target_drift_voids_naming_flag` and `test_flow08_source_drift_voids_naming_flag` never read Flagsmith to prove target wasn't touched (only the later MCP test checks `get_flag`).
+  - **Flow 10** (Kill-switch `--include`): planned only, never applied (`test_flow10_kill_switch_excluded_then_included`).
+  - **Flow 11** (Experiment block): tag-simulated planner refusal only; never checked that target Flagsmith stays untouched.
+  - **Flow 12** (Pipeline-managed overrides): planned only, never applied to verify target pipeline override survives untouched and source pipeline override is not copied.
+  - **Flow 14** (Target-newer warning): planner warning only.
+  - **Flows 19, 20, 25, 29, 31, 39**: mocked `_Resp` (19) or `verify_plan` / `PlanResult` return values without raw Flagsmith inspection.
+  - **Flows 22 & 30** (`--prune` / remove all overrides): CLI/MCP plan creation only — **never applied to confirm Flagsmith actually removed the target-only overrides**.
+  - **Flow 35** (Read-before-write window): `test_flow35_edit_inside_write_window_halts` never reads Flagsmith to confirm `"RACED"` was preserved.
+  - **Flow 37** (Idempotent re-apply): `test_flow01_idempotent_reapply` never reads Flagsmith after the second apply.
+- **Self-confirmation via `world.client.get_flag` only** (shallow write+read symmetry):
+  - **Flows 1, 7 (reject), 8 (MCP), 13, 15, 16/36, 17, 18, 23 (MCP), 24 (`b` only), 32**.
+
+---
+
+## T1.2 — Mutation Testing Baseline (Scoped to Pure Modules)
+
+Executed in an isolated copy (`/tmp/mutmut-t1`, no `.env`) via `mutmut 3.8.1` against **only** the fast Flagsmith-free unit tests (`tests/test_statemachine.py`, `tests/test_hashing.py`, `tests/test_diff.py` — 26 tests, `0.12s`).
+
+### Per-Module `mutmut 3.8.1` Results
+
+| Module | Total Mutants | Killed | Survived | No Tests | Score |
+|---|---:|---:|---:|---:|---:|
+| `src/flagpromote/statemachine.py` | 9 | 7 | 2 | 0 | **77.8%** |
+| `src/flagpromote/hashing.py` | 74 | 41 | 33 | 0 | **55.4%** |
+| `src/flagpromote/diff.py` | 173 | 104 | 64 | 5 | **60.1%** |
+| `src/flagpromote/approval.py` | 230 | 0 | 0 | 230 | **0.0%** |
+| **Total (`mutmut`)** | **486** | **152** | **99** | **235** | **31.3%** |
+
+### Hand-Rolled Module-Table Mutations (`statemachine._TABLE` + `models.TERMINAL_STATES`)
+Because `mutmut 3.8.1` does not mutate module-level dictionary literals or frozen sets, 12 deliberate mutations were applied to `_TABLE` and `TERMINAL_STATES` against `tests/test_statemachine.py`:
+
+| ID | Mutation | Result |
+|---|---|---|
+| `sm-table-1` | `_TABLE["approve"]`: `PLANNED -> VOIDED` | KILLED |
+| `sm-table-2` | `_TABLE["reject"]`: `PLANNED -> WITHDRAWN` | **SURVIVED** |
+| `sm-table-3` | `_TABLE["withdraw"]`: `PLANNED -> REJECTED` | **SURVIVED** |
+| `sm-table-4` | `_TABLE["approve"]`: allow `REJECTED -> APPROVED` | KILLED |
+| `sm-table-5` | `_TABLE["edit"]`: drop `APPROVED -> PLANNED` | KILLED |
+| `sm-table-6` | `_TABLE["void"]`: drop `APPROVED -> VOIDED` | **SURVIVED** |
+| `sm-table-7` | `_TABLE["void"]`: allow `VERIFIED -> VOIDED` | **SURVIVED** |
+| `sm-table-8` | `_TABLE["contradicted"]`: `APPLIED -> VERIFIED` | **SURVIVED** |
+| `sm-table-9` | `_TABLE["undone"]`: drop `FAILED -> UNDONE` | KILLED |
+| `sm-term-10` | `TERMINAL_STATES`: drop `CONTRADICTED` | **SURVIVED** |
+| `sm-term-11` | `TERMINAL_STATES`: drop `VOIDED` | KILLED |
+| `sm-table-12` | `_TABLE["start_apply"]`: allow `APPLIED -> APPLYING` | **SURVIVED** |
+
+Hand-rolled table/terminal score: **5 / 12 (41.7%)**.
+
+### Complete List of Surviving / Untested Mutants (Baseline)
+
+#### `flagpromote.statemachine` (2 survived in `mutmut`, 7 survived in `_TABLE`/`TERMINAL_STATES`)
+- `x_next_state__mutmut_2`: `raise IllegalTransition(None)` (unknown event message untested)
+- `x_next_state__mutmut_5`: `raise IllegalTransition(None)` (illegal transition message untested)
+- Plus `sm-table-2, 3, 6, 7, 8, 10, 12` above.
+
+#### `flagpromote.hashing` (33 survived)
+- **Weight precision**: `x__variants_key__mutmut_3`, `_5` — `round(float(v.weight), None)` / `round(float(v.weight))` (integer rounding!).
+- **Segment override value dropped**: `x_flag_fingerprint__mutmut_25` — `"value": _value_key(None)` inside segment overrides!
+- **Canonical key mutations**: `x_flag_fingerprint__mutmut_1..6, 8, 9, 11, 12, 21..24, 26, 27` (`XX...XX` / uppercase key renames in `flag_fingerprint`); `x_plan_hash__mutmut_6, 7, 9, 10` (`"source"`/`"target"` key renames).
+- **JSON canonicalisation**: `x__digest__mutmut_3, 4, 6, 7, 8, 9, 10` (`sort_keys=False`/`None`/omitted, `separators=None`/mutated); `x_plan_hash__mutmut_14, 16, 17` (`sort_keys=False`/`None`/omitted in sort key).
+
+#### `flagpromote.diff` (64 survived, 5 `no tests`)
+- **`_override_signature` (5 `no tests`)**: `x__override_signature__mutmut_1..5` (never called by `test_diff.py`).
+- **Both-sides segment override `~` / `=` branches (27 survived)**: `x_diff_flag__mutmut_110..136` (`!=` flipped to `==`, `d.changes.append(None)`, dropped arguments, `_override_summary(None)`, `"XX~XX"` / `"XX=XX"`).
+- **One-sided `Value` / `Variant` checks (5 survived)**: `x_diff_flag__mutmut_7, 74` (`source.variants or target.variants` -> `and`), `x_diff_flag__mutmut_47, 48, 49` (`sv is None and tv is None` -> `or` / `is not None`).
+- **Unchecked `AspectChange` fields (`before`/`after`/`note`/`kind`) (17 survived)**: `x__value_repr__mutmut_2, 3` (`_value_repr` always returning `"∅"` survived!), `x_diff_flag__mutmut_3, 4` (`feature_id=None`, `feature_name=None`), `x_diff_flag__mutmut_60, 61, 72, 73` (`value` `before`/`after`), `x_diff_flag__mutmut_78, 83, 84, 91, 93` (`variants` `same=None`, `before`/`after`, `"XX=XX"`), `x_diff_flag__mutmut_103` (`+` override `after=None`), `x_diff_flag__mutmut_143, 144, 149, 152, 153` (`-` override `before=None`, `note=None`/mutated), `x_diff_flag__mutmut_14, 18, 19` (`refused_reason` string).
+- **`_override_summary` dict fields (10 survived)**: `x__override_summary__mutmut_1..10`.
+
+#### `flagpromote.approval` (230 `no tests`)
+- All 230 mutants (`x__load__mutmut_1..4`, `x_approve__mutmut_1..108`, `x_reject__mutmut_1..71`, `x_withdraw__mutmut_1..47`) have **0 Flagsmith-free test coverage**.
+
+---
+
+## T1.3 — Structural Metrics
+
+- **Files**: `23` test files (`tests/test_*.py`)
+- **Test functions**: `99` (`101` collected pytest items with `@pytest.mark.parametrize`)
+- **Zero-assert tests**: `0` (`min = 1` assertion; note `7` tests in `test_hashing.py` and several in `test_diff.py`/`test_robustness_planner.py` have only 1 assertion)
+- **Assertions (`assert` + `pytest.raises`)**: `283` total — mean `2.86`, median `2`, min `1`, max `18` (`test_flow01_promote_verify_undo`)
+- **`time.sleep` / `asyncio.sleep` calls**: `2` (`1.1s` each in `test_cleanup_token_efficiency.py` and `test_robustness_planner.py` to separate Flagsmith `updated_at` seconds)
+
+| Metric | Baseline (T1) |
+|---|---:|
+| Test files | 23 |
+| Test functions / collected items | 99 / 101 |
+| Zero-assert tests | 0 |
+| Assertions total / mean / median | 283 / 2.86 / 2 |
+| Sleep calls | 2 (2.2s total) |
+| Independent-state oracle tests | 0 / 101 (0.0%) |
+| `mutmut` pure-module score (4 modules) | 152 / 486 (31.3%) |
+| Hand-rolled `statemachine` table score | 5 / 12 (41.7%) |
