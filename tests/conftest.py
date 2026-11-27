@@ -64,6 +64,7 @@ class World:
     uid: str
     _features: list[int] = dataclasses.field(default_factory=list)
     _segments: list[int] = dataclasses.field(default_factory=list)
+    _tags: dict = dataclasses.field(default_factory=dict)
 
     def ns(self, name: str) -> str:
         return f"fp_{self.uid}_{name}"
@@ -90,10 +91,20 @@ class World:
             body["segment_overrides"] = overrides
         self.client.patch_flag(env_key, fid, body)
 
-    def segment(self, name: str, rules: list[dict] | None = None, feature: int | None = None) -> int:
-        seg = self.client.create_segment(self.project_id, self.ns(name), rules=rules, feature=feature)
+    def segment(self, name: str, rules: list[dict] | None = None, feature: int | None = None,
+                raw: bool = False) -> int:
+        # raw=True keeps the name verbatim (e.g. a "pipeline:" prefix the planner keys on)
+        seg_name = name if raw else self.ns(name)
+        seg = self.client.create_segment(self.project_id, seg_name, rules=rules, feature=feature)
         self._segments.append(seg["id"])
         return seg["id"]
+
+    def tag(self, label: str) -> int:
+        """Create (once per World) a project tag with the given exact label; return its id."""
+        if label not in self._tags:
+            t = self.client.create_tag(self.project_id, label)
+            self._tags[label] = t["id"]
+        return self._tags[label]
 
     def cleanup(self) -> None:
         for fid in self._features:
@@ -104,6 +115,11 @@ class World:
         for sid in self._segments:
             try:
                 self.client.api("DELETE", f"/projects/{self.project_id}/segments/{sid}/")
+            except Exception:
+                pass
+        for tid in self._tags.values():
+            try:
+                self.client.api("DELETE", f"/projects/{self.project_id}/tags/{tid}/")
             except Exception:
                 pass
 

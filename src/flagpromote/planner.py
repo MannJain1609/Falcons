@@ -53,6 +53,30 @@ def _enrich(cfg: FlagConfig, names: dict[int, str]) -> FlagConfig:
     return dataclasses.replace(cfg, segment_overrides=overs)
 
 
+def _strip_pipeline_overrides(cfg: FlagConfig, prefix: str) -> tuple[FlagConfig, list[str]]:
+    """Drop segment overrides whose segment name marks them pipeline-managed (flow 12)."""
+    if not prefix:
+        return cfg, []
+    kept, skipped = [], []
+    for o in cfg.segment_overrides:
+        if o.segment_name and o.segment_name.startswith(prefix):
+            skipped.append(o.segment_name)
+        else:
+            kept.append(o)
+    if not skipped:
+        return cfg, []
+    return dataclasses.replace(cfg, segment_overrides=tuple(kept)), skipped
+
+
+def _target_is_newer(client: FlagsmithClient, source_key: str, target_key: str, fid: int) -> bool:
+    try:
+        s = client.feature_state_meta(source_key, fid).get("updated_at")
+        t = client.feature_state_meta(target_key, fid).get("updated_at")
+        return bool(s and t and t > s)
+    except Exception:
+        return False
+
+
 def _tag_labels(client: FlagsmithClient) -> dict[int, str]:
     try:
         d = client.api("GET", f"/projects/{client.s.project_id}/tags/")
@@ -75,6 +99,8 @@ def build_plan(
     prune: bool = False,
     include: tuple[str, ...] = (),
     kill_switch_tags: tuple[str, ...] = ("do-not-promote", "kill-switch"),
+    experiment_tags: tuple[str, ...] = ("experiment", "running-experiment"),
+    pipeline_segment_prefix: str = "pipeline:",
     ttl_hours: int = 24,
     batch_cap: int = 50,
     persist: bool = True,
@@ -117,6 +143,24 @@ def build_plan(
         if sf is None:
             raise PlanError(f"feature {name!r} not found in source environment")
         fid = sf["id"]
+        feat_tags = {tag_labels.get(tid) for tid in sf.get("tags", [])}
+
+        # refusal: running experiment (flow 11) — error-level block, never flatten.
+        exp = feat_tags & set(experiment_tags)
+        if exp:
+            refusals.append(FlagDiff(feature_id=fid, feature_name=name,
+                refused_reason=(f"blocked: attached to a running experiment (tagged {sorted(exp)}); "
+                                "promoting would flatten the rollout — refused by design")))
+            continue
+
+        # refusal: kill-switch tag (flow 10), unless explicitly included
+        killed = feat_tags & set(kill_switch_tags)
+        if killed and name not in include:
+            fd = FlagDiff(feature_id=fid, feature_name=name,
+                          refused_reason=f"excluded: tagged {sorted(killed)} (use --include to promote)")
+            refusals.append(fd)
+            continue
+
         src_cfg = _enrich(client.get_flag(source.key, fid, name), names)
         if name in tgt_features:
             tgt_raw = client.get_flag_raw(target.key, fid)
@@ -125,16 +169,16 @@ def build_plan(
             tgt_raw = {"environment_default": {"enabled": False, "value": None}, "segment_overrides": []}
             tgt_cfg = FlagConfig(feature_id=fid, feature_name=name, enabled=False, value=None)
 
-        # refusal: kill-switch tag (flow 10), unless explicitly included
-        feat_tags = {tag_labels.get(tid) for tid in sf.get("tags", [])}
-        killed = feat_tags & set(kill_switch_tags)
-        if killed and name not in include:
-            fd = FlagDiff(feature_id=fid, feature_name=name,
-                          refused_reason=f"excluded: tagged {sorted(killed)} (use --include to promote)")
-            refusals.append(fd)
-            continue
+        # flow 12: pipeline-managed overrides are skipped, never converted.
+        src_cfg, skipped = _strip_pipeline_overrides(src_cfg, pipeline_segment_prefix)
 
         fd = diff_flag(src_cfg, tgt_cfg, prune=prune)
+        for sn in skipped:
+            fd.warnings.append(f"segment:{sn} is pipeline-managed; skipped (not converted)")
+        # flow 14: production-ahead — note aspects where the target was changed more recently.
+        if fd.has_changes and _target_is_newer(client, source.key, target.key, fid):
+            fd.warnings.append("target was updated more recently than source (possible hotfix); "
+                               "review direction before applying — never silently overwritten")
         if fd.refused_reason:
             refusals.append(fd)
             continue
