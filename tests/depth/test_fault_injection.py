@@ -23,6 +23,7 @@ import signal
 import socket
 import sqlite3
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -55,16 +56,24 @@ def toxiproxy():
     admin_port = _free_port()
     proxy_port = _free_port()
     cname = f"fp-toxiproxy-{os.getpid()}"
-    subprocess.run(["sudo", "docker", "rm", "-f", cname], capture_output=True)
-    cmd = [
-        "sudo", "docker", "run", "-d", "--rm", "--name", cname,
-        "--network=host",
-        "ghcr.io/shopify/toxiproxy:2.11.0",
-        "-host=127.0.0.1", f"-port={admin_port}",
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    subprocess.run(["docker", "rm", "-f", cname], capture_output=True)
+    # Linux: --network=host. Docker Desktop (macOS/Windows) has no host networking, so publish
+    # the two ports instead and point the proxy at host.docker.internal.
+    host_net = sys.platform.startswith("linux")
+    if host_net:
+        net = ["--network=host"]
+        bind, upstream = "127.0.0.1", "127.0.0.1:8000"
+    else:
+        net = ["-p", f"127.0.0.1:{admin_port}:{admin_port}", "-p", f"127.0.0.1:{proxy_port}:{proxy_port}"]
+        bind, upstream = "0.0.0.0", "host.docker.internal:8000"
+    cmd = ["docker", "run", "-d", "--rm", "--name", cname, *net,
+           "ghcr.io/shopify/toxiproxy:2.11.0", f"-host={bind}", f"-port={admin_port}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+    except FileNotFoundError:
+        pytest.skip("docker CLI not installed; toxiproxy fault injection not runnable")
     if proc.returncode != 0:
-        pytest.skip(f"toxiproxy container unavailable: {proc.stderr}")
+        pytest.skip(f"toxiproxy container unavailable (docker run failed): {proc.stderr.strip()[:200]}")
     admin_url = f"http://127.0.0.1:{admin_port}"
     try:
         for _ in range(40):
@@ -82,8 +91,8 @@ def toxiproxy():
             f"{admin_url}/proxies",
             json={
                 "name": "flagsmith",
-                "listen": f"127.0.0.1:{proxy_port}",
-                "upstream": "127.0.0.1:8000",
+                "listen": f"{bind}:{proxy_port}",
+                "upstream": upstream,
                 "enabled": True,
             },
             timeout=2.0,
@@ -91,7 +100,7 @@ def toxiproxy():
         r.raise_for_status()
         yield {"admin": admin_url, "proxy_port": proxy_port, "api_url": f"http://127.0.0.1:{proxy_port}/api/v1"}
     finally:
-        subprocess.run(["sudo", "docker", "rm", "-f", cname], capture_output=True)
+        subprocess.run(["docker", "rm", "-f", cname], capture_output=True)
 
 
 def _clear_toxics(admin_url: str) -> None:
@@ -280,7 +289,7 @@ def test_docker_pause_flagsmith_mid_batch_and_resume(world, store, raw_oracle):
     def pause_before_third(env_key, fid, body, **kw):
         if fid == flags[2].id and not paused["done"]:
             paused["done"] = True
-            subprocess.run(["sudo", "docker", "pause", "flagsmith_api"], check=True)
+            subprocess.run(["docker", "pause", "flagsmith_api"], check=True)
         return real_patch(env_key, fid, body, **kw)
 
     pclient.patch_flag = pause_before_third
@@ -291,7 +300,7 @@ def test_docker_pause_flagsmith_mid_batch_and_resume(world, store, raw_oracle):
         assert res.failed == flags[2].name
         assert store.get_lock(world.target.id) is None
     finally:
-        subprocess.run(["sudo", "docker", "unpause", "flagsmith_api"], check=False)
+        subprocess.run(["docker", "unpause", "flagsmith_api"], check=False)
         pclient.close()
 
     # Wait for unpaused flagsmith_api health
@@ -430,14 +439,17 @@ def test_kill9_matrix_at_every_journal_point_then_unlock_and_resume(
 # ---------------------------------------------------------------------------
 
 def test_sqlite_disk_full_tmpfs_clean_failure_no_corruption(tmp_path):
+    if not sys.platform.startswith("linux"):
+        pytest.skip(f"tmpfs ENOSPC drill needs Linux `mount -t tmpfs` (platform is {sys.platform}); not runnable here")
     mnt = tmp_path / "tinyfs"
     mnt.mkdir()
+    # genuinely privileged: non-interactive sudo (-n) so a password prompt can never hang/fail the run
     mounted = subprocess.run(
-        ["sudo", "mount", "-t", "tmpfs", "-o", "size=512k", "tmpfs", str(mnt)],
+        ["sudo", "-n", "mount", "-t", "tmpfs", "-o", "size=512k", "tmpfs", str(mnt)],
         capture_output=True, text=True,
     )
     if mounted.returncode != 0:
-        pytest.skip(f"tmpfs mount not available: {mounted.stderr}")
+        pytest.skip(f"tmpfs mount needs root/passwordless sudo, unavailable: {mounted.stderr.strip()[:150]}")
 
     db = str(mnt / "diskfull.db")
     filler = mnt / "filler.bin"
@@ -477,4 +489,4 @@ def test_sqlite_disk_full_tmpfs_clean_failure_no_corruption(tmp_path):
             s2.close()
     finally:
         filler.unlink(missing_ok=True)
-        subprocess.run(["sudo", "umount", "-l", str(mnt)], capture_output=True)
+        subprocess.run(["sudo", "-n", "umount", "-l", str(mnt)], capture_output=True)
