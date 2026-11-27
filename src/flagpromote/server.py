@@ -15,7 +15,8 @@ from typing import Any, Optional
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from flagpromote import __version__, apply as apply_mod, render, verify as verify_mod
+from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
+from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
 
@@ -111,6 +112,35 @@ def apply(plan_id: str, actor: str) -> dict:
         return {"plan_id": plan_id, "state": res.state, "applied": res.applied,
                 "already_desired": res.noop, "failed": res.failed,
                 "idempotent": res.idempotent, "message": res.message}
+
+
+@mcp.tool()
+def withdraw(plan_id: str, requester: str) -> dict:
+    """Withdraw your own pending plan (flow 7) -> WITHDRAWN, freeing its flags for a new
+    plan (flow 28). Only the requester/editor may; reviewers reject out-of-band via the CLI."""
+    with open_runtime() as rt:
+        try:
+            d = withdraw_fn(rt.store, plan_id, requester)
+        except ApprovalError as e:
+            raise ToolError(str(e)) from e
+        return {"plan_id": plan_id, "state": d.state}
+
+
+@mcp.tool()
+def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
+    """Propose an undo of an APPLIED plan (flow 16): creates a NEW plan restoring the
+    pre-apply snapshot. It needs its own out-of-band approval before `apply`."""
+    with open_runtime() as rt:
+        try:
+            res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id,
+                                           requester=requester, reason=reason)
+        except PlanError as e:
+            raise ToolError(f"{e}. Undo needs an applied plan; check `plan_status`.") from e
+        out = {"undo_plan_id": res.plan_id, "message": res.message}
+        if res.plan_id:
+            out["next_step"] = (f"awaiting out-of-band approval by an allowlisted person who is "
+                                f"not {requester!r}; then `apply` the undo plan")
+        return out
 
 
 @mcp.tool()
