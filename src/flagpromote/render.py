@@ -37,7 +37,18 @@ def aspect_to_dict(c: AspectChange, *, feature: str, reveal: bool) -> dict[str, 
     if not reveal and c.aspect == "value" and _looks_secret(feature, after):
         before = mask(before) if before not in (None, "∅") else before
         after = mask(after)
+    elif not reveal and c.aspect.startswith("segment:"):
+        before, after = _mask_override(before, feature), _mask_override(after, feature)
     return {"aspect": c.aspect, "kind": c.kind, "before": before, "after": after, "note": c.note}
+
+
+def _mask_override(ov: Any, feature: str) -> Any:
+    """Mask the value inside a segment-override dict (flow 33: masked everywhere)."""
+    if isinstance(ov, dict) and ov.get("value") not in (None, "∅") \
+            and _looks_secret(feature, ov["value"].split(":", 1)[-1].strip("'")
+                              if isinstance(ov["value"], str) else ov["value"]):
+        return {**ov, "value": mask(ov["value"])}
+    return ov
 
 
 def diff_to_dict(fd: FlagDiff, *, reveal: bool = False) -> dict[str, Any]:
