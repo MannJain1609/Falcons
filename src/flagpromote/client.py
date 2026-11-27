@@ -1,0 +1,183 @@
+"""Flagsmith REST + `__future__` client (verified against local OSS in Phase 0).
+
+Synchronous (httpx). Low-level `_request` plus typed methods for the promotion
+read/write path, and admin helpers used by tests to build throwaway projects.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+
+from .config import Settings
+from .models import FlagConfig
+
+
+class FlagsmithError(RuntimeError):
+    def __init__(self, status: int, body: Any, method: str, path: str):
+        self.status = status
+        self.body = body
+        self.method = method
+        self.path = path
+        super().__init__(f"{method} {path} -> {status}: {str(body)[:300]}")
+
+    @property
+    def is_change_requests_enabled(self) -> bool:
+        return self.status == 409 and isinstance(self.body, dict) and \
+            (self.body.get("detail") == "change_requests_enabled" or
+             "change request" in str(self.body).lower())
+
+    @property
+    def is_duplicate_priority(self) -> bool:
+        return self.status == 400 and "duplicate priority" in str(self.body).lower()
+
+
+@dataclass
+class EnvInfo:
+    api_key: str
+    id: int
+    name: str
+    minimum_change_request_approvals: int | None
+    use_v2_feature_versioning: bool
+
+
+class FlagsmithClient:
+    def __init__(self, settings: Settings, *, auth: str = "token", timeout: float = 20.0):
+        self.s = settings
+        self.auth = auth
+        self._root = settings.api_url[: -len("/api/v1")] if settings.api_url.endswith("/api/v1") else settings.api_url
+        self._http = httpx.Client(timeout=timeout)
+
+    # -- lifecycle ---------------------------------------------------------
+    def close(self) -> None:
+        self._http.close()
+
+    def __enter__(self) -> "FlagsmithClient":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    # -- low level ---------------------------------------------------------
+    def _headers(self, auth: str | None = None, env_key: str | None = None) -> dict[str, str]:
+        h = {"Content-Type": "application/json"}
+        mode = auth or self.auth
+        if env_key is not None:
+            h["X-Environment-Key"] = env_key  # SDK-style, no admin auth
+        elif mode == "master":
+            h["Authorization"] = f"Api-Key {self.s.master_api_key}"
+        elif mode == "token":
+            h["Authorization"] = f"Token {self.s.api_token}"
+        return h
+
+    def _request(self, method: str, url: str, *, body: Any = None,
+                 auth: str | None = None, env_key: str | None = None) -> Any:
+        r = self._http.request(method, url, json=body, headers=self._headers(auth, env_key))
+        if r.status_code >= 400:
+            try:
+                parsed = r.json()
+            except Exception:
+                parsed = r.text[:400]
+            raise FlagsmithError(r.status_code, parsed, method, url)
+        if r.status_code == 204 or not r.content:
+            return {}
+        return r.json()
+
+    def api(self, method: str, path: str, **kw: Any) -> Any:
+        return self._request(method, f"{self.s.api_url}{path}", **kw)
+
+    def _future_url(self, env_key: str, feature_id: int, seg_id: int | None = None) -> str:
+        base = f"{self._root}/api/__future__/environments/{env_key}/features/{feature_id}/"
+        if seg_id is not None:
+            base += f"segment-overrides/{seg_id}/"
+        return base
+
+    # -- promotion read/write path ----------------------------------------
+    def get_flag_raw(self, env_key: str, feature_id: int, **kw: Any) -> dict[str, Any]:
+        return self._request("GET", self._future_url(env_key, feature_id), **kw)
+
+    def get_flag(self, env_key: str, feature_id: int, feature_name: str, **kw: Any) -> FlagConfig:
+        return FlagConfig.from_future(feature_id, feature_name, self.get_flag_raw(env_key, feature_id, **kw))
+
+    def patch_flag(self, env_key: str, feature_id: int, body: dict[str, Any], **kw: Any) -> dict[str, Any]:
+        return self._request("PATCH", self._future_url(env_key, feature_id), body=body, **kw)
+
+    def put_flag(self, env_key: str, feature_id: int, body: dict[str, Any], **kw: Any) -> dict[str, Any]:
+        return self._request("PUT", self._future_url(env_key, feature_id), body=body, **kw)
+
+    def list_features(self, env_id: int) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        path: str | None = f"/projects/{self.s.project_id}/features/?environment={env_id}&page_size=100"
+        while path:
+            page = self.api("GET", path)
+            if isinstance(page, dict) and "results" in page:
+                out.extend(page["results"])
+                nxt = page.get("next")
+                path = nxt[len(self.s.api_url):] if nxt else None
+            else:
+                out.extend(page if isinstance(page, list) else [])
+                path = None
+        return out
+
+    def get_environment(self, env_key: str) -> EnvInfo:
+        d = self.api("GET", f"/environments/{env_key}/")
+        return EnvInfo(
+            api_key=d["api_key"], id=d["id"], name=d["name"],
+            minimum_change_request_approvals=d.get("minimum_change_request_approvals"),
+            use_v2_feature_versioning=bool(d.get("use_v2_feature_versioning", False)),
+        )
+
+    def list_segments(self, include_feature_specific: bool = True) -> list[dict[str, Any]]:
+        q = "" if include_feature_specific else "?include_feature_specific=false"
+        d = self.api("GET", f"/projects/{self.s.project_id}/segments/{q}")
+        return d.get("results", d) if isinstance(d, dict) else d
+
+    def feature_state_meta(self, env_key: str, feature_id: int) -> dict[str, Any]:
+        """Default feature-state row (carries updated_at/version, unlike __future__)."""
+        d = self.api("GET", f"/environments/{env_key}/featurestates/?feature={feature_id}")
+        rows = d.get("results", d) if isinstance(d, dict) else d
+        return rows[0] if rows else {}
+
+    def evaluate_transient(self, env_key: str, traits: list[dict[str, Any]],
+                           identifier: str = "flagpromote-verify") -> list[dict[str, Any]]:
+        """Behavioural verify: identify a throwaway transient identity, read its flags."""
+        d = self._request("POST", f"{self.s.api_url}/identities/",
+                           body={"identifier": identifier, "transient": True, "traits": traits},
+                           env_key=env_key)
+        return d.get("flags", []) if isinstance(d, dict) else []
+
+    # -- admin / test helpers ---------------------------------------------
+    def create_project(self, name: str, organisation_id: int) -> dict[str, Any]:
+        return self.api("POST", "/projects/", body={"name": name, "organisation": organisation_id})
+
+    def create_environment(self, name: str, project_id: int, v2: bool = False) -> dict[str, Any]:
+        env = self.api("POST", "/environments/", body={"name": name, "project": project_id})
+        if v2:
+            self.api("POST", f"/environments/{env['api_key']}/enable-v2-versioning/")
+        return env
+
+    def create_feature(self, project_id: int, name: str, ftype: str = "STANDARD",
+                        initial_value: Any = None, mv_options: list[dict[str, Any]] | None = None,
+                        tags: list[int] | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"name": name, "type": ftype, "project": project_id}
+        if initial_value is not None:
+            body["initial_value"] = initial_value
+        if mv_options:
+            body["multivariate_options"] = mv_options
+        if tags:
+            body["tags"] = tags
+        return self.api("POST", f"/projects/{project_id}/features/", body=body)
+
+    def create_segment(self, project_id: int, name: str, rules: list[dict[str, Any]] | None = None,
+                        feature: int | None = None) -> dict[str, Any]:
+        if rules is None:
+            rules = [{"type": "ALL", "rules": [], "conditions": [
+                {"operator": "EQUAL", "property": "plan", "value": "premium"}]}]
+        body: dict[str, Any] = {"name": name, "project": project_id, "rules": rules}
+        if feature is not None:
+            body["feature"] = feature
+        return self.api("POST", f"/projects/{project_id}/segments/", body=body)
+
+    def create_tag(self, project_id: int, label: str, color: str = "#3d4db6") -> dict[str, Any]:
+        return self.api("POST", f"/projects/{project_id}/tags/", body={"label": label, "color": color, "project": project_id})

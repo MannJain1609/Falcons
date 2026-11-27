@@ -1,0 +1,179 @@
+"""Build a promotion plan: resolve scope, read both environments, diff, apply refusal
+rules, check for plan clashes and target change-requests, hash both sides, persist the
+plan with per-flag target snapshots for undo.
+"""
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from typing import Any
+
+from .client import FlagsmithClient
+from .diff import diff_flag
+from .hashing import plan_hash
+from .models import FlagConfig, FlagDiff, SegmentOverride
+from .store import Store
+
+
+class PlanError(RuntimeError):
+    pass
+
+
+@dataclass
+class PlanResult:
+    plan_id: str | None
+    plan_hash: str
+    diffs: list[FlagDiff] = field(default_factory=list)      # flags that change
+    noops: list[str] = field(default_factory=list)           # feature names, identical
+    refusals: list[FlagDiff] = field(default_factory=list)   # excluded with reasons
+    can_write_target: bool = True
+    message: str | None = None
+
+    @property
+    def is_noop(self) -> bool:
+        return not self.diffs and not self.refusals
+
+
+@dataclass
+class EnvRef:
+    key: str
+    id: int
+
+
+def _name_map(client: FlagsmithClient) -> dict[int, str]:
+    return {s["id"]: s.get("name") for s in client.list_segments()}
+
+
+def _rules_map(client: FlagsmithClient) -> dict[int, Any]:
+    return {s["id"]: s.get("rules") for s in client.list_segments()}
+
+
+def _enrich(cfg: FlagConfig, names: dict[int, str]) -> FlagConfig:
+    overs = tuple(dataclasses.replace(o, segment_name=names.get(o.segment_id)) for o in cfg.segment_overrides)
+    return dataclasses.replace(cfg, segment_overrides=overs)
+
+
+def _tag_labels(client: FlagsmithClient) -> dict[int, str]:
+    try:
+        d = client.api("GET", f"/projects/{client.s.project_id}/tags/")
+        rows = d.get("results", d) if isinstance(d, dict) else d
+        return {t["id"]: t.get("label", "") for t in rows}
+    except Exception:
+        return {}
+
+
+def build_plan(
+    client: FlagsmithClient,
+    store: Store,
+    *,
+    source: EnvRef,
+    target: EnvRef,
+    requester: str,
+    reason: str,
+    feature_names: list[str] | None = None,
+    tag: str | None = None,
+    prune: bool = False,
+    include: tuple[str, ...] = (),
+    kill_switch_tags: tuple[str, ...] = ("do-not-promote", "kill-switch"),
+    ttl_hours: int = 24,
+    batch_cap: int = 50,
+    persist: bool = True,
+) -> PlanResult:
+    src_features = {f["name"]: f for f in client.list_features(source.id)}
+    tgt_features = {f["name"]: f for f in client.list_features(target.id)}
+    tag_labels = _tag_labels(client)
+
+    # --- resolve scope ---
+    if feature_names:
+        scope = [n for n in feature_names]
+    elif tag:
+        scope = [name for name, f in src_features.items()
+                 if any(tag_labels.get(tid) == tag for tid in f.get("tags", []))]
+    else:
+        scope = list(src_features.keys())  # diff-all
+
+    if len(scope) > batch_cap:
+        raise PlanError(f"scope of {len(scope)} flags exceeds batch cap {batch_cap}")
+
+    names = _name_map(client)
+
+    # --- pre-flight: can we write the target? (change requests, flow 13) ---
+    tenv = client.get_environment(target.key)
+    can_write = tenv.minimum_change_request_approvals is None
+    if not can_write:
+        return PlanResult(plan_id=None, plan_hash="", can_write_target=False,
+                          message=(f"target env '{tenv.name}' has change requests enabled "
+                                   f"(min approvals={tenv.minimum_change_request_approvals}); refuse to plan"))
+
+    changing: list[FlagDiff] = []
+    noops: list[str] = []
+    refusals: list[FlagDiff] = []
+    hash_pairs: list[tuple[FlagConfig, FlagConfig]] = []
+    target_snapshots: dict[int, dict] = {}
+    desired_bodies: dict[int, dict] = {}
+
+    for name in scope:
+        sf = src_features.get(name)
+        if sf is None:
+            raise PlanError(f"feature {name!r} not found in source environment")
+        fid = sf["id"]
+        src_cfg = _enrich(client.get_flag(source.key, fid, name), names)
+        if name in tgt_features:
+            tgt_raw = client.get_flag_raw(target.key, fid)
+            tgt_cfg = _enrich(FlagConfig.from_future(fid, name, tgt_raw), names)
+        else:
+            tgt_raw = {"environment_default": {"enabled": False, "value": None}, "segment_overrides": []}
+            tgt_cfg = FlagConfig(feature_id=fid, feature_name=name, enabled=False, value=None)
+
+        # refusal: kill-switch tag (flow 10), unless explicitly included
+        feat_tags = {tag_labels.get(tid) for tid in sf.get("tags", [])}
+        killed = feat_tags & set(kill_switch_tags)
+        if killed and name not in include:
+            fd = FlagDiff(feature_id=fid, feature_name=name,
+                          refused_reason=f"excluded: tagged {sorted(killed)} (use --include to promote)")
+            refusals.append(fd)
+            continue
+
+        fd = diff_flag(src_cfg, tgt_cfg, prune=prune)
+        if fd.refused_reason:
+            refusals.append(fd)
+            continue
+        if fd.is_noop:
+            noops.append(name)
+            continue
+        changing.append(fd)
+        hash_pairs.append((src_cfg, tgt_cfg))
+        target_snapshots[fid] = tgt_raw
+        desired_bodies[fid] = src_cfg.to_future_body()
+
+    ph = plan_hash(hash_pairs) if hash_pairs else ""
+
+    if not changing:
+        return PlanResult(plan_id=None, plan_hash=ph, noops=noops, refusals=refusals,
+                          message="No changes" if not refusals else "No applicable changes (all refused)")
+
+    # --- plan clash (flow 28): block if any in-scope flag has a pending plan ---
+    if persist:
+        for fd in changing:
+            clash = store.pending_plans_for_flag(target.id, fd.feature_id)
+            if clash:
+                raise PlanError(
+                    f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into this "
+                    f"target; the first author may withdraw it to free the flag")
+
+    plan_id = None
+    if persist:
+        plan_id = store.create_plan(
+            source_env_id=source.id, source_env_key=source.key,
+            target_env_id=target.id, target_env_key=target.key,
+            plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours)
+        for fd in changing:
+            store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
+                           before=[dataclasses.asdict(c) for c in fd.changes],
+                           after=desired_bodies[fd.feature_id])
+            store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
+        for fd in refusals:
+            store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
+                           before=None, after=None, refused_reason=fd.refused_reason)
+
+    return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=changing, noops=noops, refusals=refusals)

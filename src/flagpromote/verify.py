@@ -1,0 +1,142 @@
+"""Verify an applied plan (flows 9, 25).
+
+Two independent checks per flag:
+  1. Structural (authoritative): re-GET the target `__future__` and confirm its
+     promotable fingerprint equals the desired one we intended to write.
+  2. Behavioural (corroborating): identify a throwaway *transient* identity and read
+     the flag back through the evaluation path — the environment default with no traits,
+     and, where a segment's rule yields a concrete trait, an identity that should match
+     the override. Percentage-split / underivable cases are reported inconclusive, not
+     failed.
+
+Outcome is tri-state: VERIFIED (structural match), CONTRADICTED (structural mismatch),
+with behavioural notes attached. Behavioural inconclusiveness never downgrades a
+structural pass.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from .client import FlagsmithClient
+from .hashing import flag_fingerprint
+from .models import FlagConfig, PlanState
+from .statemachine import next_state
+from .store import Store
+
+
+class VerifyError(RuntimeError):
+    pass
+
+
+@dataclass
+class FlagVerdict:
+    feature_name: str
+    structural_ok: bool
+    behavioural: str = "inconclusive"   # "confirmed" | "contradicted" | "inconclusive"
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class VerifyResult:
+    plan_id: str
+    state: str
+    verdicts: list[FlagVerdict] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return all(v.structural_ok for v in self.verdicts)
+
+
+def _first_equal_condition(rules: Any) -> dict | None:
+    """Walk a Flagsmith segment rule tree for the first EQUAL (property,value)."""
+    if isinstance(rules, dict):
+        for cond in rules.get("conditions", []) or []:
+            if cond.get("operator") == "EQUAL" and cond.get("property") and cond.get("value") is not None:
+                return {"trait_key": cond["property"], "trait_value": cond["value"]}
+        return _first_equal_condition(rules.get("rules"))
+    if isinstance(rules, list):
+        for r in rules:
+            got = _first_equal_condition(r)
+            if got:
+                return got
+    return None
+
+
+def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyResult:
+    plan = store.get_plan(plan_id)
+    if plan is None:
+        raise VerifyError(f"plan {plan_id} not found")
+    cur = PlanState(plan["state"])
+    if cur not in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
+        raise VerifyError(f"cannot verify a plan in state {cur.value} (must be APPLIED)")
+
+    target_key = plan["target_env_key"]
+    items = [i for i in store.items(plan_id) if i["action"] != "refused"]
+    segments = {s["id"]: s for s in client.list_segments()}
+
+    verdicts: list[FlagVerdict] = []
+    for it in items:
+        fid, name = it["feature_id"], it["feature_name"]
+        desired = FlagConfig.from_future(fid, name, json.loads(it["after_json"]))
+        live = client.get_flag(target_key, fid, name)
+        structural = flag_fingerprint(live) == flag_fingerprint(desired)
+        v = FlagVerdict(feature_name=name, structural_ok=structural)
+        if not structural:
+            v.notes.append("structural mismatch: live target != intended config")
+
+        # --- behavioural: environment default via a transient identity with no traits ---
+        try:
+            flags = client.evaluate_transient(target_key, traits=[], identifier=f"fp-verify-default-{fid}")
+            by_name = {f.get("feature", {}).get("name"): f for f in flags}
+            row = by_name.get(name)
+            if row is not None:
+                want_enabled = desired.enabled
+                got_enabled = bool(row.get("enabled"))
+                if got_enabled == want_enabled:
+                    v.behavioural = "confirmed"
+                    v.notes.append(f"default evaluates enabled={got_enabled}")
+                else:
+                    v.behavioural = "contradicted"
+                    v.notes.append(f"default evaluates enabled={got_enabled}, expected {want_enabled}")
+        except Exception as e:  # behavioural is best-effort; never crash verify
+            v.notes.append(f"behavioural default check skipped: {e}")
+
+        # --- behavioural: one segment override, if we can synthesise a matching trait ---
+        for o in desired.segment_overrides:
+            seg = segments.get(o.segment_id)
+            trait = _first_equal_condition(seg.get("rules")) if seg else None
+            label = (seg or {}).get("name", o.segment_id)
+            if not trait:
+                v.notes.append(f"segment {label}: no concrete trait derivable (inconclusive)")
+                continue
+            try:
+                flags = client.evaluate_transient(
+                    target_key,
+                    traits=[{"trait_key": trait["trait_key"], "trait_value": trait["trait_value"]}],
+                    identifier=f"fp-verify-seg-{o.segment_id}")
+                row = {f.get("feature", {}).get("name"): f for f in flags}.get(name)
+                if row is not None and bool(row.get("enabled")) == o.enabled:
+                    v.notes.append(f"segment {label}: matching identity evaluates enabled={o.enabled} ✓")
+                elif row is not None:
+                    v.behavioural = "contradicted"
+                    v.notes.append(f"segment {label}: matching identity enabled={row.get('enabled')}, expected {o.enabled}")
+            except Exception as e:
+                v.notes.append(f"segment {label} check skipped: {e}")
+
+        verdicts.append(v)
+
+    all_ok = all(v.structural_ok for v in verdicts) and \
+        not any(v.behavioural == "contradicted" for v in verdicts)
+    event = "verified" if all_ok else "contradicted"
+    # only transition from APPLIED; re-verify of a terminal verdict just returns it
+    if cur == PlanState.APPLIED:
+        new = next_state(cur, event)
+        store.set_state(plan_id, new.value)
+        store.add_journal(plan_id, new.value,
+                          detail=f"{sum(v.structural_ok for v in verdicts)}/{len(verdicts)} flags structurally match")
+        state = new.value
+    else:
+        state = cur.value
+    return VerifyResult(plan_id=plan_id, state=state, verdicts=verdicts)

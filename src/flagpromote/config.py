@@ -1,0 +1,65 @@
+"""Configuration for Flag Promote: loads the git-ignored .env and exposes settings.
+
+No secrets are logged. The .env is parsed by hand (no python-dotenv dependency).
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ENV = REPO_ROOT / ".env"
+
+
+def load_env(path: Path | str | None = None) -> dict[str, str]:
+    """Parse a .env file into a dict. Missing file => empty dict."""
+    p = Path(path) if path else DEFAULT_ENV
+    out: dict[str, str] = {}
+    if not p.exists():
+        return out
+    for line in p.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+@dataclass(frozen=True)
+class Settings:
+    api_url: str
+    api_token: str
+    master_api_key: str
+    project_id: int
+    source_env_key: str
+    source_env_id: int
+    target_env_key: str
+    target_env_id: int
+    # Demo approver allowlist (CONTEXT.md pre-approved decision).
+    approvers: tuple[str, ...] = ("siddhesh", "mann", "vedang")
+    db_path: str = str(REPO_ROOT / "flagpromote.db")
+    plan_ttl_hours: int = 24
+    batch_cap: int = 50
+
+    @staticmethod
+    def from_env(env: dict[str, str] | None = None) -> "Settings":
+        e = env if env is not None else {**os.environ, **load_env()}
+
+        def _int(key: str, default: int = 0) -> int:
+            try:
+                return int(e.get(key, default))
+            except (TypeError, ValueError):
+                return default
+
+        return Settings(
+            api_url=e.get("FLAGSMITH_API_URL", "http://localhost:8000/api/v1").rstrip("/"),
+            api_token=e.get("FLAGSMITH_API_TOKEN", ""),
+            master_api_key=e.get("FLAGSMITH_MASTER_API_KEY", ""),
+            project_id=_int("FLAGSMITH_PROJECT_ID"),
+            source_env_key=e.get("SOURCE_ENV_KEY", ""),
+            source_env_id=_int("SOURCE_ENV_ID"),
+            target_env_key=e.get("TARGET_ENV_KEY", ""),
+            target_env_id=_int("TARGET_ENV_ID"),
+        )

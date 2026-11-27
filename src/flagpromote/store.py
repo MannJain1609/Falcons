@@ -1,0 +1,221 @@
+"""SQLite persistence for plans, items, snapshots, approvals, journal and apply locks.
+
+Time is injected via `clock` so TTL/expiry are testable. All state that must survive a
+restart lives here (crash-resume reads the journal). This is Flag Promote's own ledger —
+it does not depend on Flagsmith's audit log (empty on OSS, Phase 0).
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable
+
+UTC = timezone.utc
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS plans (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'promote',
+    parent_plan_id TEXT,
+    source_env_id INTEGER, source_env_key TEXT,
+    target_env_id INTEGER, target_env_key TEXT,
+    state TEXT NOT NULL,
+    plan_hash TEXT NOT NULL,
+    approved_hash TEXT,
+    reason TEXT,
+    requester TEXT NOT NULL,
+    editors TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS plan_items (
+    plan_id TEXT NOT NULL,
+    feature_id INTEGER NOT NULL,
+    feature_name TEXT NOT NULL,
+    action TEXT NOT NULL,
+    before_json TEXT, after_json TEXT,
+    refused_reason TEXT,
+    PRIMARY KEY (plan_id, feature_id)
+);
+CREATE TABLE IF NOT EXISTS snapshots (
+    plan_id TEXT NOT NULL,
+    feature_id INTEGER NOT NULL,
+    full_future_json TEXT NOT NULL,
+    PRIMARY KEY (plan_id, feature_id)
+);
+CREATE TABLE IF NOT EXISTS approvals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    reason TEXT,
+    bound_hash TEXT,
+    at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id TEXT NOT NULL,
+    feature_id INTEGER,
+    status TEXT NOT NULL,
+    detail TEXT,
+    at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS locks (
+    target_env_id INTEGER PRIMARY KEY,
+    holder TEXT NOT NULL,
+    plan_id TEXT,
+    heartbeat_at TEXT NOT NULL
+);
+"""
+
+
+class Store:
+    def __init__(self, db_path: str, clock: Callable[[], datetime] = _now):
+        self.db_path = db_path
+        self.clock = clock
+        self._c = sqlite3.connect(db_path)
+        self._c.row_factory = sqlite3.Row
+        self._c.executescript(SCHEMA)
+        self._c.commit()
+
+    def close(self) -> None:
+        self._c.close()
+
+    # -- plans -------------------------------------------------------------
+    def create_plan(self, *, source_env_id: int, source_env_key: str,
+                    target_env_id: int, target_env_key: str, plan_hash: str,
+                    reason: str, requester: str, ttl_hours: int = 24,
+                    kind: str = "promote", parent_plan_id: str | None = None) -> str:
+        pid = uuid.uuid4().hex[:12]
+        now = self.clock()
+        self._c.execute(
+            "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
+            "target_env_id, target_env_key, state, plan_hash, reason, requester, created_at, expires_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
+             target_env_key, "PLANNED", plan_hash, reason, requester,
+             now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
+        self._c.commit()
+        return pid
+
+    def get_plan(self, plan_id: str) -> dict[str, Any] | None:
+        row = self._c.execute("SELECT * FROM plans WHERE id=?", (plan_id,)).fetchone()
+        return dict(row) if row else None
+
+    def set_state(self, plan_id: str, state: str) -> None:
+        self._c.execute("UPDATE plans SET state=? WHERE id=?", (state, plan_id))
+        self._c.commit()
+
+    def set_approved_hash(self, plan_id: str, h: str) -> None:
+        self._c.execute("UPDATE plans SET approved_hash=? WHERE id=?", (h, plan_id))
+        self._c.commit()
+
+    def add_editor(self, plan_id: str, actor: str) -> None:
+        p = self.get_plan(plan_id)
+        editors = set(json.loads(p["editors"])) | {actor}
+        self._c.execute("UPDATE plans SET editors=? WHERE id=?", (json.dumps(sorted(editors)), plan_id))
+        self._c.commit()
+
+    def editors(self, plan_id: str) -> list[str]:
+        p = self.get_plan(plan_id)
+        return json.loads(p["editors"]) if p else []
+
+    def is_expired(self, plan_id: str) -> bool:
+        p = self.get_plan(plan_id)
+        if not p:
+            return True
+        return self.clock() > datetime.fromisoformat(p["expires_at"])
+
+    def pending_plans_for_flag(self, target_env_id: int, feature_id: int,
+                               exclude: str | None = None) -> list[str]:
+        rows = self._c.execute(
+            "SELECT p.id FROM plans p JOIN plan_items i ON p.id=i.plan_id "
+            "WHERE p.target_env_id=? AND i.feature_id=? AND i.action!='refused' "
+            "AND p.state IN ('PLANNED','APPROVED','APPLYING') AND p.id!=?",
+            (target_env_id, feature_id, exclude or "")).fetchall()
+        return [r["id"] for r in rows]
+
+    # -- items / snapshots -------------------------------------------------
+    def add_item(self, plan_id: str, feature_id: int, feature_name: str, action: str,
+                 before: Any, after: Any, refused_reason: str | None = None) -> None:
+        self._c.execute(
+            "INSERT OR REPLACE INTO plan_items (plan_id, feature_id, feature_name, action, "
+            "before_json, after_json, refused_reason) VALUES (?,?,?,?,?,?,?)",
+            (plan_id, feature_id, feature_name, action,
+             json.dumps(before), json.dumps(after), refused_reason))
+        self._c.commit()
+
+    def items(self, plan_id: str) -> list[dict[str, Any]]:
+        rows = self._c.execute("SELECT * FROM plan_items WHERE plan_id=?", (plan_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def save_snapshot(self, plan_id: str, feature_id: int, full_future_json: dict) -> None:
+        self._c.execute(
+            "INSERT OR REPLACE INTO snapshots (plan_id, feature_id, full_future_json) VALUES (?,?,?)",
+            (plan_id, feature_id, json.dumps(full_future_json)))
+        self._c.commit()
+
+    def snapshots(self, plan_id: str) -> dict[int, dict]:
+        rows = self._c.execute("SELECT feature_id, full_future_json FROM snapshots WHERE plan_id=?",
+                               (plan_id,)).fetchall()
+        return {r["feature_id"]: json.loads(r["full_future_json"]) for r in rows}
+
+    # -- approvals / journal ----------------------------------------------
+    def record_approval(self, plan_id: str, actor: str, decision: str,
+                        reason: str | None = None, bound_hash: str | None = None) -> None:
+        self._c.execute(
+            "INSERT INTO approvals (plan_id, actor, decision, reason, bound_hash, at) VALUES (?,?,?,?,?,?)",
+            (plan_id, actor, decision, reason, bound_hash, self.clock().isoformat()))
+        self._c.commit()
+
+    def approvals(self, plan_id: str) -> list[dict[str, Any]]:
+        rows = self._c.execute("SELECT * FROM approvals WHERE plan_id=? ORDER BY id", (plan_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def add_journal(self, plan_id: str, status: str, feature_id: int | None = None,
+                    detail: str | None = None) -> None:
+        self._c.execute(
+            "INSERT INTO journal (plan_id, feature_id, status, detail, at) VALUES (?,?,?,?,?)",
+            (plan_id, feature_id, status, detail, self.clock().isoformat()))
+        self._c.commit()
+
+    def journal(self, plan_id: str) -> list[dict[str, Any]]:
+        rows = self._c.execute("SELECT * FROM journal WHERE plan_id=? ORDER BY id", (plan_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    # -- locks -------------------------------------------------------------
+    def acquire_lock(self, target_env_id: int, holder: str, plan_id: str) -> bool:
+        existing = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
+        if existing:
+            return False
+        self._c.execute(
+            "INSERT INTO locks (target_env_id, holder, plan_id, heartbeat_at) VALUES (?,?,?,?)",
+            (target_env_id, holder, plan_id, self.clock().isoformat()))
+        self._c.commit()
+        return True
+
+    def get_lock(self, target_env_id: int) -> dict[str, Any] | None:
+        row = self._c.execute("SELECT * FROM locks WHERE target_env_id=?", (target_env_id,)).fetchone()
+        return dict(row) if row else None
+
+    def release_lock(self, target_env_id: int) -> None:
+        self._c.execute("DELETE FROM locks WHERE target_env_id=?", (target_env_id,))
+        self._c.commit()
+
+    # -- ledger ------------------------------------------------------------
+    def ledger(self, *, target_env_id: int | None = None, requester: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM plans WHERE 1=1"
+        args: list[Any] = []
+        if target_env_id is not None:
+            q += " AND target_env_id=?"; args.append(target_env_id)
+        if requester is not None:
+            q += " AND requester=?"; args.append(requester)
+        q += " ORDER BY created_at DESC"
+        return [dict(r) for r in self._c.execute(q, args).fetchall()]
