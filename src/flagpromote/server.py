@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError
 
 from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
@@ -36,13 +37,13 @@ def _apply_hint(msg: str) -> str:
     return msg
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
 def health() -> dict:
     """Report that the Flag Promote server is alive and which version it is. Read-only."""
     return {"status": "ok", "server": "flag-promote", "version": __version__}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
 def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
          prune: bool = False) -> dict:
     """Show what promoting the source env to the target env would change. Creates no plan.
@@ -60,7 +61,7 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
         return render.plan_to_dict(res)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
          tag: Optional[str] = None, prune: bool = False,
          include: Optional[list[str]] = None) -> dict:
@@ -84,7 +85,7 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
         return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
 def plan_status(plan_id: str) -> dict:
     """Return a plan's state, approvals and journal."""
     with open_runtime() as rt:
@@ -100,7 +101,7 @@ def plan_status(plan_id: str) -> dict:
         }
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
 def apply(plan_id: str, actor: str) -> dict:
     """Apply an APPROVED plan to the target environment. Re-hashes both sides first and
     refuses on drift; per-flag atomic; idempotent on re-invocation."""
@@ -114,7 +115,7 @@ def apply(plan_id: str, actor: str) -> dict:
                 "idempotent": res.idempotent, "message": res.message}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 def withdraw(plan_id: str, requester: str) -> dict:
     """Withdraw your own pending plan (flow 7) -> WITHDRAWN, freeing its flags for a new
     plan (flow 28). Only the requester/editor may; reviewers reject out-of-band via the CLI."""
@@ -126,7 +127,7 @@ def withdraw(plan_id: str, requester: str) -> dict:
         return {"plan_id": plan_id, "state": d.state}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
     """Propose an undo of an APPLIED plan (flow 16): creates a NEW plan restoring the
     pre-apply snapshot. It needs its own out-of-band approval before `apply`."""
@@ -143,7 +144,7 @@ def undo(plan_id: str, requester: str, reason: str = "revert") -> dict:
         return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
 def verify(plan_id: str) -> dict:
     """Verify an applied plan: structural re-read + behavioural transient-identity checks."""
     with open_runtime() as rt:
@@ -156,7 +157,7 @@ def verify(plan_id: str) -> dict:
                               "behavioural": v.behavioural, "notes": v.notes} for v in vr.verdicts]}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False))
 def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
            actor: Optional[str] = None, tag: Optional[str] = None,
            since: Optional[str] = None, until: Optional[str] = None) -> dict:
