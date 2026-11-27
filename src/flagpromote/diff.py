@@ -15,13 +15,14 @@ def _value_repr(v: Value | None) -> str:
 
 
 def _variants_map(variants: tuple[Variant, ...]) -> dict[int, float]:
-    return {v.id: v.weight for v in variants}
+    # same 1e-6 granularity as hashing._variants_key, so diff and apply/verify agree
+    return {v.id: round(float(v.weight), 6) for v in variants}
 
 
 def _override_signature(o: SegmentOverride) -> tuple:
     return (o.enabled,
             None if o.value is None else (o.value.type, o.value.value),
-            tuple(sorted((v.id, v.weight) for v in o.variants)),
+            tuple(sorted(_variants_map(o.variants).items())),
             o.priority)
 
 
