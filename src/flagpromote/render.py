@@ -14,6 +14,10 @@ import json
 from .planner import TARGET_NEWER_WARNING, PlanResult
 
 _SECRET_HINT = re.compile(r"(secret|token|password|api[_-]?key|private[_-]?key)", re.I)
+_EMBEDDED_SECRET_TOKEN = re.compile(
+    r"(?:sk_(?:live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{16,}|"
+    r"AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|Bearer\s+[A-Za-z0-9._\-+/=]{16,})"
+)
 _TYPED_REPR = re.compile(r"^(?:string|integer|boolean):(.+)$", re.S)
 
 
@@ -32,6 +36,8 @@ def _looks_secret(name: str, value: Any) -> bool:
     if _SECRET_HINT.search(name or ""):
         return True
     sv = _unwrap_scalar(value)
+    if _EMBEDDED_SECRET_TOKEN.search(sv):
+        return True
     return len(sv) >= 24 and bool(re.fullmatch(r"[A-Za-z0-9._\-+/=]+", sv))
 
 
