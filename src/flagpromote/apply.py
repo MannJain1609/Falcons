@@ -49,10 +49,9 @@ def _norm_cfg(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | Non
               cfg: FlagConfig, *, is_undo: bool) -> FlagConfig:
     if not is_undo and cfg.segment_overrides:
         if "names" not in seg_cache:
-            try:
-                seg_cache["names"] = {s["id"]: s.get("name") for s in client.list_segments()}
-            except Exception:
-                seg_cache["names"] = {}
+            # not swallowed: a failed read must surface (as the planner does), never silently
+            # disable pipeline-override stripping and risk a spurious VOID
+            seg_cache["names"] = {s["id"]: s.get("name") for s in client.list_segments()}
         cfg, _ = strip_pipeline_overrides(enrich_segment_names(cfg, seg_cache["names"] or {}))
     return cfg
 

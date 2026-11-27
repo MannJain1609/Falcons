@@ -196,6 +196,9 @@ def apply(
         except apply_mod.ApplyError as e:
             typer.echo(f"error: {e}", err=True)
             raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during apply: {e}", err=True)
+            raise typer.Exit(1)
         if as_json:
             payload = {
                 "plan_id": plan_id,
@@ -230,6 +233,8 @@ def resume(
             res = apply_mod.resume_plan(rt.client, rt.store, plan_id, actor=actor)
         except apply_mod.ApplyError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during resume: {e}", err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {res.state}")
         if res.applied:
             typer.echo(f"  applied: {', '.join(res.applied)}")
