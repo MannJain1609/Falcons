@@ -143,11 +143,28 @@ def withdraw(plan_id: str, requester: str = typer.Option(..., "--as")) -> None:
         typer.echo(f"{plan_id}: {d.state}")
 
 
+def _apply_next(msg: str, plan_id: str) -> str:
+    """Error text that says what to do next (clig.dev): who must act, which command."""
+    if "must be APPROVED" in msg:
+        return (f"{msg}. An allowlisted person other than the requester must run "
+                f"`fp approve {plan_id} --as <name>` first; check `fp status {plan_id}`.")
+    if "not found" in msg:
+        return f"{msg}. List plans with `fp ledger`."
+    if "expired" in msg:
+        return f"{msg}: run `fp plan` again and get it re-approved."
+    if "locked" in msg:
+        return f"{msg}. If no apply is running, inspect with `fp unlock <target_env_id>`."
+    return msg
+
+
 @app.command()
 def apply(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
     """Apply an approved plan to the target environment."""
     with open_runtime() as rt:
-        res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        try:
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+        except apply_mod.ApplyError as e:
+            typer.echo(f"error: {_apply_next(str(e), plan_id)}", err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {res.state}")
         if res.applied:
             typer.echo(f"  applied: {', '.join(res.applied)}")
@@ -218,7 +235,11 @@ def abort(plan_id: str, actor: str = typer.Option(..., "--as")) -> None:
 def verify(plan_id: str) -> None:
     """Verify an applied plan structurally and behaviourally."""
     with open_runtime() as rt:
-        vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        try:
+            vr = verify_mod.verify_plan(rt.client, rt.store, plan_id)
+        except verify_mod.VerifyError as e:
+            typer.echo(f"error: {e}. Verify works on an applied plan; check `fp status {plan_id}`.",
+                       err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {vr.state}")
         for v in vr.verdicts:
             mark = "✓" if v.structural_ok else "✗"
