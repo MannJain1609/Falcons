@@ -1,0 +1,1020 @@
+{
+  "meta": {
+    "feature_std_id": 1733,
+    "feature_std_name": "fp_contract_5ae23069_std",
+    "feature_mv_id": 1734,
+    "feature_mv_name": "fp_contract_5ae23069_mv",
+    "segment_id": 280,
+    "segment_name": "fp_contract_5ae23069_seg1",
+    "tag_id": 154,
+    "tag_label": "fp_contract_5ae23069_tag",
+    "project_id": 1,
+    "target_env_id": 2,
+    "target_env_key": "tgt_env_key_scrubbed_0002",
+    "api_url": "https://flagsmith.example/api/v1"
+  },
+  "endpoints": {
+    "get_environment": {
+      "method": "GET",
+      "path": "/api/v1/environments/tgt_env_key_scrubbed_0002/",
+      "status": 200,
+      "response": {
+        "id": 2,
+        "uuid": "00000000-0000-4000-8000-000000000000",
+        "name": "Target",
+        "api_key": "tgt_env_key_scrubbed_0002",
+        "description": null,
+        "project": 1,
+        "minimum_change_request_approvals": null,
+        "allow_client_traits": true,
+        "banner_text": null,
+        "banner_colour": null,
+        "hide_disabled_flags": null,
+        "use_mv_v2_evaluation": true,
+        "use_identity_composite_key_for_hashing": true,
+        "hide_sensitive_data": false,
+        "use_v2_feature_versioning": false,
+        "use_identity_overrides_in_local_eval": true,
+        "is_creating": false,
+        "metadata": [],
+        "total_segment_overrides": 0
+      }
+    },
+    "list_features_page1": {
+      "method": "GET",
+      "path": "/api/v1/projects/1/features/?environment=2&page_size=4",
+      "status": 200,
+      "response": {
+        "count": 6,
+        "next": "https://flagsmith.example/api/v1/projects/1/features/?environment=2&page=2&page_size=4",
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "name": "demo_checkout-v2",
+            "type": "STANDARD",
+            "default_enabled": false,
+            "initial_value": null,
+            "created_date": "2026-11-27T13:22:42.206964Z",
+            "description": null,
+            "tags": [
+              1
+            ],
+            "multivariate_options": [],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 2,
+              "feature_state_value": "v1-flow",
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": false
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          },
+          {
+            "id": 2,
+            "name": "demo_banner-copy",
+            "type": "STANDARD",
+            "default_enabled": false,
+            "initial_value": null,
+            "created_date": "2026-11-27T13:22:42.301236Z",
+            "description": null,
+            "tags": [
+              1
+            ],
+            "multivariate_options": [],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 4,
+              "feature_state_value": "Coming soon",
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": false
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          },
+          {
+            "id": 3,
+            "name": "demo_pricing-tiers",
+            "type": "STANDARD",
+            "default_enabled": false,
+            "initial_value": null,
+            "created_date": "2026-11-27T13:22:42.380781Z",
+            "description": null,
+            "tags": [
+              1
+            ],
+            "multivariate_options": [],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 6,
+              "feature_state_value": "standard",
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": true
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          },
+          {
+            "id": 4,
+            "name": "demo_payouts",
+            "type": "STANDARD",
+            "default_enabled": false,
+            "initial_value": null,
+            "created_date": "2026-11-27T13:22:42.460249Z",
+            "description": null,
+            "tags": [
+              1,
+              2
+            ],
+            "multivariate_options": [],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 8,
+              "feature_state_value": "disabled",
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": false
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          }
+        ]
+      }
+    },
+    "list_features_page2": {
+      "method": "GET",
+      "path": "/api/v1/projects/1/features/?environment=2&page=2&page_size=4",
+      "status": 200,
+      "response": {
+        "count": 6,
+        "next": null,
+        "previous": "https://flagsmith.example/api/v1/projects/1/features/?environment=2&page_size=4",
+        "results": [
+          {
+            "id": 1733,
+            "name": "fp_contract_5ae23069_std",
+            "type": "STANDARD",
+            "default_enabled": false,
+            "initial_value": "v1",
+            "created_date": "2026-11-27T15:20:41.308596Z",
+            "description": null,
+            "tags": [
+              154
+            ],
+            "multivariate_options": [],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 3859,
+              "feature_state_value": "v1",
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": false
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          },
+          {
+            "id": 1734,
+            "name": "fp_contract_5ae23069_mv",
+            "type": "MULTIVARIATE",
+            "default_enabled": false,
+            "initial_value": null,
+            "created_date": "2026-11-27T15:20:41.437076Z",
+            "description": null,
+            "tags": [],
+            "multivariate_options": [
+              {
+                "id": 127,
+                "uuid": "00000000-0000-4000-8000-000000000000",
+                "type": "unicode",
+                "integer_value": null,
+                "string_value": "ctrl",
+                "boolean_value": null,
+                "default_percentage_allocation": 20.0,
+                "key": null
+              },
+              {
+                "id": 128,
+                "uuid": "00000000-0000-4000-8000-000000000000",
+                "type": "unicode",
+                "integer_value": null,
+                "string_value": "treat",
+                "boolean_value": null,
+                "default_percentage_allocation": 80.0,
+                "key": null
+              }
+            ],
+            "is_archived": false,
+            "owners": [
+              {
+                "id": 1,
+                "email": "user@example.test",
+                "first_name": "Admin",
+                "last_name": "User",
+                "last_login": "2026-11-27T13:22:41.329231Z",
+                "uuid": "00000000-0000-4000-8000-000000000000"
+              }
+            ],
+            "group_owners": [],
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "project": 1,
+            "environment_feature_state": {
+              "id": 3861,
+              "feature_state_value": null,
+              "environment": 2,
+              "identity": null,
+              "feature_segment": null,
+              "enabled": false
+            },
+            "segment_feature_state": null,
+            "num_segment_overrides": 0,
+            "num_identity_overrides": null,
+            "is_num_identity_overrides_complete": true,
+            "is_server_key_only": false,
+            "last_modified_in_any_environment": null,
+            "last_modified_in_current_environment": null,
+            "metadata": [],
+            "code_references_counts": [],
+            "lifecycle_stage": "new"
+          }
+        ]
+      }
+    },
+    "list_segments": {
+      "method": "GET",
+      "path": "/api/v1/projects/1/segments/",
+      "status": 200,
+      "response": {
+        "count": 3,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "created_at": "2026-11-27T13:22:42.151075Z",
+            "updated_at": "2026-11-27T13:22:42.172968Z",
+            "name": "demo_premium",
+            "description": null,
+            "project": 1,
+            "feature": null,
+            "version_of": 1,
+            "rules": [
+              {
+                "id": 1,
+                "type": "ALL",
+                "rules": [],
+                "conditions": [
+                  {
+                    "id": 1,
+                    "operator": "EQUAL",
+                    "property": "plan",
+                    "value": "premium",
+                    "description": null
+                  }
+                ]
+              }
+            ],
+            "metadata": [],
+            "membership_counts": [],
+            "managed_by": "",
+            "cohort": null,
+            "has_overrides": true
+          },
+          {
+            "id": 280,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "created_at": "2026-11-27T15:20:41.104234Z",
+            "updated_at": "2026-11-27T15:20:41.175314Z",
+            "name": "fp_contract_5ae23069_seg1",
+            "description": null,
+            "project": 1,
+            "feature": null,
+            "version_of": 280,
+            "rules": [
+              {
+                "id": 280,
+                "type": "ALL",
+                "rules": [],
+                "conditions": [
+                  {
+                    "id": 280,
+                    "operator": "EQUAL",
+                    "property": "plan",
+                    "value": "premium",
+                    "description": null
+                  }
+                ]
+              }
+            ],
+            "metadata": [],
+            "membership_counts": [],
+            "managed_by": "",
+            "cohort": null,
+            "has_overrides": false
+          },
+          {
+            "id": 281,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "created_at": "2026-11-27T15:20:41.203745Z",
+            "updated_at": "2026-11-27T15:20:41.280164Z",
+            "name": "fp_contract_5ae23069_seg2",
+            "description": null,
+            "project": 1,
+            "feature": null,
+            "version_of": 281,
+            "rules": [
+              {
+                "id": 281,
+                "type": "ALL",
+                "rules": [],
+                "conditions": [
+                  {
+                    "id": 281,
+                    "operator": "EQUAL",
+                    "property": "plan",
+                    "value": "premium",
+                    "description": null
+                  }
+                ]
+              }
+            ],
+            "metadata": [],
+            "membership_counts": [],
+            "managed_by": "",
+            "cohort": null,
+            "has_overrides": false
+          }
+        ]
+      }
+    },
+    "list_tags": {
+      "method": "GET",
+      "path": "/api/v1/projects/1/tags/",
+      "status": 200,
+      "response": {
+        "count": 3,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "label": "release-42",
+            "color": "#3d4db6",
+            "description": null,
+            "project": 1,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "is_permanent": false,
+            "is_system_tag": false,
+            "type": "NONE"
+          },
+          {
+            "id": 2,
+            "label": "do-not-promote",
+            "color": "#3d4db6",
+            "description": null,
+            "project": 1,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "is_permanent": false,
+            "is_system_tag": false,
+            "type": "NONE"
+          },
+          {
+            "id": 154,
+            "label": "fp_contract_5ae23069_tag",
+            "color": "#3d4db6",
+            "description": null,
+            "project": 1,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "is_permanent": false,
+            "is_system_tag": false,
+            "type": "NONE"
+          }
+        ]
+      }
+    },
+    "feature_state_meta": {
+      "method": "GET",
+      "path": "/api/v1/environments/tgt_env_key_scrubbed_0002/featurestates/?feature=1733",
+      "status": 200,
+      "response": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 3859,
+            "feature_state_value": "v1",
+            "multivariate_feature_state_values": [],
+            "identity": null,
+            "deleted_at": null,
+            "uuid": "00000000-0000-4000-8000-000000000000",
+            "enabled": false,
+            "created_at": "2026-11-27T15:20:41.398432Z",
+            "updated_at": "2026-11-27T15:20:41.398438Z",
+            "live_from": "2026-11-27T15:20:41.397672Z",
+            "version": 1,
+            "feature": 1733,
+            "environment": 2,
+            "feature_segment": null,
+            "change_request": null,
+            "environment_feature_version": null
+          }
+        ]
+      }
+    },
+    "future_get": {
+      "method": "GET",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/1733/",
+      "status": 200,
+      "response": {
+        "environment_default": {
+          "enabled": false,
+          "value": {
+            "type": "string",
+            "value": "v1"
+          },
+          "variants": []
+        },
+        "segment_overrides": []
+      }
+    },
+    "future_patch": {
+      "method": "PATCH",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/1733/",
+      "request": {
+        "environment_default": {
+          "enabled": true,
+          "value": {
+            "type": "string",
+            "value": "v2"
+          }
+        },
+        "segment_overrides": [
+          {
+            "segment": {
+              "id": 280
+            },
+            "priority": 1,
+            "enabled": true,
+            "value": {
+              "type": "string",
+              "value": "vip-on"
+            }
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "environment_default": {
+          "enabled": true,
+          "value": {
+            "type": "string",
+            "value": "v2"
+          },
+          "variants": []
+        },
+        "segment_overrides": [
+          {
+            "segment": {
+              "id": 280
+            },
+            "priority": 1,
+            "enabled": true,
+            "value": {
+              "type": "string",
+              "value": "vip-on"
+            },
+            "variants": []
+          }
+        ]
+      }
+    },
+    "future_put_mv": {
+      "method": "PUT",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/1734/",
+      "request": {
+        "environment_default": {
+          "enabled": true,
+          "value": null,
+          "variants": [
+            {
+              "id": 127,
+              "weight": 35.0
+            },
+            {
+              "id": 128,
+              "weight": 65.0
+            }
+          ]
+        },
+        "segment_overrides": []
+      },
+      "status": 200,
+      "response": {
+        "environment_default": {
+          "enabled": true,
+          "value": null,
+          "variants": [
+            {
+              "id": 127,
+              "weight": 35.0
+            },
+            {
+              "id": 128,
+              "weight": 65.0
+            }
+          ]
+        },
+        "segment_overrides": []
+      }
+    },
+    "evaluate_transient": {
+      "method": "POST",
+      "path": "/api/v1/identities/",
+      "auth_header": "X-Environment-Key",
+      "request": {
+        "identifier": "fp-contract-verify",
+        "transient": true,
+        "traits": [
+          {
+            "trait_key": "plan",
+            "trait_value": "premium"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "identifier": "fp-contract-5ae23069",
+        "traits": [
+          {
+            "id": null,
+            "trait_key": "plan",
+            "trait_value": "premium",
+            "transient": true
+          }
+        ],
+        "flags": [
+          {
+            "id": 2,
+            "feature": {
+              "id": 1,
+              "name": "demo_checkout-v2",
+              "created_date": "2026-11-27T13:22:42.206964Z",
+              "description": null,
+              "initial_value": null,
+              "default_enabled": false,
+              "type": "STANDARD"
+            },
+            "feature_state_value": "v1-flow",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": null,
+            "enabled": false,
+            "reason": "STATIC",
+            "variant": null
+          },
+          {
+            "id": 4,
+            "feature": {
+              "id": 2,
+              "name": "demo_banner-copy",
+              "created_date": "2026-11-27T13:22:42.301236Z",
+              "description": null,
+              "initial_value": null,
+              "default_enabled": false,
+              "type": "STANDARD"
+            },
+            "feature_state_value": "Coming soon",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": null,
+            "enabled": false,
+            "reason": "STATIC",
+            "variant": null
+          },
+          {
+            "id": 6,
+            "feature": {
+              "id": 3,
+              "name": "demo_pricing-tiers",
+              "created_date": "2026-11-27T13:22:42.380781Z",
+              "description": null,
+              "initial_value": null,
+              "default_enabled": false,
+              "type": "STANDARD"
+            },
+            "feature_state_value": "standard",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": null,
+            "enabled": true,
+            "reason": "STATIC",
+            "variant": null
+          },
+          {
+            "id": 8,
+            "feature": {
+              "id": 4,
+              "name": "demo_payouts",
+              "created_date": "2026-11-27T13:22:42.460249Z",
+              "description": null,
+              "initial_value": null,
+              "default_enabled": false,
+              "type": "STANDARD"
+            },
+            "feature_state_value": "disabled",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": null,
+            "enabled": false,
+            "reason": "STATIC",
+            "variant": null
+          },
+          {
+            "id": 3862,
+            "feature": {
+              "id": 1733,
+              "name": "fp_contract_5ae23069_std",
+              "created_date": "2026-11-27T15:20:41.308596Z",
+              "description": null,
+              "initial_value": "v1",
+              "default_enabled": false,
+              "type": "STANDARD"
+            },
+            "feature_state_value": "vip-on",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": 371,
+            "enabled": true,
+            "reason": "TARGETING_MATCH; segment=fp_contract_5ae23069_seg1",
+            "variant": null
+          },
+          {
+            "id": 3861,
+            "feature": {
+              "id": 1734,
+              "name": "fp_contract_5ae23069_mv",
+              "created_date": "2026-11-27T15:20:41.437076Z",
+              "description": null,
+              "initial_value": null,
+              "default_enabled": false,
+              "type": "MULTIVARIATE"
+            },
+            "feature_state_value": "treat",
+            "environment": 2,
+            "identity": null,
+            "feature_segment": null,
+            "enabled": true,
+            "reason": "SPLIT; weight=65.0",
+            "variant": null
+          }
+        ]
+      }
+    },
+    "get_environment_document": {
+      "method": "GET",
+      "path": "/api/v1/environments/tgt_env_key_scrubbed_0002/document/",
+      "status": 200,
+      "response": {
+        "id": 2,
+        "api_key": "tgt_env_key_scrubbed_0002",
+        "project": {
+          "id": 1,
+          "name": "Demo",
+          "organisation": {
+            "id": 1,
+            "name": "FlagPromote",
+            "feature_analytics": false,
+            "stop_serving_flags": false,
+            "persist_trait_data": true
+          },
+          "hide_disabled_flags": false,
+          "segments": [
+            {
+              "id": 1,
+              "name": "demo_premium",
+              "rules": [
+                {
+                  "type": "ALL",
+                  "rules": [],
+                  "conditions": [
+                    {
+                      "operator": "EQUAL",
+                      "value": "premium",
+                      "property_": "plan"
+                    }
+                  ]
+                }
+              ],
+              "feature_states": []
+            },
+            {
+              "id": 280,
+              "name": "fp_contract_5ae23069_seg1",
+              "rules": [
+                {
+                  "type": "ALL",
+                  "rules": [],
+                  "conditions": [
+                    {
+                      "operator": "EQUAL",
+                      "value": "premium",
+                      "property_": "plan"
+                    }
+                  ]
+                }
+              ],
+              "feature_states": [
+                {
+                  "feature": {
+                    "id": 1733,
+                    "name": "fp_contract_5ae23069_std",
+                    "type": "STANDARD"
+                  },
+                  "enabled": true,
+                  "django_id": 3862,
+                  "feature_segment": {
+                    "priority": 1
+                  },
+                  "featurestate_uuid": "46838b9b-b715-446e-ad99-7b680232b4af",
+                  "feature_state_value": "vip-on",
+                  "multivariate_feature_state_values": []
+                }
+              ]
+            },
+            {
+              "id": 281,
+              "name": "fp_contract_5ae23069_seg2",
+              "rules": [
+                {
+                  "type": "ALL",
+                  "rules": [],
+                  "conditions": [
+                    {
+                      "operator": "EQUAL",
+                      "value": "premium",
+                      "property_": "plan"
+                    }
+                  ]
+                }
+              ],
+              "feature_states": []
+            }
+          ],
+          "enable_realtime_updates": false,
+          "server_key_only_feature_ids": []
+        },
+        "feature_states": [
+          {
+            "feature": {
+              "id": 1,
+              "name": "demo_checkout-v2",
+              "type": "STANDARD"
+            },
+            "enabled": false,
+            "django_id": 2,
+            "feature_segment": null,
+            "featurestate_uuid": "900b2b9b-273c-4a77-8180-229d5f8febcd",
+            "feature_state_value": "v1-flow",
+            "multivariate_feature_state_values": []
+          },
+          {
+            "feature": {
+              "id": 2,
+              "name": "demo_banner-copy",
+              "type": "STANDARD"
+            },
+            "enabled": false,
+            "django_id": 4,
+            "feature_segment": null,
+            "featurestate_uuid": "c6d095d4-26cc-4687-bc47-444d1039a931",
+            "feature_state_value": "Coming soon",
+            "multivariate_feature_state_values": []
+          },
+          {
+            "feature": {
+              "id": 3,
+              "name": "demo_pricing-tiers",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "django_id": 6,
+            "feature_segment": null,
+            "featurestate_uuid": "5885de80-01a0-4cc0-8b40-a79aebd4c936",
+            "feature_state_value": "standard",
+            "multivariate_feature_state_values": []
+          },
+          {
+            "feature": {
+              "id": 4,
+              "name": "demo_payouts",
+              "type": "STANDARD"
+            },
+            "enabled": false,
+            "django_id": 8,
+            "feature_segment": null,
+            "featurestate_uuid": "396f7d13-ce23-4f87-8487-fc7c4a2eca7b",
+            "feature_state_value": "disabled",
+            "multivariate_feature_state_values": []
+          },
+          {
+            "feature": {
+              "id": 1733,
+              "name": "fp_contract_5ae23069_std",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "django_id": 3859,
+            "feature_segment": null,
+            "featurestate_uuid": "cee62928-db9d-449f-8e9d-d36b54c279e7",
+            "feature_state_value": "v2",
+            "multivariate_feature_state_values": []
+          },
+          {
+            "feature": {
+              "id": 1734,
+              "name": "fp_contract_5ae23069_mv",
+              "type": "MULTIVARIATE"
+            },
+            "enabled": true,
+            "django_id": 3861,
+            "feature_segment": null,
+            "featurestate_uuid": "6633be99-490d-4e1b-bf77-d02577ddc734",
+            "feature_state_value": null,
+            "multivariate_feature_state_values": [
+              {
+                "multivariate_feature_option": {
+                  "value": "ctrl",
+                  "id": 127,
+                  "key": null
+                },
+                "percentage_allocation": 35.0,
+                "id": 254,
+                "mv_fs_value_uuid": "6df7dea7-0b66-45d5-8ae0-4525f2564bfd"
+              },
+              {
+                "multivariate_feature_option": {
+                  "value": "treat",
+                  "id": 128,
+                  "key": null
+                },
+                "percentage_allocation": 65.0,
+                "id": 256,
+                "mv_fs_value_uuid": "9d6d631c-abcc-4787-b808-ef23837e23ae"
+              }
+            ]
+          }
+        ],
+        "identity_overrides": [],
+        "name": "Target",
+        "allow_client_traits": true,
+        "updated_at": "2026-11-27T15:20:42.219187+00:00",
+        "hide_sensitive_data": false,
+        "hide_disabled_flags": null,
+        "use_identity_composite_key_for_hashing": true,
+        "use_identity_overrides_in_local_eval": true
+      }
+    },
+    "future_duplicate_priority_400": {
+      "method": "PATCH",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/1733/",
+      "status": 400,
+      "response": {
+        "detail": "Duplicate priority: 1."
+      }
+    },
+    "future_not_found_404": {
+      "method": "GET",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/999999999/",
+      "status": 404,
+      "response": {
+        "code": "feature_not_found",
+        "message": "Feature ID '999999999' does not exist in the project."
+      }
+    },
+    "future_change_requests_enabled_409": {
+      "source": "documented_enterprise_contract",
+      "method": "PATCH",
+      "path": "/api/__future__/environments/tgt_env_key_scrubbed_0002/features/1733/",
+      "status": 409,
+      "response": {
+        "detail": "change_requests_enabled"
+      }
+    }
+  }
+}

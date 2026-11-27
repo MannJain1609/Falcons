@@ -313,6 +313,34 @@ Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) r
   - Kill-switch override `--include` parity and Flow 28 active-plan clash error parity (both citing the blocking `plan_id`).
   - `undo` error parity on unapplied plans (`PLANNED`) and `ledger` `--tag` + `--requester` + `--target-env` filter parity.
 
+---
+
+## T8 — Flagsmith Contract Tests, Live Re-Verification, & Scoped `schemathesis`
+
+### Recorded & Scrubbed Fixtures (`tests/depth/fixtures/flagsmith_contracts.json`)
+- Captured **14 scrubbed HTTP contract recordings** from live Flagsmith covering every endpoint `FlagsmithClient` calls plus the `/document/` oracle and error responses:
+  - `GET /api/v1/environments/{api_key}/` (`get_environment`)
+  - `GET /api/v1/projects/{id}/features/?environment=...` across 2-page `next` pagination (`list_features`)
+  - `GET /api/v1/projects/{id}/segments/` (`list_segments`) & `GET /api/v1/projects/{id}/tags/` (`_tag_labels`)
+  - `GET /api/v1/environments/{api_key}/featurestates/?feature=...` (`feature_state_meta`)
+  - `GET`, `PATCH`, and `PUT` on `/api/__future__/environments/{env_key}/features/{feature_id}/` (including `STANDARD` segment overrides and `MULTIVARIATE` `variants`)
+  - `POST /api/v1/identities/` (`evaluate_transient` using `X-Environment-Key` SDK auth header)
+  - `GET /api/v1/environments/{api_key}/document/` (T7 differential oracle endpoint)
+  - Error contracts: `400` `{"detail": "Duplicate priority: 1."}`, `404` missing feature, documented Enterprise `409` `{"detail": "change_requests_enabled"}`, plus offline non-JSON HTML `500` handling.
+- All tokens, `api_key`s, UUIDs, local URLs, and emails scrubbed (`test_recorded_fixture_contains_no_live_secrets` enforces zero `.env` credentials leak).
+
+### Offline Replay & Live Re-Verification (`tests/depth/test_flagsmith_contracts.py` & `scripts/reverify_flagsmith_contracts.py`)
+- **Offline replay (`test_offline_contract_replay_all_client_endpoints`)**: Exercises real `FlagsmithClient`, `FlagConfig`, `_tag_labels`, and `FlagsmithError` against `httpx.MockTransport` with zero Docker dependency.
+- **Live schema-drift re-verify (`scripts/reverify_flagsmith_contracts.py` + `test_live_flagsmith_matches_recorded_contracts`)**: Re-executes the contract suite against live Flagsmith on temporary features/segments/tags and diffs status codes + structural key/type schemas against `tests/depth/fixtures/flagsmith_contracts.json` (`0` schema drift).
+
+### Scoped `schemathesis` (`--checks not_a_server_error`)
+- Ran `uvx schemathesis run` (`4.34.4`) scoped strictly to the **10 OpenAPI operations** `FlagsmithClient` + `/document/` call against a disposable sandbox environment (`create_environment` + `create_feature`, deleted on teardown):
+  - **Bounded to valid client parameter domains**: **`362` generated test cases across all `10/10` operations passed (`0` failures in `8.96s`)**.
+  - **Upstream Flagsmith OSS observations documented (no code change required)**:
+    - On unconstrained OpenAPI fuzzing, upstream Flagsmith OSS returns HTML `500` on `GET /api/v1/projects/{id}/features/?environment=9223372036854775808` (`bigint` overflow) and `GET /api/v1/projects/{id}/segments/?identity=0` (parameters `FlagsmithClient` never sends).
+    - Local OSS Flagsmith silently leaves `minimum_change_request_approvals: None` when `PATCH`ed without the Enterprise CR module, so `409 change_requests_enabled` remains verified via recorded/simulated Enterprise response shape.
+
+
 
 
 
