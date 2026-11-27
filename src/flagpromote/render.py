@@ -14,13 +14,25 @@ import json
 from .planner import TARGET_NEWER_WARNING, PlanResult
 
 _SECRET_HINT = re.compile(r"(secret|token|password|api[_-]?key|private[_-]?key)", re.I)
+_TYPED_REPR = re.compile(r"^(?:string|integer|boolean):(.+)$", re.S)
+
+
+def _unwrap_scalar(value: Any) -> str:
+    s = str(value)
+    m = _TYPED_REPR.match(s)
+    if m:
+        inner = m.group(1)
+        if len(inner) >= 2 and inner[0] == inner[-1] and inner[0] in ("'", '"'):
+            return inner[1:-1]
+        return inner
+    return s
 
 
 def _looks_secret(name: str, value: Any) -> bool:
     if _SECRET_HINT.search(name or ""):
         return True
-    sv = str(value)
-    return len(sv) >= 24 and bool(re.fullmatch(r"[A-Za-z0-9._\-]+", sv))
+    sv = _unwrap_scalar(value)
+    return len(sv) >= 24 and bool(re.fullmatch(r"[A-Za-z0-9._\-+/=]+", sv))
 
 
 def mask(value: Any) -> str:
@@ -36,9 +48,11 @@ def _safe(value: Any) -> Any:
 
 def aspect_to_dict(c: AspectChange, *, feature: str, reveal: bool) -> dict[str, Any]:
     before, after = c.before, c.after
-    if not reveal and c.aspect == "value" and _looks_secret(feature, after):
-        before = mask(before) if before not in (None, "∅") else before
-        after = mask(after)
+    if not reveal and c.aspect == "value":
+        if before not in (None, "∅") and _looks_secret(feature, before):
+            before = mask(before)
+        if after not in (None, "∅") and _looks_secret(feature, after):
+            after = mask(after)
     elif not reveal and c.aspect.startswith("segment:"):
         before, after = _mask_override(before, feature), _mask_override(after, feature)
     out = {"aspect": c.aspect, "kind": c.kind, "before": before, "after": after}
@@ -50,8 +64,7 @@ def aspect_to_dict(c: AspectChange, *, feature: str, reveal: bool) -> dict[str, 
 def _mask_override(ov: Any, feature: str) -> Any:
     """Mask the value inside a segment-override dict (flow 33: masked everywhere)."""
     if isinstance(ov, dict) and ov.get("value") not in (None, "∅") \
-            and _looks_secret(feature, ov["value"].split(":", 1)[-1].strip("'")
-                              if isinstance(ov["value"], str) else ov["value"]):
+            and _looks_secret(feature, ov["value"]):
         return {**ov, "value": mask(ov["value"])}
     return ov
 

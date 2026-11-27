@@ -22,6 +22,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import render
 from .client import FlagsmithClient
 from .diff import diff_flag
 from .hashing import flag_hash
@@ -99,8 +100,12 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
         structural = not rediff.has_changes and not rediff.refused_reason
         v = FlagVerdict(feature_name=name, structural_ok=structural)
         if not structural:
-            leftover = [f"{c.aspect} (live={c.before!r} ≠ intended={c.after!r})"
-                        for c in rediff.changes if c.kind != "="]
+            leftover = []
+            for c in rediff.changes:
+                if c.kind == "=":
+                    continue
+                d = render.aspect_to_dict(c, feature=name, reveal=False)
+                leftover.append(f"{c.aspect} (live={d['before']!r} ≠ intended={d['after']!r})")
             v.notes.append("structural mismatch on planned aspects: " + "; ".join(leftover))
             v.notes.append(f"intended #{flag_hash(desired)[:8]} vs live #{flag_hash(live)[:8]}")
         for w in rediff.warnings:
