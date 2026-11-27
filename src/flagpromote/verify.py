@@ -25,7 +25,7 @@ from typing import Any
 from .client import FlagsmithClient
 from .diff import diff_flag
 from .hashing import flag_hash
-from .models import FlagConfig, PlanState
+from .models import FlagConfig, PlanState, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import next_state
 from .store import Store
 
@@ -77,14 +77,19 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
         raise VerifyError(f"cannot verify a plan in state {cur.value} (must be APPLIED)")
 
     target_key = plan["target_env_key"]
+    is_undo = plan["kind"] == "undo"
     items = [i for i in store.items(plan_id) if i["action"] != "refused"]
     segments = {s["id"]: s for s in client.list_segments()}
+    seg_names = {sid: s.get("name") for sid, s in segments.items()}
 
     verdicts: list[FlagVerdict] = []
     for it in items:
         fid, name = it["feature_id"], it["feature_name"]
         desired = FlagConfig.from_future(fid, name, json.loads(it["after_json"]))
         live = client.get_flag(target_key, fid, name)
+        if not is_undo:
+            desired, _ = strip_pipeline_overrides(enrich_segment_names(desired, seg_names))
+            live, _ = strip_pipeline_overrides(enrich_segment_names(live, seg_names))
         # flow 31 (post-apply re-diff) + flow 29 (tolerate kept/skipped): re-diff the
         # intended config against the live target. Any PLANNED aspect still differing is
         # a contradiction / plan-accuracy bug; target-only overrides we never touched

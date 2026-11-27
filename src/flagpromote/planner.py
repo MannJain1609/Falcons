@@ -11,7 +11,7 @@ from typing import Any
 from .client import FlagsmithClient
 from .diff import diff_flag
 from .hashing import plan_hash
-from .models import FlagConfig, FlagDiff, SegmentOverride
+from .models import FlagConfig, FlagDiff, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .store import Store
 
 
@@ -53,23 +53,12 @@ def _rules_map(client: FlagsmithClient) -> dict[int, Any]:
 
 
 def _enrich(cfg: FlagConfig, names: dict[int, str]) -> FlagConfig:
-    overs = tuple(dataclasses.replace(o, segment_name=names.get(o.segment_id)) for o in cfg.segment_overrides)
-    return dataclasses.replace(cfg, segment_overrides=overs)
+    return enrich_segment_names(cfg, names)
 
 
 def _strip_pipeline_overrides(cfg: FlagConfig, prefix: str) -> tuple[FlagConfig, list[str]]:
     """Drop segment overrides whose segment name marks them pipeline-managed (flow 12)."""
-    if not prefix:
-        return cfg, []
-    kept, skipped = [], []
-    for o in cfg.segment_overrides:
-        if o.segment_name and o.segment_name.startswith(prefix):
-            skipped.append(o.segment_name)
-        else:
-            kept.append(o)
-    if not skipped:
-        return cfg, []
-    return dataclasses.replace(cfg, segment_overrides=tuple(kept)), skipped
+    return strip_pipeline_overrides(cfg, prefix)
 
 
 def _target_is_newer(client: FlagsmithClient, source_key: str, target_key: str, fid: int) -> bool:
@@ -175,6 +164,7 @@ def build_plan(
 
         # flow 12: pipeline-managed overrides are skipped, never converted.
         src_cfg, skipped = _strip_pipeline_overrides(src_cfg, pipeline_segment_prefix)
+        tgt_cfg, _ = _strip_pipeline_overrides(tgt_cfg, pipeline_segment_prefix)
 
         fd = diff_flag(src_cfg, tgt_cfg, prune=prune)
         for sn in skipped:

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint
-from .models import FlagConfig, PlanState
+from .models import FlagConfig, PlanState, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import can, next_state
 from .store import Store
 
@@ -41,8 +41,21 @@ def _cfg(fid: int, name: str, raw: dict) -> FlagConfig:
     return FlagConfig.from_future(fid, name, raw)
 
 
+def _norm_fp(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None],
+             cfg: FlagConfig, *, is_undo: bool) -> dict:
+    if not is_undo and cfg.segment_overrides:
+        if "names" not in seg_cache:
+            try:
+                seg_cache["names"] = {s["id"]: s.get("name") for s in client.list_segments()}
+            except Exception:
+                seg_cache["names"] = {}
+        cfg, _ = strip_pipeline_overrides(enrich_segment_names(cfg, seg_cache["names"] or {}))
+    return flag_fingerprint(cfg)
+
+
 def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
-                is_undo: bool, it: dict, desired_raw: dict, snapshots: dict) -> tuple[str, str]:
+                is_undo: bool, it: dict, desired_raw: dict, snapshots: dict,
+                seg_cache: dict[str, dict[int, str] | None] | None = None) -> tuple[str, str]:
     """Flow 35: re-read a flag immediately before writing it; refuse to clobber a
     concurrent change. Then write it atomically (PATCH promote / PUT restore).
     Returns ('applied'|'drift'|'error', detail) and journals the outcome."""
@@ -50,7 +63,8 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
     pre = snapshots.get(fid)
     if pre is not None:
         live_now = client.get_flag_raw(target_key, fid)
-        if flag_fingerprint(_cfg(fid, name, live_now)) != flag_fingerprint(_cfg(fid, name, pre)):
+        sc = seg_cache if seg_cache is not None else {}
+        if _norm_fp(client, sc, _cfg(fid, name, live_now), is_undo=is_undo) != _norm_fp(client, sc, _cfg(fid, name, pre), is_undo=is_undo):
             store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
                               detail=f"{name} changed during apply window; halting")
             return "drift", name
@@ -109,6 +123,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     try:
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
+        seg_cache: dict[str, dict[int, str] | None] = {}
 
         # --- flows 8 / 25: re-read both sides live and classify each flag ---
         # Compare against the state approved (source side = desired; target side =
@@ -121,18 +136,18 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         for it in items:
             fid, name = it["feature_id"], it["feature_name"]
             desired_raw = _json(it["after_json"])
-            desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+            desired_fp = _norm_fp(client, seg_cache, _cfg(fid, name, desired_raw), is_undo=is_undo)
             if not is_undo:
-                live_src_fp = flag_fingerprint(client.get_flag(source_key, fid, name))
+                live_src_fp = _norm_fp(client, seg_cache, client.get_flag(source_key, fid, name), is_undo=False)
                 if live_src_fp != desired_fp:
                     source_drift.append(name)
                     continue
-            live_tgt_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+            live_tgt_fp = _norm_fp(client, seg_cache, client.get_flag(target_key, fid, name), is_undo=is_undo)
             if live_tgt_fp == desired_fp:
                 already_desired.append(name)
                 continue
             pre = snapshots.get(fid)
-            plan_tgt_fp = flag_fingerprint(_cfg(fid, name, pre)) if pre is not None else None
+            plan_tgt_fp = _norm_fp(client, seg_cache, _cfg(fid, name, pre), is_undo=is_undo) if pre is not None else None
             if plan_tgt_fp is not None and live_tgt_fp != plan_tgt_fp:
                 target_drift.append(name)
                 continue
@@ -169,7 +184,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                                    message=(f"aborted after {len(applied)} flag(s); {len(remaining)} untouched — "
                                             "resume to continue or undo to roll back"))
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
-                                          it, desired_raw, snapshots)
+                                          it, desired_raw, snapshots, seg_cache)
             if outcome == "applied":
                 applied.append(detail)
                 continue
@@ -226,6 +241,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
     try:
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
+        seg_cache: dict[str, dict[int, str] | None] = {}
         done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
 
         applied: list[str] = []
@@ -233,12 +249,12 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         for it in items:
             fid, name = it["feature_id"], it["feature_name"]
             desired_raw = _json(it["after_json"])
-            desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+            desired_fp = _norm_fp(client, seg_cache, _cfg(fid, name, desired_raw), is_undo=is_undo)
             if fid in done:
                 applied.append(name)
                 continue
             try:
-                live_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+                live_fp = _norm_fp(client, seg_cache, client.get_flag(target_key, fid, name), is_undo=is_undo)
             except FlagsmithError as e:
                 store.add_journal(plan_id, "RESUME_STOP", feature_id=fid, detail=f"{name}: unreadable ({e})")
                 store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
@@ -247,7 +263,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
             if live_fp == desired_fp:
                 store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
                 applied.append(name)
-            elif (pre := snapshots.get(fid)) is not None and live_fp == flag_fingerprint(_cfg(fid, name, pre)):
+            elif (pre := snapshots.get(fid)) is not None and live_fp == _norm_fp(client, seg_cache, _cfg(fid, name, pre), is_undo=is_undo):
                 pending.append((it, desired_raw))
             else:
                 store.add_journal(plan_id, "RESUME_STOP", feature_id=fid,
@@ -259,7 +275,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         store.add_journal(plan_id, "RESUME", detail=f"by {actor}; recovered {len(applied)}, {len(pending)} to write")
         for it, desired_raw in pending:
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,
-                                          it, desired_raw, snapshots)
+                                          it, desired_raw, snapshots, seg_cache)
             if outcome == "applied":
                 applied.append(detail)
                 continue

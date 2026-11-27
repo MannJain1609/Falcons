@@ -7,6 +7,7 @@ body. Everything here is plain data; no I/O.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import dataclasses
 from enum import Enum
 from typing import Any
 
@@ -133,6 +134,33 @@ class FlagConfig:
         body: dict[str, Any] = {"environment_default": ed}
         body["segment_overrides"] = [o.to_api() for o in self.segment_overrides]
         return body
+
+
+def enrich_segment_names(cfg: FlagConfig, names: dict[int, str]) -> FlagConfig:
+    if not cfg.segment_overrides:
+        return cfg
+    overs = tuple(
+        dataclasses.replace(o, segment_name=names.get(o.segment_id))
+        for o in cfg.segment_overrides
+    )
+    return dataclasses.replace(cfg, segment_overrides=overs)
+
+
+def strip_pipeline_overrides(
+    cfg: FlagConfig, prefix: str = "pipeline:"
+) -> tuple[FlagConfig, list[str]]:
+    """Drop segment overrides whose segment name marks them pipeline-managed (flow 12)."""
+    if not prefix or not cfg.segment_overrides:
+        return cfg, []
+    kept, skipped = [], []
+    for o in cfg.segment_overrides:
+        if o.segment_name and o.segment_name.startswith(prefix):
+            skipped.append(o.segment_name)
+        else:
+            kept.append(o)
+    if not skipped:
+        return cfg, []
+    return dataclasses.replace(cfg, segment_overrides=tuple(kept)), skipped
 
 
 @dataclass
