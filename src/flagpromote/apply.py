@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import httpx
+
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint, plan_hash
 from .models import FlagConfig, PlanState
@@ -55,7 +57,12 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
     fid, name = it["feature_id"], it["feature_name"]
     pre = snapshots.get(fid)
     if pre is not None:
-        live_now = client.get_flag_raw(target_key, fid)
+        try:
+            live_now = client.get_flag_raw(target_key, fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid,
+                              detail=f"{name}: unreadable before write, not written ({e})")
+            return "error", f"{name}: unreadable before write ({e})"
         if flag_fingerprint(_cfg(fid, name, live_now)) != flag_fingerprint(_cfg(fid, name, pre)):
             store.add_journal(plan_id, "FLAG_DRIFT", feature_id=fid,
                               detail=f"{name} changed during apply window; halting")
@@ -71,6 +78,25 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
     except FlagsmithError as e:
         store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
         return "error", f"{name}: {e}"
+    except httpx.HTTPError as e:
+        # Lost reply (flow 19/24/37): the write may or may not have landed. Read the flag
+        # back and journal the truth instead of guessing or re-sending blind.
+        desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+        try:
+            live_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+        except (FlagsmithError, httpx.HTTPError) as e2:
+            store.add_journal(plan_id, "FLAG_UNKNOWN", feature_id=fid,
+                              detail=f"{name}: reply lost ({e}) and unreadable ({e2}); run resume")
+            return "error", f"{name}: outcome unknown (reply lost); run resume"
+        if live_fp == desired_fp:
+            store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid,
+                              detail=name)
+            store.add_journal(plan_id, "NOTE", feature_id=fid,
+                              detail=f"{name}: reply lost ({e}); write confirmed by read-back")
+            return "applied", name
+        store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid,
+                          detail=f"{name}: reply lost ({e}); read-back shows not written")
+        return "error", f"{name}: not written (reply lost)"
     store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
     return "applied", name
 
@@ -99,6 +125,29 @@ def _void_tampered(store: Store, plan_id: str, cur: PlanState) -> ApplyResult:
         store.set_state(plan_id, next_state(cur, "void").value)
     store.add_journal(plan_id, "INTEGRITY_FAILED", detail=msg)
     return ApplyResult(plan_id=plan_id, state=store.get_plan(plan_id)["state"], message=msg)
+
+
+def _classify(client, items, snapshots, is_undo, source_key, target_key,
+              source_drift, target_drift, already_desired, write_set) -> None:
+    """flows 8 / 25: re-read both sides live and sort each flag into drift / no-op / write."""
+    for it in items:
+        fid, name = it["feature_id"], it["feature_name"]
+        desired_raw = _json(it["after_json"])
+        desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
+        if not is_undo:
+            if flag_fingerprint(client.get_flag(source_key, fid, name)) != desired_fp:
+                source_drift.append(name)
+                continue
+        live_tgt_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
+        if live_tgt_fp == desired_fp:
+            already_desired.append(name)
+            continue
+        pre = snapshots.get(fid)
+        plan_tgt_fp = flag_fingerprint(_cfg(fid, name, pre)) if pre is not None else None
+        if plan_tgt_fp is not None and live_tgt_fp != plan_tgt_fp:
+            target_drift.append(name)
+            continue
+        write_set.append((it, desired_raw))
 
 
 def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
@@ -155,26 +204,12 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         target_drift: list[str] = []
         already_desired: list[str] = []
         write_set: list[tuple[dict, dict]] = []   # (item, desired_raw)
-        for it in items:
-            fid, name = it["feature_id"], it["feature_name"]
-            desired_raw = _json(it["after_json"])
-            desired_fp = flag_fingerprint(_cfg(fid, name, desired_raw))
-            if not is_undo:
-                live_src_fp = flag_fingerprint(client.get_flag(source_key, fid, name))
-                if live_src_fp != desired_fp:
-                    source_drift.append(name)
-                    continue
-            live_tgt_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
-            if live_tgt_fp == desired_fp:
-                already_desired.append(name)
-                continue
-            pre = snapshots.get(fid)
-            plan_tgt_fp = flag_fingerprint(_cfg(fid, name, pre)) if pre is not None else None
-            if plan_tgt_fp is not None and live_tgt_fp != plan_tgt_fp:
-                target_drift.append(name)
-                continue
-            write_set.append((it, desired_raw))
-
+        try:
+            _classify(client, items, snapshots, is_undo, source_key, target_key,
+                      source_drift, target_drift, already_desired, write_set)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ApplyError(f"Flagsmith unreachable while checking for drift ({e}); "
+                             "nothing written — retry the apply later") from e
         if source_drift or target_drift:
             store.set_state(plan_id, next_state(cur, "void").value)
             parts = []
@@ -278,7 +313,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
                 continue
             try:
                 live_fp = flag_fingerprint(client.get_flag(target_key, fid, name))
-            except FlagsmithError as e:
+            except (FlagsmithError, httpx.HTTPError) as e:
                 store.add_journal(plan_id, "RESUME_STOP", feature_id=fid, detail=f"{name}: unreadable ({e})")
                 store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
                 return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,

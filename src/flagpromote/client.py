@@ -89,7 +89,9 @@ class FlagsmithClient:
                 r = self._http.request(method, url, json=body, headers=headers)
             except httpx.HTTPError as e:  # connection refused, timeout, etc.
                 last_exc = e
-                if attempt < self.max_retries:
+                # Only reads are re-sent blind. A write whose reply was lost may have
+                # LANDED: the caller must read the flag back before deciding (flow 37).
+                if method in ("GET", "HEAD") and attempt < self.max_retries:
                     self._sleep(0.1 * (2 ** attempt))
                     continue
                 raise
