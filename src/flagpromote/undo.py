@@ -67,21 +67,30 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
         return PlanResult(plan_id=None, plan_hash="", message="nothing applied to undo")
 
     ph = plan_hash(hash_pairs)
-    plan_id = store.create_plan(
-        source_env_id=orig["source_env_id"], source_env_key=orig["source_env_key"],
-        target_env_id=target_id, target_env_key=target_key,
-        plan_hash=ph, reason=f"undo of {applied_plan_id}: {reason}",
-        requester=requester, ttl_hours=ttl_hours,
-        kind="undo", parent_plan_id=applied_plan_id)
+    with store.transaction():
+        for fid, name, _snap, _live in restore_items:
+            clash = store.pending_plans_for_flag(target_id, fid)
+            if clash:
+                raise PlanError(
+                    f"flag {name!r} already has a pending plan ({clash[0]}) into this "
+                    f"target; the first author may withdraw it to free the flag"
+                )
+        plan_id = store.create_plan(
+            source_env_id=orig["source_env_id"], source_env_key=orig["source_env_key"],
+            target_env_id=target_id, target_env_key=target_key,
+            plan_hash=ph, reason=f"undo of {applied_plan_id}: {reason}",
+            requester=requester, ttl_hours=ttl_hours,
+            kind="undo", parent_plan_id=applied_plan_id,
+            expected_items=len(restore_items))
 
-    for fid, name, snap, live_now in restore_items:
-        # normalise the snapshot through FlagConfig so the PUT body is clean (e.g. no
-        # empty `variants: []`, which Flagsmith rejects on a non-multivariate feature)
-        restore_body = FlagConfig.from_future(fid, name, snap).to_future_body(replace=True)
-        store.add_item(plan_id, fid, name, "restore", before=None, after=restore_body)
-        store.save_snapshot(plan_id, fid, live_now)  # pre-undo state (for drift guard / undo-of-undo)
+        for fid, name, snap, live_now in restore_items:
+            # normalise the snapshot through FlagConfig so the PUT body is clean (e.g. no
+            # empty `variants: []`, which Flagsmith rejects on a non-multivariate feature)
+            restore_body = FlagConfig.from_future(fid, name, snap).to_future_body(replace=True)
+            store.add_item(plan_id, fid, name, "restore", before=None, after=restore_body)
+            store.save_snapshot(plan_id, fid, live_now)  # pre-undo state (for drift guard / undo-of-undo)
 
-    store.add_journal(plan_id, "PLANNED", detail=f"undo of {applied_plan_id}, {len(restore_items)} flag(s)")
+        store.add_journal(plan_id, "PLANNED", detail=f"undo of {applied_plan_id}, {len(restore_items)} flag(s)")
     honesty = ("restores environment default, segment overrides and MV weights from the "
                "pre-apply snapshot. Cannot restore: audit-log rows, already-fired webhooks, "
                "or evaluations already served to end users.")

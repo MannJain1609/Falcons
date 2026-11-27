@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .client import FlagsmithClient, FlagsmithError
-from .hashing import flag_fingerprint
+from .hashing import flag_fingerprint, plan_hash
 from .models import FlagConfig, PlanState, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import can, next_state
 from .store import Store
@@ -41,8 +41,8 @@ def _cfg(fid: int, name: str, raw: dict) -> FlagConfig:
     return FlagConfig.from_future(fid, name, raw)
 
 
-def _norm_fp(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None],
-             cfg: FlagConfig, *, is_undo: bool) -> dict:
+def _norm_cfg(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None],
+              cfg: FlagConfig, *, is_undo: bool) -> FlagConfig:
     if not is_undo and cfg.segment_overrides:
         if "names" not in seg_cache:
             try:
@@ -50,7 +50,51 @@ def _norm_fp(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None
             except Exception:
                 seg_cache["names"] = {}
         cfg, _ = strip_pipeline_overrides(enrich_segment_names(cfg, seg_cache["names"] or {}))
-    return flag_fingerprint(cfg)
+    return cfg
+
+
+def _norm_fp(client: FlagsmithClient, seg_cache: dict[str, dict[int, str] | None],
+             cfg: FlagConfig, *, is_undo: bool) -> dict:
+    return flag_fingerprint(_norm_cfg(client, seg_cache, cfg, is_undo=is_undo))
+
+
+def _verify_approved_integrity(
+    client: FlagsmithClient,
+    store: Store,
+    plan_id: str,
+    plan: dict,
+    cur: PlanState,
+    items: list[dict],
+    snapshots: dict[int, dict],
+    seg_cache: dict[str, dict[int, str] | None],
+    *,
+    is_undo: bool,
+    void_on_fail: bool = True,
+) -> None:
+    def _fail(msg: str) -> None:
+        if void_on_fail and can(cur, "void"):
+            store.set_state(plan_id, next_state(cur, "void").value)
+            store.add_journal(plan_id, "VOIDED", detail=msg)
+        raise ApplyError(msg)
+
+    if not plan.get("approved_hash") or plan["approved_hash"] != plan["plan_hash"]:
+        _fail("plan integrity check failed: approved_hash does not match plan_hash")
+    expected_items = plan.get("expected_items")
+    if expected_items is not None and len(items) != expected_items:
+        _fail("plan integrity check failed: stored item count does not match")
+    if items:
+        pairs: list[tuple[FlagConfig, FlagConfig]] = []
+        for it in items:
+            fid, name = it["feature_id"], it["feature_name"]
+            if fid not in snapshots:
+                _fail(f"plan integrity check failed: missing snapshot for {name}")
+            desired_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, _json(it["after_json"])), is_undo=is_undo)
+            snap_cfg = _norm_cfg(client, seg_cache, _cfg(fid, name, snapshots[fid]), is_undo=is_undo)
+            pairs.append((desired_cfg, snap_cfg))
+        if plan_hash(pairs) != plan["approved_hash"]:
+            _fail("plan integrity check failed: stored plan does not match approved_hash")
+    elif snapshots:
+        _fail("plan integrity check failed: orphaned snapshots with no items")
 
 
 def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
@@ -128,6 +172,11 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         return ApplyResult(plan_id=plan_id, state=cur.value, applied=applied,
                            idempotent=True, message="plan already applied")
 
+    if cur == PlanState.APPLYING:
+        held = store.get_lock(plan["target_env_id"])
+        if held:
+            raise ApplyError(f"target env {plan['target_env_id']} is locked by apply of plan "
+                             f"{held['plan_id']} (holder {held['holder']}); try again later")
     if cur != PlanState.APPROVED:
         raise ApplyError(f"cannot apply a plan in state {cur.value} (must be APPROVED)")
     if store.is_expired(plan_id):
@@ -146,9 +195,20 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
                          f"{held['plan_id']} (holder {held['holder']}); try again later")
 
     try:
+        plan = store.get_plan(plan_id) or plan
+        cur = PlanState(plan["state"])
+        if cur in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
+            applied = [j["detail"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"]
+            return ApplyResult(plan_id=plan_id, state=cur.value, applied=applied,
+                               idempotent=True, message="plan already applied")
+        if cur != PlanState.APPROVED:
+            raise ApplyError(f"cannot apply a plan in state {cur.value} (must be APPROVED)")
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
         seg_cache: dict[str, dict[int, str] | None] = {}
+        _verify_approved_integrity(
+            client, store, plan_id, plan, cur, items, snapshots, seg_cache, is_undo=is_undo
+        )
 
         # --- flows 8 / 25: re-read both sides live and classify each flag ---
         # Compare against the state approved (source side = desired; target side =
@@ -269,6 +329,10 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         items = [i for i in store.items(plan_id) if i["action"] != "refused"]
         snapshots = store.snapshots(plan_id)
         seg_cache: dict[str, dict[int, str] | None] = {}
+        _verify_approved_integrity(
+            client, store, plan_id, plan, cur, items, snapshots, seg_cache,
+            is_undo=is_undo, void_on_fail=False,
+        )
         done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
 
         applied: list[str] = []

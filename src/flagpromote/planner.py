@@ -130,6 +130,7 @@ def build_plan(
     hash_pairs: list[tuple[FlagConfig, FlagConfig]] = []
     target_snapshots: dict[int, dict] = {}
     desired_bodies: dict[int, dict] = {}
+    pipe_ids: set[int] = set()
 
     for name in scope:
         sf = src_features.get(name)
@@ -167,6 +168,9 @@ def build_plan(
             o for o in tgt_cfg.segment_overrides
             if pipeline_segment_prefix and o.segment_name and o.segment_name.startswith(pipeline_segment_prefix)
         )
+        for o in src_cfg.segment_overrides + tgt_cfg.segment_overrides:
+            if pipeline_segment_prefix and o.segment_name and o.segment_name.startswith(pipeline_segment_prefix):
+                pipe_ids.add(o.segment_id)
         src_cfg, skipped = _strip_pipeline_overrides(src_cfg, pipeline_segment_prefix)
         tgt_cfg, _ = _strip_pipeline_overrides(tgt_cfg, pipeline_segment_prefix)
 
@@ -199,28 +203,34 @@ def build_plan(
                           message="No changes" if not refusals else "No applicable changes (all refused)")
 
     # --- plan clash (flow 28): block if any in-scope flag has a pending plan ---
-    if persist:
-        for fd in changing:
-            clash = store.pending_plans_for_flag(target.id, fd.feature_id)
-            if clash:
-                raise PlanError(
-                    f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into this "
-                    f"target; the first author may withdraw it to free the flag")
-
     plan_id = None
     if persist:
-        plan_id = store.create_plan(
-            source_env_id=source.id, source_env_key=source.key,
-            target_env_id=target.id, target_env_key=target.key,
-            plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
-            scope_tag=tag, prune=prune)
-        for fd in changing:
-            store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
-                           before=[dataclasses.asdict(c) for c in fd.changes],
-                           after=desired_bodies[fd.feature_id])
-            store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
-        for fd in refusals:
-            store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
-                           before=None, after=None, refused_reason=fd.refused_reason)
+        from . import render
+        with store.transaction():
+            for fd in changing:
+                clash = store.pending_plans_for_flag(target.id, fd.feature_id)
+                if clash:
+                    raise PlanError(
+                        f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into this "
+                        f"target; the first author may withdraw it to free the flag")
+
+            plan_id = store.create_plan(
+                source_env_id=source.id, source_env_key=source.key,
+                target_env_id=target.id, target_env_key=target.key,
+                plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
+                scope_tag=tag, prune=prune,
+                pipeline_seg_ids=sorted(pipe_ids), expected_items=len(changing))
+            for fd in changing:
+                masked_before = [
+                    render.aspect_to_dict(c, feature=fd.feature_name, reveal=False)
+                    for c in fd.changes
+                ]
+                store.add_item(plan_id, fd.feature_id, fd.feature_name, "change",
+                               before=masked_before,
+                               after=desired_bodies[fd.feature_id])
+                store.save_snapshot(plan_id, fd.feature_id, target_snapshots[fd.feature_id])
+            for fd in refusals:
+                store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
+                               before=None, after=None, refused_reason=fd.refused_reason)
 
     return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=changing, noops=noops, refusals=refusals)
