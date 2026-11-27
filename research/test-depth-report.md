@@ -82,6 +82,14 @@ Surviving AFTER (4, all judged equivalent): approval L26 (`Decision.bound_hash` 
 (`reason or ''` — reason is non-blank by the preceding guard), hashing L61 (sort key of an already canonical
 payload), diff L32 (`or`→`and` in the MV guard — the inner `src_ids and tgt_ids` makes it equivalent).
 
+
+Later additions (box, mutmut 2.5.1, Flagsmith-free tests only):
+* `diff.py` after B8 (+ differential + golden tests): **69/70 (98.6 %)**.
+* `render.py` (added after B5): before = all original tests on `main` **16/174 (9.2 %)**; after = golden, T9 fuzz,
+  mask regression, T3 surfaces **107/185 (57.8 %)**. Surviving 77: plan_to_dict/plan_to_text/prune_summary
+  (51; exercised only by live tests, which mutation runs must not use), masking helpers `_inner`/
+  `_mask_override`/`aspect_to_dict`/`_looks_secret` (11), compact_json/prune_token/banner/misc (15).
+
 ### (3) Structural
 * Zero-assert tests: **0**. Tests whose only check is `pytest.raises`: 6.
 * Checks per test (asserts + raises): mean 2.86, median 2, min 1, max 18.
