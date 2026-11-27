@@ -89,7 +89,11 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
         # intended config against the live target. Any PLANNED aspect still differing is
         # a contradiction / plan-accuracy bug; target-only overrides we never touched
         # surface as warnings, not contradictions.
-        rediff = diff_flag(desired, live)
+        # a plan that pruned overrides must see them gone: a planned `-` still live is a
+        # contradiction, not a "kept" note (flow 22 / 31)
+        planned = json.loads(it["before_json"]) if it.get("before_json") else []
+        pruned = any(isinstance(c, dict) and c.get("kind") == "-" for c in planned or [])
+        rediff = diff_flag(desired, live, prune=pruned)
         structural = not rediff.has_changes and not rediff.refused_reason
         v = FlagVerdict(feature_name=name, structural_ok=structural)
         if not structural:

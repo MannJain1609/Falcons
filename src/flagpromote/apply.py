@@ -41,6 +41,12 @@ def _cfg(fid: int, name: str, raw: dict) -> FlagConfig:
     return FlagConfig.from_future(fid, name, raw)
 
 
+def _has_planned_removals(it: dict) -> bool:
+    """True if the approved plan item contains `-` (prune) segment-override removals."""
+    changes = _json(it.get("before_json")) or []
+    return any(isinstance(c, dict) and c.get("kind") == "-" for c in changes)
+
+
 def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key: str,
                 is_undo: bool, it: dict, desired_raw: dict, snapshots: dict) -> tuple[str, str]:
     """Flow 35: re-read a flag immediately before writing it; refuse to clobber a
@@ -55,8 +61,11 @@ def _write_flag(client: FlagsmithClient, store: Store, plan_id: str, target_key:
                               detail=f"{name} changed during apply window; halting")
             return "drift", name
     try:
-        if is_undo:
-            client.put_flag(target_key, fid, desired_raw)   # full restore
+        if is_undo or _has_planned_removals(it):
+            # full restore / approved --prune: PUT the complete desired state. A PATCH
+            # merges overrides by id and can never delete one (flow 22). The body is the
+            # whole flag (default + every override), never a partial PUT.
+            client.put_flag(target_key, fid, desired_raw)
         else:
             client.patch_flag(target_key, fid, desired_raw)  # atomic promote
     except FlagsmithError as e:
