@@ -16,13 +16,39 @@ import httpx
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError as _ToolError
+import re
 
 from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
+
+_MCP_REWRITES = (
+    (re.compile(r"(?:run )?`fp withdraw (\S+)[^`]*`"), r"use the `withdraw` tool with plan_id \1"),
+    (re.compile(r"(?:run )?`fp ledger`"), "use the `ledger` tool"),
+    (re.compile(r"`fp status (\S+)`"), r"the `plan_status` tool (plan_id \1)"),
+    (re.compile(r"`fp apply (\S+)[^`]*`"), r"the `apply` tool (plan_id \1)"),
+    (re.compile(r"`fp diff`"), "the `diff` tool"),
+    (re.compile(r"`fp plan`"), "the `plan` tool"),
+)
+
+
+def _mcp_text(msg: str) -> str:
+    """Core/CLI error hints name `fp ...` commands; an MCP caller cannot run those, so point
+    it at the MCP tools instead. Human-only verbs (approve/reject/unlock) keep the CLI form."""
+    for rx, rep in _MCP_REWRITES:
+        msg = rx.sub(rep, msg)
+    return msg
+
+
+class ToolError(_ToolError):
+    """ToolError whose message always refers to MCP tool names, not CLI commands."""
+
+    def __init__(self, message: str = "") -> None:
+        super().__init__(_mcp_text(message))
+
 
 mcp = MCPServer("flag-promote", description="Governed environment promotion for Flagsmith.")
 
