@@ -1,8 +1,11 @@
 """Verify an applied plan (flows 9, 25).
 
 Two independent checks per flag:
-  1. Structural (authoritative): re-GET the target `__future__` and confirm its
-     promotable fingerprint equals the desired one we intended to write.
+  1. Structural (authoritative): re-GET the target `__future__` and re-diff the config
+     we intended to write against what is now live. VERIFIED only if no PLANNED aspect
+     still differs; target-only overrides we deliberately kept (flow 29) surface as
+     informational notes, never contradictions, and any leftover planned difference is
+     reported as a plan-accuracy bug (flow 31).
   2. Behavioural (corroborating): identify a throwaway *transient* identity and read
      the flag back through the evaluation path — the environment default with no traits,
      and, where a segment's rule yields a concrete trait, an identity that should match
@@ -20,7 +23,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .client import FlagsmithClient
-from .hashing import flag_fingerprint
+from .diff import diff_flag
+from .hashing import flag_hash
 from .models import FlagConfig, PlanState
 from .statemachine import next_state
 from .store import Store
@@ -81,10 +85,20 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
         fid, name = it["feature_id"], it["feature_name"]
         desired = FlagConfig.from_future(fid, name, json.loads(it["after_json"]))
         live = client.get_flag(target_key, fid, name)
-        structural = flag_fingerprint(live) == flag_fingerprint(desired)
+        # flow 31 (post-apply re-diff) + flow 29 (tolerate kept/skipped): re-diff the
+        # intended config against the live target. Any PLANNED aspect still differing is
+        # a contradiction / plan-accuracy bug; target-only overrides we never touched
+        # surface as warnings, not contradictions.
+        rediff = diff_flag(desired, live)
+        structural = not rediff.has_changes and not rediff.refused_reason
         v = FlagVerdict(feature_name=name, structural_ok=structural)
         if not structural:
-            v.notes.append("structural mismatch: live target != intended config")
+            leftover = [f"{c.aspect} (live={c.before!r} ≠ intended={c.after!r})"
+                        for c in rediff.changes if c.kind != "="]
+            v.notes.append("structural mismatch on planned aspects: " + "; ".join(leftover))
+            v.notes.append(f"intended #{flag_hash(desired)[:8]} vs live #{flag_hash(live)[:8]}")
+        for w in rediff.warnings:
+            v.notes.append(f"informational: {w}")
 
         # --- behavioural: environment default via a transient identity with no traits ---
         try:

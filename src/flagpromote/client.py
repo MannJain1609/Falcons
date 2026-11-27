@@ -5,10 +5,13 @@ read/write path, and admin helpers used by tests to build throwaway projects.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import httpx
+
+_RETRY_STATUS = {429, 502, 503, 504}
 
 from .config import Settings
 from .models import FlagConfig
@@ -43,9 +46,12 @@ class EnvInfo:
 
 
 class FlagsmithClient:
-    def __init__(self, settings: Settings, *, auth: str = "token", timeout: float = 20.0):
+    def __init__(self, settings: Settings, *, auth: str = "token", timeout: float = 20.0,
+                 max_retries: int = 3, sleep: Callable[[float], None] = time.sleep):
         self.s = settings
         self.auth = auth
+        self.max_retries = max_retries
+        self._sleep = sleep
         self._root = settings.api_url[: -len("/api/v1")] if settings.api_url.endswith("/api/v1") else settings.api_url
         self._http = httpx.Client(timeout=timeout)
 
@@ -73,16 +79,33 @@ class FlagsmithClient:
 
     def _request(self, method: str, url: str, *, body: Any = None,
                  auth: str | None = None, env_key: str | None = None) -> Any:
-        r = self._http.request(method, url, json=body, headers=self._headers(auth, env_key))
-        if r.status_code >= 400:
+        # flow 19: bounded retries with exponential backoff on transient errors
+        # (429 / 5xx). Per-flag atomicity + idempotent writes mean a retried PATCH
+        # cannot half-apply a flag. Change-request 409s are NOT retried.
+        headers = self._headers(auth, env_key)
+        last_exc: httpx.HTTPError | None = None
+        for attempt in range(self.max_retries + 1):
             try:
-                parsed = r.json()
-            except Exception:
-                parsed = r.text[:400]
-            raise FlagsmithError(r.status_code, parsed, method, url)
-        if r.status_code == 204 or not r.content:
-            return {}
-        return r.json()
+                r = self._http.request(method, url, json=body, headers=headers)
+            except httpx.HTTPError as e:  # connection refused, timeout, etc.
+                last_exc = e
+                if attempt < self.max_retries:
+                    self._sleep(0.1 * (2 ** attempt))
+                    continue
+                raise
+            if r.status_code in _RETRY_STATUS and attempt < self.max_retries:
+                self._sleep(0.1 * (2 ** attempt))
+                continue
+            if r.status_code >= 400:
+                try:
+                    parsed = r.json()
+                except Exception:
+                    parsed = r.text[:400]
+                raise FlagsmithError(r.status_code, parsed, method, url)
+            if r.status_code == 204 or not r.content:
+                return {}
+            return r.json()
+        raise last_exc  # pragma: no cover
 
     def api(self, method: str, path: str, **kw: Any) -> Any:
         return self._request(method, f"{self.s.api_url}{path}", **kw)
