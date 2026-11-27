@@ -146,13 +146,42 @@ Hand-rolled table/terminal score: **5 / 12 (41.7%)**.
 - **Assertions (`assert` + `pytest.raises`)**: `283` total — mean `2.86`, median `2`, min `1`, max `18` (`test_flow01_promote_verify_undo`)
 - **`time.sleep` / `asyncio.sleep` calls**: `2` (`1.1s` each in `test_cleanup_token_efficiency.py` and `test_robustness_planner.py` to separate Flagsmith `updated_at` seconds)
 
-| Metric | Baseline (T1) |
-|---|---:|
-| Test files | 23 |
-| Test functions / collected items | 99 / 101 |
-| Zero-assert tests | 0 |
-| Assertions total / mean / median | 283 / 2.86 / 2 |
-| Sleep calls | 2 (2.2s total) |
-| Independent-state oracle tests | 0 / 101 (0.0%) |
-| `mutmut` pure-module score (4 modules) | 152 / 486 (31.3%) |
-| Hand-rolled `statemachine` table score | 5 / 12 (41.7%) |
+| Metric | Baseline (T1) | After T2 |
+|---|---:|---:|
+| Test files | 23 | 28 (`+5` in `tests/depth/`) |
+| Test functions / collected items | 99 / 101 | 124 / 127 (`+26` items) |
+| Zero-assert tests | 0 | 0 |
+| Assertions total / mean / median | 283 / 2.86 / 2 | — (updated at close-out) |
+| Sleep calls | 2 (2.2s total) | 2 (unchanged) |
+| Independent-state oracle tests | 0 / 101 (0.0%) | 10 / 127 (incl. all flagged flows + M5/M6/M7) |
+| `mutmut` pure-module score (4 modules) | 152 / 486 (31.3%) | **481 / 486 (99.0%)** |
+| Hand-rolled `statemachine` table score | 5 / 12 (41.7%) | **12 / 12 (100.0%)** |
+
+---
+
+## T2 — Mutation Killers, Independent Oracles, Stateful Machine & Metamorphic Relations
+
+### T2.1 — Mutation Score Before vs After (`mutmut 3.8.1`, Flagsmith-free unit tests)
+Adding `tests/depth/test_mutation_killers.py` (`12` fast Flagsmith-free tests) raised the pure-module kill rate from `31.3%` to `99.0%` (`100%` of non-equivalent mutants):
+
+| Module | T1 Killed / Total | T1 Score | T2 Killed / Total | T2 Score | Remaining Survivors (All Equivalent) |
+|---|---:|---:|---:|---:|---|
+| `statemachine.py` (`mutmut`) | 7 / 9 | 77.8% | **9 / 9** | **100.0%** | — |
+| `statemachine.py` + `TERMINAL_STATES` (12 hand-rolled) | 5 / 12 | 41.7% | **12 / 12** | **100.0%** | — |
+| `hashing.py` | 41 / 74 | 55.4% | **71 / 74** | **95.9%** | `plan_hash__mutmut_14,16,17` (dict literal key insertion order already deterministic) |
+| `diff.py` | 104 / 173 | 60.1% | **172 / 173** | **99.4%** | `diff_flag__mutmut_7` (`src_ids and tgt_ids` guard follows immediately) |
+| `approval.py` | 0 / 230 | 0.0% | **229 / 230** | **99.6%** | `reject__mutmut_65` (`reason` guaranteed non-empty at line 72) |
+| **Total (`mutmut`)** | **152 / 486** | **31.3%** | **481 / 486** | **99.0%** | **5 equivalent mutants** |
+
+### T2.2 — Real Bugs Exposed & Fixed via Independent Oracles (TDD)
+1. **Flow 12 (`apply_plan` + `verify_plan` on `pipeline:`-managed overrides)** — commit `9932126`:
+   - *Root cause on `main`*: `src/flagpromote/planner.py:177` stripped `pipeline:` overrides from `src_cfg` before computing `desired_bodies`, whereas `src/flagpromote/apply.py:124-129` re-read `client.get_flag(source_key, fid, name)` without stripping `pipeline:` overrides, causing **every** flag with a source `pipeline:` override to spuriously `VOID` (`source changed`) on `apply`. `tests/test_robustness_planner.py` missed this because it passed `persist=False` and never applied.
+   - *Fix*: Extracted `enrich_segment_names` and `strip_pipeline_overrides` into `src/flagpromote/models.py` and applied consistent `pipeline:` stripping across `planner.py`, `apply.py` (pre-apply drift, pre-write drift, resume), and `verify.py`.
+2. **Flows 22 & 30 (`--prune` never deleted target-only overrides in Flagsmith)** — commit `07b5cff`:
+   - *Root cause on `main`*: `src/flagpromote/store.py` lacked a `prune` flag on `plans`; `src/flagpromote/apply.py:59-62` always called `PATCH` (Flagsmith upsert) for non-undo plans, leaving target-only overrides intact even after `--prune` typed confirmation (`prune 1`); and `src/flagpromote/verify.py:92` ran `diff_flag` with `prune=False`, marking un-pruned targets `VERIFIED`. `tests/test_flow22_30_prune.py` and `tests/test_mcp_prune.py` missed this because neither approved or applied a `--prune` plan.
+   - *Fix*: Added `plans.prune` (with idempotent migration in `Store._migrate`), preserved target `pipeline:` overrides (stripping empty `"variants": []` that Flagsmith rejects on non-MV `PUT`), routed `--prune` writes through `client.put_flag` in `apply_plan` & `resume_plan`, and enforced `prune=is_prune` in `verify_plan`. Verified against raw REST `/api/__future__/` + SDK `/flags/` + `/identities/` + `verify` + `undo`.
+
+### T2.3 — Stateful & Metamorphic Additions
+- `tests/depth/test_stateful_lifecycle.py`: Hypothesis `RuleBasedStateMachine` (`max_examples=300`, `stateful_step_count=20`, `deadline=None`) verifying terminal immutability, separation of duties (`requester != approver`, `editor != approver`, allowlist), no unapproved execution, single pending plan per `(target_env_id, feature_id)`, voiding on post-approval drift, monotonic append-only journals, and zero dangling apply locks.
+- `tests/depth/test_metamorphic.py`: Offline (`M1` `diff(A,A)==∅`, `M2` hash determinism & permutation invariance, `M4` `diff(A,B)` mirror symmetry, 200 examples each) + live Flagsmith (`M3` unrelated target flag invariance, `M5` post-apply re-diff empty modulo kept/skipped, `M6` idempotent replay, `M7` `undo ∘ apply` raw snapshot round-trip).
+
