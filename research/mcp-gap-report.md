@@ -26,8 +26,16 @@ Not-confirmed: none dropped. Not reached: live MCP exercise of flows 4/11/12/13/
 - Token efficiency: plan/diff JSON is pretty-printed with null fields (refused_reason, note, variants); plan_status dumps whole journal; ledger has no limit/pagination. Suggest compact JSON and a `limit` param.
 - MCP `requester`/`actor` are caller-supplied strings (not authenticated); inherent to stdio design, document it.
 
-## Handed to cleanup
-- docs/demo.md / README: mention MCP tools withdraw and undo and that prune over MCP needs `confirm_prune`; README still lacks admin bootstrap and the `demo_seed.py` step (see research/verification-run.md items 1-5).
-- src/flagpromote/approval.py `reject`: refuse when actor is the requester/editor (suggest: raise ApprovalError "requester cannot reject; use withdraw").
-- src/flagpromote/undo.py + cli.py `undo`: render an undo diff (restore vs live) in the result.
-- src/flagpromote/cli.py: `apply` prints only state; consider `--json`. plan_to_dict: drop null keys for token efficiency.
+## Handed to cleanup (all CLOSED)
+- CLOSED 9946f06: README/demo docs mention withdraw, undo, annotations, `confirm_prune`; admin bootstrap, `demo_seed.py` step, pinned image 2.295.2, `python3 -I`, Source/Target naming, CI exit codes; setup_admin.py reads `FP_ADMIN_PASSWORD` or prompts (no /tmp file).
+- CLOSED 17f58ef: `approval.reject` refuses the requester/an editor and points to `withdraw` (CLI path; MCP deliberately has no reject tool).
+- CLOSED dcd5388: undo plans carry the restore diff; CLI prints it, MCP returns `changes`.
+- CLOSED 28e940d: token efficiency - compact JSON (no whitespace, nulls omitted, no duplicate structuredContent), `plan_status` summary with `include_journal`, `ledger` `limit` (default 20) + `total`, one "target newer" warning per plan with a flag list.
+- CLOSED e1f7f32: MCP-level tests for flow 4 (MV mismatch blocks), flows 8/23 (target edit voids apply; unrelated edit still applies).
+- Known-limitations consolidation (identities are seeded names; recency warning): CLOSED 9946f06.
+- `apply --json` for the CLI: not done (CLI prints state lines; MCP already structured); not a flow requirement.
+
+## Flows deliberately not covered at MCP level
+- Flow 11 (running experiment): needs a Flagsmith Experimentation setup; covered by planner-level tag-based test.
+- Flow 12 (pipeline-managed overrides): needs release pipelines (closed beta); covered by planner-level `pipeline:` prefix test.
+- Flow 13 (change-request-protected target): needs a CR-enabled environment; covered by planner-level test with a stubbed environment.
