@@ -1,0 +1,192 @@
+--- a/app/__init__.py
++++ b/app/__init__.py
+@@ -52,6 +52,10 @@
+     from app.main import bp as main_bp
+     app.register_blueprint(main_bp)
+ 
++    # Flag Promote OSS-app instrumentation: public, flag-driven landing page.
++    from app.promo import bp as promo_bp
++    app.register_blueprint(promo_bp)
++
+     from app.cli import bp as cli_bp
+     app.register_blueprint(cli_bp)
+ 
+--- /dev/null
++++ b/app/flagsmith_ext.py
+@@ -0,0 +1,39 @@
++"""Flag Promote OSS-app instrumentation: a thin server-side Flagsmith SDK wrapper.
++
++Reads the environment key from FLAGSMITH_ENVIRONMENT_KEY and the API base from
++FLAGSMITH_API_URL (defaults to the local OSS instance). The client is created
++lazily so the app still boots if Flagsmith is unreachable; callers wrap reads
++defensively. Running the same code with the Source env key (staging) and the
++Target env key (prod) is the whole point: promotion visibility is two rendered
++pages of identical code against two environments.
++"""
++import os
++
++from flagsmith import Flagsmith
++
++_client = None
++
++
++def _api_url() -> str:
++    url = os.environ.get("FLAGSMITH_API_URL", "http://localhost:8000/api/v1/")
++    return url if url.endswith("/") else url + "/"
++
++
++def get_client() -> Flagsmith:
++    global _client
++    if _client is None:
++        _client = Flagsmith(
++            environment_key=os.environ.get("FLAGSMITH_ENVIRONMENT_KEY", ""),
++            api_url=_api_url(),
++        )
++    return _client
++
++
++def env_flags():
++    """Environment-level flags (no identity)."""
++    return get_client().get_environment_flags()
++
++
++def identity_flags(identifier: str, traits: dict | None = None):
++    """Identity-scoped flags: resolves segment overrides and weighted MV per identity."""
++    return get_client().get_identity_flags(identifier, traits=traits or {})
+--- /dev/null
++++ b/app/promo/__init__.py
+@@ -0,0 +1,5 @@
++from flask import Blueprint
++
++bp = Blueprint('promo', __name__)
++
++from app.promo import routes  # noqa: E402,F401
+--- /dev/null
++++ b/app/promo/routes.py
+@@ -0,0 +1,90 @@
++"""Public landing page whose content is driven entirely by Flagsmith flags.
++
++No login required, so Playwright can assert rendered behaviour deterministically.
++Six flags drive the page; promoting them from Source to Target makes the :3002
++("prod") page start matching the :3001 ("staging") page. Every interesting node
++carries a stable data-testid for assertions.
++
++The api-token flag is read server-side and NEVER rendered (masking proof): only a
++'(hidden)'/'(none)' presence marker is shown.
++"""
++import os
++
++from flask import current_app, render_template, request
++
++from app.flagsmith_ext import env_flags, identity_flags
++from app.promo import bp
++
++FLAG_EDITOR = "app_editor-v2"
++FLAG_COMMENTS = "app_comments"
++FLAG_PREMIUM = "app_premium-banner"
++FLAG_PAGE_SIZE = "app_page-size"
++FLAG_ONBOARDING = "app_onboarding"
++FLAG_API_TOKEN = "app_api-token"
++
++
++def _safe(fn, default=None):
++    try:
++        return fn()
++    except Exception:  # Flagsmith unreachable / flag missing -> inert default
++        return default
++
++
++def _enabled(flags_obj, name):
++    if flags_obj is None:
++        return False
++    return bool(_safe(lambda: flags_obj.is_feature_enabled(name), False))
++
++
++def _value(flags_obj, name):
++    if flags_obj is None:
++        return None
++    return _safe(lambda: flags_obj.get_feature_value(name), None)
++
++
++@bp.route('/promo')
++def promo():
++    flags = _safe(env_flags)
++    plan = request.args.get('plan')              # e.g. ?plan=premium
++    uid = request.args.get('uid', 'promo-anon')  # vary identity for MV sampling
++    traits = {'plan': plan} if plan else {}
++    idflags = _safe(lambda: identity_flags(uid, traits))
++
++    editor_on = _enabled(flags, FLAG_EDITOR)
++    editor_text = _value(flags, FLAG_EDITOR) if editor_on else None
++
++    comments_on = _enabled(flags, FLAG_COMMENTS)
++
++    # Premium banner is a segment override keyed on the plan trait: evaluate per identity.
++    premium_on = _enabled(idflags, FLAG_PREMIUM)
++
++    raw_ps = _value(flags, FLAG_PAGE_SIZE)
++    try:
++        page_size = int(raw_ps)
++    except (TypeError, ValueError):
++        page_size = 0
++
++    # Weighted multivariate variant for this identity (falls back to control).
++    variant = _value(idflags, FLAG_ONBOARDING)
++    if variant is None:
++        variant = _value(flags, FLAG_ONBOARDING)
++
++    # Secret-looking value: read, used server-side, NEVER rendered.
++    api_token = _value(flags, FLAG_API_TOKEN)
++    current_app.logger.info(
++        "flagsmith api-token present=%s len=%s", api_token is not None, len(api_token or "")
++    )
++
++    return render_template(
++        'promo.html',
++        env_label=os.environ.get('APP_ENV_LABEL', '(unset)'),
++        editor_on=editor_on,
++        editor_text=editor_text,
++        comments_on=comments_on,
++        premium_on=premium_on,
++        plan=plan,
++        page_size=page_size,
++        feed_items=list(range(max(page_size, 0))),
++        variant=variant,
++        api_token_present=api_token is not None,
++    )
+--- /dev/null
++++ b/app/templates/promo.html
+@@ -0,0 +1,33 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8">
++    <title>Flag Promote demo — {{ env_label }}</title>
++  </head>
++  <body>
++    <h1 data-testid="env-label">Environment: {{ env_label }}</h1>
++
++    {% if editor_on %}
++    <div data-testid="editor-v2">New editor: {{ editor_text }}</div>
++    {% endif %}
++
++    {% if comments_on %}
++    <section data-testid="comments">Comments are enabled</section>
++    {% endif %}
++
++    {% if premium_on %}
++    <div data-testid="premium-banner">Premium perks{% if plan %} (plan={{ plan }}){% endif %}</div>
++    {% endif %}
++
++    <div data-testid="page-size">{{ page_size }}</div>
++    <ul data-testid="feed">
++      {% for i in feed_items %}<li data-testid="feed-item">post {{ i }}</li>{% endfor %}
++    </ul>
++
++    {% if variant is not none %}
++    <div data-testid="onboarding">{{ variant }}</div>
++    {% endif %}
++
++    <div data-testid="api-token">{{ '(hidden)' if api_token_present else '(none)' }}</div>
++  </body>
++</html>
