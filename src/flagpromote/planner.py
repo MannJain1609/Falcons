@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 from .client import FlagsmithClient
@@ -32,6 +33,7 @@ class PlanResult:
     refusals: list[FlagDiff] = field(default_factory=list)   # excluded with reasons
     can_write_target: bool = True
     message: str | None = None
+    not_before: str | None = None    # UTC isoformat: apply is gated until this time (scheduled apply)
 
     @property
     def is_noop(self) -> bool:
@@ -96,8 +98,19 @@ def build_plan(
     pipeline_segment_prefix: str = "pipeline:",
     ttl_hours: int = 24,
     batch_cap: int = 50,
+    not_before: datetime | None = None,
     persist: bool = True,
 ) -> PlanResult:
+    nb_iso: str | None = None
+    if not_before is not None:
+        nb = not_before if not_before.tzinfo else not_before.replace(tzinfo=timezone.utc)
+        if nb <= store.clock():
+            raise PlanError(
+                f"--not-before {nb.isoformat()} is not in the future "
+                f"(now {store.clock().isoformat()}); schedule a later time or omit it"
+            )
+        nb_iso = nb.astimezone(timezone.utc).isoformat()
+
     src_features = {f["name"]: f for f in client.list_features(source.id)}
     tgt_features = {f["name"]: f for f in client.list_features(target.id)}
     tag_labels = _tag_labels(client)
@@ -231,7 +244,8 @@ def build_plan(
                 target_env_id=target.id, target_env_key=target.key,
                 plan_hash=ph, reason=reason, requester=requester, ttl_hours=ttl_hours,
                 scope_tag=tag, prune=prune,
-                pipeline_seg_ids=sorted(pipe_ids), expected_items=len(changing))
+                pipeline_seg_ids=sorted(pipe_ids), expected_items=len(changing),
+                not_before=nb_iso)
             for fd in changing:
                 # faithful values at rest; masking happens only when rendering (render.py)
                 faithful_before = [
@@ -246,4 +260,5 @@ def build_plan(
                 store.add_item(plan_id, fd.feature_id, fd.feature_name, "refused",
                                before=None, after=None, refused_reason=fd.refused_reason)
 
-    return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=changing, noops=noops, refusals=refusals)
+    return PlanResult(plan_id=plan_id, plan_hash=ph, diffs=changing, noops=noops,
+                      refusals=refusals, not_before=nb_iso)

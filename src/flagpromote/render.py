@@ -113,6 +113,8 @@ def plan_to_dict(res: PlanResult, *, reveal: bool = False) -> dict[str, Any]:
     }
     if partial_banner(res):
         out["partial"] = partial_banner(res)
+    if res.not_before:
+        out["not_before"] = res.not_before
     if res.message:
         out["message"] = res.message
     out["changes"] = [diff_to_dict(d, reveal=reveal) for d in res.diffs]
@@ -278,6 +280,9 @@ def plan_to_text(res: PlanResult, *, reveal: bool = False, color: bool = False) 
     banner = partial_banner(res)
     if banner:
         out.append(banner)
+    if res.not_before:
+        out.append(f"scheduled: will not apply before {res.not_before} "
+                   "(approve now; it fires automatically once due)")
     out.append(f"can write target: {'yes' if res.can_write_target else 'NO'}")
     for d in res.diffs:
         out.append(diff_to_text(d, reveal=reveal, collapse_newer=True, color=color))

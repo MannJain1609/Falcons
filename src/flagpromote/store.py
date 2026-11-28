@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS plans (
     expected_items INTEGER,
     editors TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL
+    expires_at TEXT NOT NULL,
+    not_before TEXT
 );
 CREATE TABLE IF NOT EXISTS plan_items (
     plan_id TEXT NOT NULL,
@@ -87,7 +88,7 @@ CREATE TABLE IF NOT EXISTS aborts (
 );
 """
 
-_REQUIRED_PLAN_COLS = {"scope_tag", "prune", "pipeline_seg_ids", "expected_items"}
+_REQUIRED_PLAN_COLS = {"scope_tag", "prune", "pipeline_seg_ids", "expected_items", "not_before"}
 
 
 class Store:
@@ -151,6 +152,8 @@ class Store:
             self._c.execute("ALTER TABLE plans ADD COLUMN pipeline_seg_ids TEXT NOT NULL DEFAULT '[]'")
         if "expected_items" not in cols:
             self._c.execute("ALTER TABLE plans ADD COLUMN expected_items INTEGER")
+        if "not_before" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN not_before TEXT")
 
     @contextlib.contextmanager
     def transaction(self):
@@ -182,7 +185,8 @@ class Store:
                     kind: str = "promote", parent_plan_id: str | None = None,
                     scope_tag: str | None = None, prune: bool = False,
                     pipeline_seg_ids: list[int] | tuple[int, ...] = (),
-                    expected_items: int | None = None) -> str:
+                    expected_items: int | None = None,
+                    not_before: str | None = None) -> str:
         pid = uuid.uuid4().hex[:12]
         now = self.clock()
         seg_json = json.dumps(sorted(set(int(x) for x in pipeline_seg_ids)))
@@ -190,12 +194,12 @@ class Store:
             self._c.execute(
                 "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
                 "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
-                "prune, pipeline_seg_ids, expected_items, created_at, expires_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "prune, pipeline_seg_ids, expected_items, created_at, expires_at, not_before) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
                  target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
                  int(bool(prune)), seg_json, expected_items,
-                 now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat()))
+                 now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat(), not_before))
         return pid
 
     def get_plan(self, plan_id: str) -> dict[str, Any] | None:
@@ -234,6 +238,19 @@ class Store:
             "AND p.state IN ('PLANNED','APPROVED','APPLYING') AND p.id!=?",
             (target_env_id, feature_id, exclude or "")).fetchall()
         return [r["id"] for r in rows]
+
+    def due_plans(self, *, target_env_id: int | None = None) -> list[dict[str, Any]]:
+        """Scheduled-apply worklist: APPROVED plans that carry a `not_before` whose time
+        has arrived and that have not yet expired. Timestamps are stored as UTC isoformat
+        so lexical comparison matches chronological order. Oldest schedule first."""
+        now = self.clock().isoformat()
+        q = ("SELECT * FROM plans WHERE state='APPROVED' AND not_before IS NOT NULL "
+             "AND not_before<=? AND expires_at>=?")
+        args: list[Any] = [now, now]
+        if target_env_id is not None:
+            q += " AND target_env_id=?"; args.append(target_env_id)
+        q += " ORDER BY not_before ASC"
+        return [dict(r) for r in self._c.execute(q, args).fetchall()]
 
     # -- items / snapshots -------------------------------------------------
     def add_item(self, plan_id: str, feature_id: int, feature_name: str, action: str,
