@@ -8,6 +8,8 @@ found (diff/plan), 1 = error.
 from __future__ import annotations
 
 import json as _json
+import os
+import sys
 from typing import Optional
 
 import httpx
@@ -64,6 +66,11 @@ def _features(names: Optional[list[str]]) -> Optional[list[str]]:
     return list(names) if names else None
 
 
+def _color() -> bool:
+    """Colourise human output only on a real terminal, and never when NO_COLOR is set."""
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
 @app.command(epilog="Example: fp diff --tag release-42   (exit 0=no diff, 2=changes, 1=error)")
 def diff(
     feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s) to diff; default = all"),
@@ -81,7 +88,7 @@ def diff(
         except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         typer.echo(_json.dumps(render.plan_to_dict(res, reveal=reveal), indent=2, default=str)
-                   if as_json else render.plan_to_text(res, reveal=reveal))
+                   if as_json else render.plan_to_text(res, reveal=reveal, color=_color()))
         raise typer.Exit(2 if res.diffs else 0)
 
 
@@ -115,7 +122,7 @@ def plan(
             payload["target_environment"] = rt.settings.environment_banner()   # parity with MCP
             typer.echo(_json.dumps(payload, indent=2, default=str))
         else:
-            typer.echo(render.plan_to_text(res))
+            typer.echo(render.plan_to_text(res, color=_color()))
         raise typer.Exit(2 if res.diffs else 0)
 
 
@@ -322,7 +329,7 @@ def undo(
         except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         if res.diffs:
-            typer.echo(render.plan_to_text(res))   # what the undo will restore (flow 16)
+            typer.echo(render.plan_to_text(res, color=_color()))   # what the undo will restore (flow 16)
         else:
             typer.echo(res.message or f"undo plan {res.plan_id}")
 

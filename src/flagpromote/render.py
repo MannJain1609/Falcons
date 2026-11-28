@@ -154,23 +154,113 @@ def prune_token(res: PlanResult) -> str:
 
 _KIND_GLYPH = {"+": "＋", "~": "~", "-": "－", "=": "="}
 
+# --- ANSI colour (gated; off by default so captured output / goldens stay plain) ------
+_RED, _GREEN, _DIM, _BOLD, _RESET = "\x1b[31m", "\x1b[32m", "\x1b[2m", "\x1b[1m", "\x1b[0m"
 
-def diff_to_text(fd: FlagDiff, *, reveal: bool = False, collapse_newer: bool = False) -> str:
+
+def _paint(s: str, code: str, color: bool) -> str:
+    return f"{code}{s}{_RESET}" if color else s
+
+
+def _fmt_scalar(v: Any) -> str:
+    """Human-readable form of an aspect's before/after: unwrap `string:'x'` -> \"x\",
+    bools -> on/off, None/∅ -> (none). Masked values (already strings) pass through."""
+    if v is None or v == "∅":
+        return "(none)"
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    s = _unwrap_scalar(v)
+    if s in ("True", "False"):            # enabled often arrives as a stringified bool
+        return "on" if s == "True" else "off"
+    return f'"{s}"'
+
+
+def _fmt_override(ov: Any) -> str:
+    """Readable one-liner for a segment-override dict (vs. the raw Python repr)."""
+    if not isinstance(ov, dict):
+        return _fmt_scalar(ov)
+    bits = ["on" if ov.get("enabled") else "off"]
+    val = ov.get("value")
+    if val not in (None, "∅"):
+        bits.append(_fmt_scalar(val))
+    if ov.get("variants"):
+        bits.append(f"variants {ov['variants']}")
+    if ov.get("priority") is not None:
+        bits.append(f"priority {ov['priority']}")
+    return " · ".join(bits)
+
+
+def _aspect_label(aspect: str) -> str:
+    """`segment:demo_premium` -> `segment demo_premium`; others unchanged."""
+    return aspect.replace("segment:", "segment ", 1) if aspect.startswith("segment:") else aspect
+
+
+def _render_value(aspect: str, v: Any) -> str:
+    return _fmt_override(v) if aspect.startswith("segment:") else _fmt_scalar(v)
+
+
+def diff_to_text(fd: FlagDiff, *, reveal: bool = False, collapse_newer: bool = False,
+                 color: bool = False) -> str:
+    """GitHub-style per-flag diff: a red `- …` line for the current (target) state and a
+    green `+ …` line for the proposed (source) state, per changed aspect."""
     if fd.refused_reason:
-        return f"  ⊘ {fd.feature_name}: REFUSED — {fd.refused_reason}"
-    lines = [f"  ● {fd.feature_name}"]
+        return _paint(f"  ⊘ {fd.feature_name}: REFUSED — {fd.refused_reason}", _DIM, color)
+    lines = [_paint(f"  ● {fd.feature_name}", _BOLD, color)]
     for c in fd.changes:
         if c.kind == "=":
             continue
         d = aspect_to_dict(c, feature=fd.feature_name, reveal=reveal)
-        glyph = _KIND_GLYPH.get(c.kind, c.kind)
-        lines.append(f"      {glyph} {c.aspect}: {d['before']}  →  {d['after']}"
-                     + (f"   ({c.note})" if c.note else ""))
+        label = _aspect_label(c.aspect)
+        note = f"   ({c.note})" if c.note else ""
+        if c.kind in ("~", "-"):       # something leaves / is replaced -> red minus line
+            lines.append(_paint(f"      - {label}: {_render_value(c.aspect, d['before'])}", _RED, color)
+                         + (note if c.kind == "-" else ""))
+        if c.kind in ("~", "+"):       # something arrives / replaces -> green plus line
+            lines.append(_paint(f"      + {label}: {_render_value(c.aspect, d['after'])}", _GREEN, color)
+                         + (note if c.kind == "+" else ""))
     for w in fd.warnings:
         if collapse_newer and w == TARGET_NEWER_WARNING:
             continue
         lines.append(f"      ⚠ {w}")
     return "\n".join(lines)
+
+
+def _english_for_flag(fd: FlagDiff, *, reveal: bool = False) -> str:
+    """One plain-English sentence describing what promoting this flag would do."""
+    clauses: list[str] = []
+    for c in fd.changes:
+        if c.kind == "=":
+            continue
+        d = aspect_to_dict(c, feature=fd.feature_name, reveal=reveal)
+        if c.aspect == "enabled":
+            clauses.append("be turned " + _fmt_scalar(d["after"]).upper())
+        elif c.aspect == "value":
+            clauses.append(f"have its value changed from {_fmt_scalar(d['before'])} to {_fmt_scalar(d['after'])}")
+        elif c.aspect == "variants":
+            clauses.append("have its multivariate weights adjusted")
+        elif c.aspect.startswith("segment:"):
+            name = c.aspect.split(":", 1)[1]
+            verb = {"+": "gain a new", "-": "lose its", "~": "update its"}.get(c.kind, "change its")
+            clauses.append(f"{verb} '{name}' segment override")
+    if not clauses:
+        return f"{fd.feature_name}: no change."
+    if len(clauses) == 1:
+        body = clauses[0]
+    else:
+        body = ", ".join(clauses[:-1]) + f", and {clauses[-1]}"
+    return f"{fd.feature_name} will {body}."
+
+
+def summarize_english(res: PlanResult, *, reveal: bool = False) -> list[str]:
+    """A short, human-readable 'what differs' block for the CLI."""
+    out = ["in plain English:"]
+    for d in res.diffs:
+        out.append(f"  • {_english_for_flag(d, reveal=reveal)}")
+    for name in res.noops:
+        out.append(f"  • {name} is already identical — nothing to promote.")
+    for d in res.refusals:
+        out.append(f"  • {d.feature_name} is refused — {d.refused_reason}.")
+    return out
 
 
 def partial_banner(res: PlanResult) -> str | None:
@@ -181,7 +271,7 @@ def partial_banner(res: PlanResult) -> str | None:
     return None
 
 
-def plan_to_text(res: PlanResult, *, reveal: bool = False) -> str:
+def plan_to_text(res: PlanResult, *, reveal: bool = False, color: bool = False) -> str:
     out: list[str] = []
     if res.plan_id:
         out.append(f"plan {res.plan_id}  (hash {res.plan_hash[:12]})")
@@ -190,9 +280,9 @@ def plan_to_text(res: PlanResult, *, reveal: bool = False) -> str:
         out.append(banner)
     out.append(f"can write target: {'yes' if res.can_write_target else 'NO'}")
     for d in res.diffs:
-        out.append(diff_to_text(d, reveal=reveal, collapse_newer=True))
+        out.append(diff_to_text(d, reveal=reveal, collapse_newer=True, color=color))
     for d in res.refusals:
-        out.append(diff_to_text(d))
+        out.append(diff_to_text(d, color=color))
     newer = target_newer_flags(res)
     if newer:
         out.append(f"  ⚠ target was updated more recently than source for {len(newer)} flag(s) "
@@ -201,6 +291,9 @@ def plan_to_text(res: PlanResult, *, reveal: bool = False) -> str:
     if res.noops:
         out.append(f"  = {len(res.noops)} flag(s) identical (no change): {', '.join(res.noops)}")
     out.append(f"summary: {len(res.diffs)} changing · {len(res.noops)} no-op · {len(res.refusals)} refused")
+    if res.diffs or res.noops or res.refusals:
+        out.append("")
+        out.extend(summarize_english(res, reveal=reveal))
     if res.message:
         out.append(res.message)
     return "\n".join(out)

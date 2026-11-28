@@ -28,7 +28,7 @@ def test_cli_undo_prints_restore_diff(cli_env):
     f, pid = _applied(world, rt.store, "udcli")
     r = runner.invoke(cli.app, ["undo", pid, "--as", "mann"])
     assert r.exit_code == 0, r.stdout
-    assert f.name in r.stdout and "'new'" in r.stdout and "'old'" in r.stdout
+    assert f.name in r.stdout and '"new"' in r.stdout and '"old"' in r.stdout
     assert "undo plan" in r.stdout
 
 

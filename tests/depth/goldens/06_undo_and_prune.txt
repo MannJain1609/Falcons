@@ -1,6 +1,9 @@
 plan <PLAN_ID>  (hash <HASH12>)
 can write target: yes
   ● pruned_flag
-      － segment:legacy: {'priority': 1, 'enabled': True, 'value': "string:'only_tgt'", 'variants': None}  →  None   (removed by --prune)
+      - segment legacy: on · "only_tgt" · priority 1   (removed by --prune)
 summary: 1 changing · 0 no-op · 0 refused
+
+in plain English:
+  • pruned_flag will lose its 'legacy' segment override.
 Cannot restore: Flagsmith audit-log rows, webhooks already fired, and evaluations already served.
