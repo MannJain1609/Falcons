@@ -2,6 +2,8 @@
 
 Exposes the read + propose + apply + verify + audit surface over the shared core:
   health, diff, plan, plan_status, apply, verify, ledger.
+Plus tag management (project tags + attaching them to flags):
+  tags, create_tag, update_tag, delete_tag, tag_flag, untag_flag.
 
 There is deliberately NO `approve` tool (flow 5 / NIST AC-5 separation of duties):
 approval is a human action taken out-of-band through the CLI by a named, allowlisted
@@ -19,11 +21,12 @@ from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError as _ToolError
 import re
 
-from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
+from flagpromote import __version__, apply as apply_mod, render, tags as tags_mod, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
+from flagpromote.tags import TagError
 
 _MCP_REWRITES = (
     (re.compile(r"(?:run )?`fp withdraw (\S+)[^`]*`"), r"use the `withdraw` tool with plan_id \1"),
@@ -247,6 +250,96 @@ def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
              "undo_plan_id": r["undo_plan_id"], "scope_tag": r["scope_tag"],
              "retries": r["retries"], "voided_after_approval": r["voided_approval"],
              "created_at": r["created_at"]} for r in rows]})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def tags() -> str:
+    """List every tag in the project with its colour, description, how many flags carry it,
+    and whether it gates promotion (a kill-switch or experiment tag the planner enforces)."""
+    with open_runtime() as rt:
+        try:
+            rows = tags_mod.list_tags(rt.client)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"project_id": rt.settings.project_id,
+                                    "count": len(rows), "tags": rows})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def create_tag(label: str, color: str = "#3d4db6", description: Optional[str] = None) -> str:
+    """Create a new project tag. `label` must be unique; `color` is a hex string (e.g.
+    `#ff0000`). Naming it an existing governance label (`do-not-promote`, `kill-switch`,
+    `experiment`, `running-experiment`) makes the planner gate any flag you later attach it to."""
+    with open_runtime() as rt:
+        try:
+            created = tags_mod.create_tag(rt.client, label, color=color, description=description)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"created": True, "tag": created})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def update_tag(tag: str, label: Optional[str] = None, color: Optional[str] = None,
+               description: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Change a tag's `label`, `color`, and/or `description`. Identify the tag by its exact
+    label or its numeric id. Relabelling a governance tag changes which flags the planner
+    gates, so that needs `confirm` = the token the first (refused) call returns."""
+    with open_runtime() as rt:
+        try:
+            updated = tags_mod.update_tag(rt.client, tag, label=label, color=color,
+                                          description=description, confirm=confirm)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"updated": True, "tag": updated})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=True))
+def delete_tag(tag: str, confirm: Optional[str] = None) -> str:
+    """Delete a project tag (by exact label or numeric id). This detaches it from every flag
+    that carried it; no flag or its value is removed. Deleting a governance tag or any tag
+    still in use is guarded: pass `confirm` = the token the first (refused) call returns,
+    after showing the affected flags to a human."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.delete_tag(rt.client, tag, confirm=confirm)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def tag_flag(flag: str, tags: list[str]) -> str:
+    """Attach one or more existing tags to a flag. `flag` is the flag name or its numeric id;
+    `tags` are tag labels or ids. Additive and idempotent. The tags must already exist
+    (`create_tag` first). Returns the flag's before/after tag set."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.tag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def untag_flag(flag: str, tags: list[str]) -> str:
+    """Detach one or more tags from a flag (by flag name/id and tag labels/ids). Idempotent;
+    the tag definitions themselves are left intact. Returns the flag's before/after tag set."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.untag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
 
 
 def main() -> None:
