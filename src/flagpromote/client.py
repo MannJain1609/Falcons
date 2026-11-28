@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
+from urllib.parse import quote
 
 import httpx
 
@@ -179,10 +180,52 @@ class FlagsmithClient:
     def evaluate_transient(self, env_key: str, traits: list[dict[str, Any]],
                            identifier: str = "flagpromote-verify") -> list[dict[str, Any]]:
         """Behavioural verify: identify a throwaway transient identity, read its flags."""
+        return self.evaluate_identity(env_key, traits, identifier=identifier, transient=True).get("flags", [])
+
+    def evaluate_identity(self, env_key: str, traits: list[dict[str, Any]],
+                          identifier: str = "flagpromote-sim",
+                          transient: bool = True) -> dict[str, Any]:
+        """Identify a user (SDK path, env-key auth) and return the full evaluation:
+        `{identifier, traits, flags}`. `transient=True` never persists the identity."""
         d = self._request("POST", f"{self.s.api_url}/identities/",
-                           body={"identifier": identifier, "transient": True, "traits": traits},
+                           body={"identifier": identifier, "transient": transient, "traits": traits},
                            env_key=env_key)
-        return d.get("flags", []) if isinstance(d, dict) else []
+        return d if isinstance(d, dict) else {"identifier": identifier, "traits": [], "flags": []}
+
+    # -- read-only insight views (audit activity / per-user / per-env listings) --------
+    # NB: `list_tags` lives in the tag-management section below; the insight views reuse it.
+    def list_audit(self, environment_id: int | None = None, *,
+                   search: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        """Project audit log, newest first (bounded to one page of `limit`, max 100).
+        Optionally scoped to one environment id and/or a free-text `search`."""
+        ps = max(1, min(limit, 100))
+        q = f"/audit/?project={self.s.project_id}&page_size={ps}"
+        if environment_id is not None:
+            q += f"&environment={environment_id}"
+        if search:
+            q += f"&search={quote(str(search))}"
+        d = self.api("GET", q)
+        rows = d.get("results", []) if isinstance(d, dict) else (d or [])
+        return rows[:limit]
+
+    def list_identities(self, env_key: str, *, search: str | None = None,
+                        limit: int = 50) -> list[dict[str, Any]]:
+        """List persisted identities (users) in an environment, newest first (bounded to
+        one page of `limit`, max 100). `search` matches on identifier substring (`q=`)."""
+        ps = max(1, min(limit, 100))
+        q = f"/environments/{env_key}/identities/?page_size={ps}"
+        if search:
+            q += f"&q={quote(str(search))}"
+        d = self.api("GET", q)
+        rows = d.get("results", []) if isinstance(d, dict) else (d or [])
+        return rows[:limit]
+
+    def get_identity(self, env_key: str, identifier: str) -> dict[str, Any]:
+        """SDK-style identify (GET, env-key auth): a REAL stored identity's saved traits
+        plus its fully-evaluated flags — `{identifier, traits, flags}`."""
+        d = self._request("GET", f"{self.s.api_url}/identities/?identifier={quote(identifier)}",
+                          env_key=env_key)
+        return d if isinstance(d, dict) else {"identifier": identifier, "traits": [], "flags": []}
 
     # -- admin / test helpers ---------------------------------------------
     def create_project(self, name: str, organisation_id: int) -> dict[str, Any]:

@@ -46,6 +46,15 @@ def mask(value: Any) -> str:
     return f"(sensitive value) #{h}"
 
 
+def mask_if_secret(name: Any, value: Any) -> Any:
+    """Mask `value` iff its flag `name` or content looks secret (flow 33). Used by the
+    read-only insight views so a flag value shown per-env or per-identity can never leak
+    a credential in the clear."""
+    if value in (None, "", "∅"):
+        return value
+    return mask(value) if _looks_secret(str(name or ""), value) else value
+
+
 def _safe(value: Any) -> Any:
     # keep structure for dicts/lists; scalars pass through (masking is applied by caller
     # where the aspect name gives the secret hint)

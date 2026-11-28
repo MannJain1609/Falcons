@@ -20,10 +20,12 @@ import typer
 from flagpromote import __version__
 from flagpromote import apply as apply_mod
 from flagpromote import flags as flags_mod
+from flagpromote import insights as insights_mod
 from flagpromote import render, scheduler as scheduler_mod, tags as tags_mod, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.flags import FlagError
+from flagpromote.insights import InsightError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime as _open_runtime
 from flagpromote.tags import TagError
@@ -707,6 +709,140 @@ def flag_recreate(
         for w in res.get("warnings", []):
             typer.echo(f"  warning: {w}", err=True)
         raise typer.Exit(0 if res["recreated"] else 1)
+
+
+def _resolve_env_cli(rt, env: Optional[str]) -> tuple[str, int, str]:
+    """Map --env ('source'/'target', default 'target') to the configured key + id."""
+    e = (env or "target").strip().lower()
+    if e in ("target", "prod", "production"):
+        return rt.settings.target_env_key, rt.settings.target_env_id, "target"
+    if e in ("source", "staging", "dev", "development"):
+        return rt.settings.source_env_key, rt.settings.source_env_id, "source"
+    typer.echo("error: --env must be 'source' or 'target'", err=True)
+    raise typer.Exit(1)
+
+
+def _parse_traits(items: Optional[list[str]]) -> Optional[dict]:
+    """Parse repeated `--trait key=value` options into a dict (None if none given)."""
+    if not items:
+        return None
+    out: dict[str, str] = {}
+    for it in items:
+        if "=" not in it:
+            typer.echo(f"error: --trait must be key=value, got {it!r}", err=True)
+            raise typer.Exit(1)
+        k, v = it.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+@app.command(epilog="Example: fp activity --env target --limit 10")
+def activity(
+    env: Optional[str] = typer.Option(None, "--env", help="scope to 'source'/'target' (default: project-wide)"),
+    search: Optional[str] = typer.Option(None, "--search", help="free-text filter over the log"),
+    limit: int = typer.Option(20, "--limit", help="max rows (newest first, max 100)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Show recent Flagsmith audit-log activity (who changed what, when)."""
+    with open_runtime() as rt:
+        env_id = None
+        if env is not None:
+            _, env_id, _ = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.activity(rt.client, environment_id=env_id, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps(rows, indent=2, default=str))
+        elif not rows:
+            typer.echo("(no activity recorded)")
+        else:
+            for r in rows:
+                sys_ = " [system]" if r["system_event"] else ""
+                where = f" @{r['environment']}" if r.get("environment") else ""
+                typer.echo(f"{r['at']}  {r['author']}{where}{sys_}: {r['log']}")
+
+
+@app.command(epilog="Example: fp flags --tag release-42 --enabled-only")
+def flags(
+    tag: Optional[str] = typer.Option(None, "--tag", help="only flags carrying this tag (label or id)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    enabled_only: bool = typer.Option(False, "--enabled-only", help="only flags that are ON"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """List flags with their enabled state + value in an environment, optionally by tag."""
+    with open_runtime() as rt:
+        _, env_id, scope = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.list_flags(rt.client, env_id, tag=tag, enabled_only=enabled_only)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps({"environment": scope, "flags": rows}, indent=2, default=str))
+        elif not rows:
+            typer.echo(f"(no flags in {scope}" + (f" with tag {tag!r})" if tag else ")"))
+        else:
+            for r in rows:
+                mark = "●" if r["enabled"] else "○"
+                tagstr = f"  [{', '.join(r['tags'])}]" if r["tags"] else ""
+                val = "" if r["value"] in (None, "") else f"  = {r['value']}"
+                typer.echo(f"{mark} {r['flag']}{val}{tagstr}")
+
+
+@app.command("user-flags", epilog="Example: fp user-flags u0   |   fp user-flags --trait plan=premium")
+def user_flags(
+    identifier: Optional[str] = typer.Argument(None, help="real stored identity to look up"),
+    trait: Optional[list[str]] = typer.Option(None, "--trait", help="simulate: key=value (repeatable)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    enabled_only: bool = typer.Option(False, "--enabled-only", help="only flags that are ON"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Show the flags one user evaluates to: a REAL stored identity (pass its identifier) or
+    a SIMULATED one (pass --trait key=value, optionally with an identifier label)."""
+    traits = _parse_traits(trait)
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env_cli(rt, env)
+        try:
+            out = insights_mod.user_flags(rt.client, env_key, identifier=identifier,
+                                          traits=traits, enabled_only=enabled_only)
+        except InsightError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        out["environment"] = scope
+        if as_json:
+            typer.echo(_json.dumps(out, indent=2, default=str))
+        else:
+            typer.echo(f"{out['identifier']} ({out['mode']}) @{scope}  traits={out['traits']}")
+            if not out["flags"]:
+                typer.echo("  (no flags)")
+            for r in out["flags"]:
+                mark = "●" if r["enabled"] else "○"
+                val = "" if r["value"] in (None, "") else f"  = {r['value']}"
+                typer.echo(f"  {mark} {r['flag']}{val}  ({r['reason']})")
+
+
+@app.command(epilog="Example: fp users --search u1 --limit 20")
+def users(
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    search: Optional[str] = typer.Option(None, "--search", help="match on identifier substring"),
+    limit: int = typer.Option(50, "--limit", help="max rows (newest first, max 100)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """List persisted identities (users) in an environment. Feed an identifier to `user-flags`."""
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.list_users(rt.client, env_key, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps(rows, indent=2, default=str))
+        elif not rows:
+            typer.echo(f"(no identities in {scope})")
+        else:
+            for r in rows:
+                typer.echo(f"{r['identifier']}  (id {r['id']})")
 
 
 if __name__ == "__main__":
