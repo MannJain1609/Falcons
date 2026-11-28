@@ -10,6 +10,8 @@ from __future__ import annotations
 import json as _json
 import os
 import sys
+import time as _time
+from datetime import datetime, timezone
 from typing import Optional
 
 import httpx
@@ -17,7 +19,7 @@ import typer
 
 from flagpromote import __version__
 from flagpromote import apply as apply_mod
-from flagpromote import render, undo as undo_mod, verify as verify_mod
+from flagpromote import render, scheduler as scheduler_mod, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.planner import PlanError, build_plan
@@ -71,6 +73,21 @@ def _color() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
 
+def _parse_not_before(s: Optional[str]) -> Optional[datetime]:
+    """Parse an ISO-8601 `--not-before` value. A value without a timezone is read as UTC;
+    include an offset (e.g. 2026-11-29T09:00+05:30) to schedule in a local zone."""
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.strip())
+    except ValueError as e:
+        raise typer.BadParameter(
+            f"--not-before {s!r} is not ISO-8601 (e.g. 2026-11-29T09:00+05:30 or "
+            f"2026-11-29T03:30:00Z): {e}"
+        )
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 @app.command(epilog="Example: fp diff --tag release-42   (exit 0=no diff, 2=changes, 1=error)")
 def diff(
     feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s) to diff; default = all"),
@@ -100,15 +117,20 @@ def plan(
     tag: Optional[str] = typer.Option(None, "--tag", help="expand a Flagsmith tag to its flags"),
     prune: bool = typer.Option(False, "--prune", help="remove target-only segment overrides (requires confirm)"),
     include: list[str] = typer.Option(None, "--include", help="force-include a kill-switch-tagged flag"),
+    not_before: Optional[str] = typer.Option(
+        None, "--not-before",
+        help="schedule apply: ISO-8601 earliest-apply time (e.g. 2026-11-29T09:00+05:30). "
+             "Approve now; it fires automatically once due via `fp run-due`/`fp scheduler`."),
     yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed prune confirm (CI)"),
     as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
 ) -> None:
     """Create an approvable promotion plan."""
+    nb = _parse_not_before(not_before)
     with open_runtime() as rt:
         common = dict(source=rt.source, target=rt.target, requester=requester, reason=reason,
                       feature_names=_features(feature), tag=tag, prune=prune,
                       include=tuple(include or ()), batch_cap=rt.settings.batch_cap,
-                      ttl_hours=rt.settings.plan_ttl_hours)
+                      ttl_hours=rt.settings.plan_ttl_hours, not_before=nb)
         try:
             # preview first (no persist) so an un-confirmed prune leaves no stored plan
             preview = build_plan(rt.client, rt.store, persist=False, **common)
@@ -229,6 +251,57 @@ def apply(
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
 
 
+def _print_due_outcomes(outcomes) -> int:
+    """Render run-due results; return a process exit code (0 unless an apply errored)."""
+    if not outcomes:
+        typer.echo("no scheduled plans are due")
+        return 0
+    bad = 0
+    for o in outcomes:
+        typer.echo(f"{o.plan_id}: {o.state}" + (f"  ({o.message})" if o.message else ""))
+        if o.state == "ERROR":
+            bad += 1
+    typer.echo(f"fired {len(outcomes)} due plan(s); {bad} error(s)")
+    return 1 if bad else 0
+
+
+@app.command("run-due", epilog="Example: fp run-due --as scheduler   (cron/launchd calls this)")
+def run_due(
+    actor: str = typer.Option(..., "--as", help="actor recorded as executing the scheduled applies"),
+) -> None:
+    """Apply every APPROVED plan whose --not-before time has passed, then exit. Idempotent:
+    safe to run on a cron/launchd timer. Each apply still re-hashes both sides and voids on
+    drift. This is the unattended trigger behind scheduled apply."""
+    with open_runtime() as rt:
+        outcomes = scheduler_mod.run_due(rt.client, rt.store, actor=actor)
+        raise typer.Exit(_print_due_outcomes(outcomes))
+
+
+@app.command(epilog="Example: fp scheduler --as scheduler --interval 60")
+def scheduler(
+    actor: str = typer.Option(..., "--as", help="actor recorded as executing the scheduled applies"),
+    interval: int = typer.Option(60, "--interval", help="seconds between due-plan checks"),
+    once: bool = typer.Option(False, "--once", help="run a single pass and exit (same as run-due)"),
+) -> None:
+    """Foreground loop that fires due scheduled plans every --interval seconds (Ctrl-C to
+    stop). Convenient for a live demo; for production use `fp run-due` from cron/launchd so
+    the schedule survives logout and reboot."""
+    if interval < 1:
+        raise typer.BadParameter("--interval must be at least 1 second")
+    with open_runtime() as rt:
+        if once:
+            raise typer.Exit(_print_due_outcomes(scheduler_mod.run_due(rt.client, rt.store, actor=actor)))
+        typer.echo(f"scheduler: polling every {interval}s as {actor} (Ctrl-C to stop)", err=True)
+        try:
+            while True:
+                for o in scheduler_mod.run_due(rt.client, rt.store, actor=actor):
+                    typer.echo(f"{o.plan_id}: {o.state}" + (f"  ({o.message})" if o.message else ""))
+                _time.sleep(interval)
+        except KeyboardInterrupt:
+            typer.echo("scheduler stopped", err=True)
+            raise typer.Exit(0)
+
+
 @app.command(epilog="Example: fp resume <plan_id> --as siddhesh")
 def resume(
     plan_id: str = typer.Argument(..., help="APPLYING or FAILED plan ID to resume"),
@@ -344,6 +417,8 @@ def status(plan_id: str = typer.Argument(..., help="plan ID to inspect")) -> Non
             raise typer.Exit(1)
         typer.echo(f"{plan_id}: {p['state']}  kind={p['kind']}  requester={p['requester']}")
         typer.echo(f"  hash={p['plan_hash'][:12]} approved={ (p['approved_hash'] or '')[:12] } expires={p['expires_at']}")
+        if p.get("not_before"):
+            typer.echo(f"  scheduled: not before {p['not_before']} (fires via `fp run-due`/`fp scheduler`)")
         for a in rt.store.approvals(plan_id):
             typer.echo(f"  approval: {a['decision']} by {a['actor']} ({a.get('reason') or ''})")
         for j in rt.store.journal(plan_id):

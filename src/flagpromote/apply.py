@@ -14,6 +14,7 @@ Guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 import json
 import time
 
@@ -239,6 +240,21 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     if store.is_expired(plan_id):
         raise ApplyError(f"plan {plan_id} expired before apply; run `fp plan` again")
 
+    # scheduled apply: an approved plan may carry an earliest-apply time. The approval
+    # already happened; this only defers the *write* until the scheduled moment. The
+    # both-sides re-hash below still runs at fire time, so a drift between now and then
+    # voids rather than clobbers. `fp run-due` / `fp scheduler` fire these automatically.
+    nb = plan.get("not_before")
+    if nb:
+        now = store.clock()
+        nb_dt = datetime.fromisoformat(nb)
+        if now < nb_dt:
+            raise ApplyError(
+                f"plan {plan_id} is scheduled: not before {nb} "
+                f"(in {_fmt_delta((nb_dt - now).total_seconds())}); it will apply automatically "
+                f"once due (`fp run-due` / `fp scheduler`), or wait and apply then"
+            )
+
     is_undo = plan["kind"] == "undo"
     is_prune = bool(plan.get("prune"))
     target_env_id = plan["target_env_id"]
@@ -451,6 +467,18 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
         return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=applied)
     finally:
         store.release_lock(target_env_id, plan_id=plan_id)
+
+
+def _fmt_delta(seconds: float) -> str:
+    """Human-readable 'in Xh Ym' / 'Ym Zs' for a positive time delta."""
+    s = int(max(0, seconds))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    if h:
+        return f"{h}h {m}m"
+    if m:
+        return f"{m}m {sec}s"
+    return f"{sec}s"
 
 
 def _json(s):
