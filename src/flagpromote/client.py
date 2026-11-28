@@ -134,19 +134,28 @@ class FlagsmithClient:
     def put_flag(self, env_key: str, feature_id: int, body: dict[str, Any], **kw: Any) -> dict[str, Any]:
         return self._request("PUT", self._future_url(env_key, feature_id), body=body, **kw)
 
-    def list_features(self, env_id: int) -> list[dict[str, Any]]:
+    def _paginate(self, path: str) -> list[dict[str, Any]]:
+        """GET a Flagsmith list endpoint, following `next` cursors. Accepts a page-1 path."""
         out: list[dict[str, Any]] = []
-        path: str | None = f"/projects/{self.s.project_id}/features/?environment={env_id}&page_size=100"
-        while path:
-            page = self.api("GET", path)
+        nxt: str | None = path
+        while nxt:
+            page = self.api("GET", nxt)
             if isinstance(page, dict) and "results" in page:
                 out.extend(page["results"])
-                nxt = page.get("next")
-                path = nxt[len(self.s.api_url):] if nxt else None
+                n = page.get("next")
+                nxt = n[len(self.s.api_url):] if n else None
             else:
                 out.extend(page if isinstance(page, list) else [])
-                path = None
+                nxt = None
         return out
+
+    def list_features(self, env_id: int) -> list[dict[str, Any]]:
+        return self._paginate(
+            f"/projects/{self.s.project_id}/features/?environment={env_id}&page_size=100")
+
+    def list_project_features(self) -> list[dict[str, Any]]:
+        """Project-scoped feature list (no environment state); each row carries id/name/tags."""
+        return self._paginate(f"/projects/{self.s.project_id}/features/?page_size=100")
 
     def get_environment(self, env_key: str) -> EnvInfo:
         d = self.api("GET", f"/environments/{env_key}/")
@@ -207,5 +216,43 @@ class FlagsmithClient:
             body["feature"] = feature
         return self.api("POST", f"/projects/{project_id}/segments/", body=body)
 
-    def create_tag(self, project_id: int, label: str, color: str = "#3d4db6") -> dict[str, Any]:
-        return self.api("POST", f"/projects/{project_id}/tags/", body={"label": label, "color": color, "project": project_id})
+    def create_tag(self, project_id: int, label: str, color: str = "#3d4db6",
+                   description: str | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"label": label, "color": color, "project": project_id}
+        if description is not None:
+            body["description"] = description
+        return self.api("POST", f"/projects/{project_id}/tags/", body=body)
+
+    # -- tag management ----------------------------------------------------
+    def list_tags(self, project_id: int) -> list[dict[str, Any]]:
+        return self._paginate(f"/projects/{project_id}/tags/?page_size=100")
+
+    def update_tag(self, project_id: int, tag_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        # PATCH is partial; Flagsmith keys are label/color/description.
+        return self.api("PATCH", f"/projects/{project_id}/tags/{tag_id}/", body=fields)
+
+    def delete_tag(self, project_id: int, tag_id: int) -> None:
+        self.api("DELETE", f"/projects/{project_id}/tags/{tag_id}/")
+
+    def set_feature_tags(self, project_id: int, feature_id: int, tag_ids: list[int]) -> dict[str, Any]:
+        """Replace a feature's tag set (Flagsmith stores tags as a list of tag ids)."""
+        return self.api("PATCH", f"/projects/{project_id}/features/{feature_id}/",
+                        body={"tags": tag_ids})
+
+    # -- feature lifecycle (create / update / delete the project-level feature) --------
+    def get_feature(self, feature_id: int) -> dict[str, Any]:
+        """The project-level feature definition (name, type, tags, MV options, …)."""
+        return self.api("GET", f"/projects/{self.s.project_id}/features/{feature_id}/")
+
+    def update_feature(self, feature_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        """PATCH the feature definition (partial). Keys: description, is_archived, name, …"""
+        return self.api("PATCH", f"/projects/{self.s.project_id}/features/{feature_id}/", body=fields)
+
+    def delete_feature(self, feature_id: int) -> None:
+        """DELETE a feature from the project — removes it from EVERY environment. Irreversible
+        on the Flagsmith side (history/analytics are lost); callers must snapshot first."""
+        self.api("DELETE", f"/projects/{self.s.project_id}/features/{feature_id}/")
+
+    def list_environments(self) -> list[dict[str, Any]]:
+        """All environments in the project (each carries api_key / id / name)."""
+        return self._paginate(f"/environments/?project={self.s.project_id}&page_size=100")
