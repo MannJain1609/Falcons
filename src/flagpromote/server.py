@@ -7,6 +7,8 @@ Plus tag management (project tags + attaching them to flags):
 Plus flag lifecycle:
   create_flag, update_flag (direct, definition-only), delete_flag (governed plan),
   recreate_flags (restore a deleted flag from its snapshot).
+Plus a direct operational toggle (UNGOVERNED — no approval gate):
+  set_flag (enable/disable one flag in one env; journaled, drift-checked, undo-able).
 Plus read-only insight views (no plan, no governance):
   activity (Flagsmith audit log), list_flags (per-env state, filter by tag),
   user_flags (a real stored OR simulated identity's flags), list_users.
@@ -29,13 +31,14 @@ from mcp.server.mcpserver.exceptions import ToolError as _ToolError
 import re
 
 from flagpromote import (__version__, apply as apply_mod, flags as flags_mod,
-                         insights as insights_mod, render, tags as tags_mod,
-                         undo as undo_mod, verify as verify_mod)
+                         insights as insights_mod, ops as ops_mod, render,
+                         tags as tags_mod, undo as undo_mod, verify as verify_mod)
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.flags import FlagError
 from flagpromote.insights import InsightError
-from flagpromote.planner import PlanError, build_plan
+from flagpromote.ops import OpsError
+from flagpromote.planner import EnvRef, PlanError, build_plan
 from flagpromote.runtime import open_runtime
 from flagpromote.tags import TagError
 
@@ -465,6 +468,39 @@ def recreate_flags(delete_plan_id: str, actor: str) -> str:
         except (FlagsmithError, httpx.HTTPError) as e:
             raise ToolError(f"Flagsmith request failed during recreate: {e}") from e
         return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
+def set_flag(flag: str, enabled: bool, actor: str, env: Optional[str] = None,
+             reason: str = "operational toggle") -> str:
+    """Directly enable or disable ONE flag in one environment (`env` 'source'/'target',
+    default 'target') — an immediate, UNGOVERNED write with no approval gate. Unlike
+    `plan`/`apply`, this deliberately bypasses separation of duties, so `actor` is recorded
+    as the sole author of the change.
+
+    It still keeps the other safety rails: it reads the live state first (a flag already in
+    the requested state is a no-op), refuses if the flag has a pending governed plan into this
+    env, takes the single-writer env lock, re-reads under the lock and refuses to clobber a
+    concurrent change, and flips ONLY `enabled` (value, variants and segment overrides are left
+    untouched). The change is journaled to the ledger as an APPLIED plan of kind 'toggle' with a
+    pre-toggle snapshot, so it appears in `ledger` and can be reverted with `undo`. Use it for
+    fast operational on/off such as a kill switch. `flag` is the flag name or numeric id."""
+    with open_runtime() as rt:
+        env_key, env_id, scope = _resolve_env(rt, env)
+        try:
+            res = ops_mod.set_flag_enabled(
+                rt.client, rt.store, flag=flag, enabled=enabled,
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+        except OpsError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during toggle: {e}") from e
+        return render.compact_json({
+            "flag": res.flag, "feature_id": res.feature_id, "environment": res.environment,
+            "enabled_before": res.enabled_before, "enabled_after": res.enabled_after,
+            "changed": res.changed, "plan_id": res.plan_id,
+            "governance_tags": res.governance_tags, "message": res.message,
+            "target_environment": rt.settings.environment_banner()})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
