@@ -151,4 +151,4 @@ Credentials live only in a git-ignored `.env` (see `.env.example` for the shape)
 
 ## Team
 
-Falcons — Siddhesh (lead), Mann, Vedang.
+Falcons —Mann, Siddhesh, Vedang.
