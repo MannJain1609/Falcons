@@ -5,7 +5,7 @@
 Build **Flag Promote** for Toggle Wars Track 02: governed environment promotion for Flagsmith — plan (Terraform-style diff incl. segment overrides and MV weights) → approval by a second named person (out-of-band, hash-bound, no agent approve tool) → per-flag-atomic apply → verify via transient identities → full-snapshot undo. Plus tag-based batch and a standalone env diff. MCP front door + CLI for every verb.
 
 - Master analysis: `research/phase1/JOB2-ANALYSIS.md` (problem evidence #7072/#1472/#5231/#6303/#542, differentiation ledger, 21 flows, verified technical foundations, risks, demo, build plan).
-- Architecture simplified: no scheduler/worker in core (no expiry). Pieces: MCP server + CLI, SQLite, Flagsmith API client.
+- Architecture: MCP server + CLI, SQLite, Flagsmith API client. *(28 Nov, PR #2: scheduled apply added — `not_before` on plans, `fp run-due` one-shot worker for cron/launchd; apply still approval-gated and drift-voided.)*
 - Scope is promotion only. An earlier grant-based scope was removed from the repo on user instruction (git history only) — do not implement grants, expiry or scheduled overrides.
 - Tripwire each morning: #542, #7072, new Flagsmith PRs touching copy/promote (S-E recon file has the latest picture).
 - Deadline: submissions close Sat 29 Nov, 20:00 IST. Public repo + README + demo video required.
