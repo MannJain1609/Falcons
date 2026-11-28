@@ -51,6 +51,8 @@ def test_mcp_inspector_strict_tools_list_schemas_and_annotations():
         "apply", "withdraw", "undo", "verify", "ledger",
         # tag management
         "tags", "create_tag", "update_tag", "delete_tag", "tag_flag", "untag_flag",
+        # flag lifecycle
+        "create_flag", "update_flag", "delete_flag", "recreate_flags",
     }
     assert set(by_name) == expected_tools
     assert not any("approve" in n or "reject" in n for n in by_name)
@@ -67,9 +69,11 @@ def test_mcp_inspector_strict_tools_list_schemas_and_annotations():
         assert ann.get("readOnlyHint") is False, name
         assert ann.get("destructiveHint") is True, name
 
-    # Non-destructive mutating tools
+    # Non-destructive mutating tools (delete_flag only *proposes* a plan; the actual
+    # project-wide delete happens through `apply`, which is the destructive tool)
     for name in ("plan", "withdraw", "undo", "verify",
-                 "create_tag", "update_tag", "tag_flag", "untag_flag"):
+                 "create_tag", "update_tag", "tag_flag", "untag_flag",
+                 "create_flag", "update_flag", "delete_flag", "recreate_flags"):
         ann = by_name[name].get("annotations") or {}
         assert ann.get("readOnlyHint") is False, name
         assert ann.get("destructiveHint") is False, name

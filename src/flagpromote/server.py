@@ -4,6 +4,9 @@ Exposes the read + propose + apply + verify + audit surface over the shared core
   health, diff, plan, plan_status, apply, verify, ledger.
 Plus tag management (project tags + attaching them to flags):
   tags, create_tag, update_tag, delete_tag, tag_flag, untag_flag.
+Plus flag lifecycle:
+  create_flag, update_flag (direct, definition-only), delete_flag (governed plan),
+  recreate_flags (restore a deleted flag from its snapshot).
 
 There is deliberately NO `approve` tool (flow 5 / NIST AC-5 separation of duties):
 approval is a human action taken out-of-band through the CLI by a named, allowlisted
@@ -21,9 +24,11 @@ from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError as _ToolError
 import re
 
-from flagpromote import __version__, apply as apply_mod, render, tags as tags_mod, undo as undo_mod, verify as verify_mod
+from flagpromote import (__version__, apply as apply_mod, flags as flags_mod, render,
+                         tags as tags_mod, undo as undo_mod, verify as verify_mod)
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
+from flagpromote.flags import FlagError
 from flagpromote.planner import PlanError, build_plan
 from flagpromote.runtime import open_runtime
 from flagpromote.tags import TagError
@@ -339,6 +344,86 @@ def untag_flag(flag: str, tags: list[str]) -> str:
             raise ToolError(str(e)) from e
         except (FlagsmithError, httpx.HTTPError) as e:
             raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def create_flag(name: str, feature_type: str = "STANDARD", description: Optional[str] = None,
+                initial_value: Optional[Any] = None, tags: Optional[list[str]] = None,
+                mv_options: Optional[list[dict]] = None, is_archived: bool = False) -> str:
+    """Create a new project feature (flag). `name` must be unique. `feature_type` is STANDARD
+    or MULTIVARIATE (the latter needs `mv_options`). `tags` are existing tag labels/ids.
+    Every environment starts the flag disabled — this does NOT set per-environment values;
+    change what an environment serves through a promotion `plan`."""
+    with open_runtime() as rt:
+        try:
+            created = flags_mod.create_flag(
+                rt.client, name=name, feature_type=feature_type, description=description,
+                initial_value=initial_value, tags=list(tags) if tags else None,
+                mv_options=mv_options, is_archived=is_archived)
+        except (FlagError, TagError) as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"created": True, "flag": created})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def update_flag(flag: str, description: Optional[str] = None, is_archived: Optional[bool] = None,
+                new_name: Optional[str] = None) -> str:
+    """Update a flag's *definition* metadata: `description`, `is_archived`, and/or `new_name`
+    (identify the flag by name or numeric id). Renaming changes the key SDKs evaluate and is
+    returned as a warning. Per-environment enabled/value are intentionally not editable here —
+    promote those through a governed plan."""
+    with open_runtime() as rt:
+        try:
+            updated = flags_mod.update_flag(rt.client, flag, description=description,
+                                            is_archived=is_archived, new_name=new_name)
+        except (FlagError, TagError) as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"updated": True, "flag": updated})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def delete_flag(requester: str, reason: str, feature: list[str]) -> str:
+    """Propose a GOVERNED deletion of one or more flags. Creates an approvable plan; it deletes
+    nothing until an allowlisted person who is not `requester` approves it out-of-band and the
+    `apply` tool runs it. A flag is refused if it is enabled in production, has segment overrides
+    in any environment, or carries a governance tag. A restore snapshot is saved so an applied
+    deletion can be reversed with `recreate_flags`. Deletion is project-wide and loses history."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.build_delete_plan(
+                rt.client, rt.store, feature_names=list(feature), requester=requester,
+                reason=reason, prod_env=rt.target, batch_cap=rt.settings.batch_cap,
+                ttl_hours=rt.settings.plan_ttl_hours)
+        except FlagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        out = {"delete_plan_id": res.plan_id, "deletable": res.deletable,
+               "blocked": res.refusals, "message": res.message,
+               "production_env": rt.settings.environment_banner()}
+        if res.plan_id:
+            out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is not "
+                                f"{requester!r}; then `apply` the plan. This agent cannot approve.")
+        return render.compact_json(out)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def recreate_flags(delete_plan_id: str, actor: str) -> str:
+    """Undo an APPLIED delete plan by rebuilding its flags from the restore snapshot (feature
+    definition + each environment's state). Recreated flags get NEW ids; pre-deletion history
+    and analytics are not restored. Flips the delete plan to UNDONE."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, actor)
+        except FlagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during recreate: {e}") from e
         return render.compact_json(res)
 
 

@@ -238,3 +238,21 @@ class FlagsmithClient:
         """Replace a feature's tag set (Flagsmith stores tags as a list of tag ids)."""
         return self.api("PATCH", f"/projects/{project_id}/features/{feature_id}/",
                         body={"tags": tag_ids})
+
+    # -- feature lifecycle (create / update / delete the project-level feature) --------
+    def get_feature(self, feature_id: int) -> dict[str, Any]:
+        """The project-level feature definition (name, type, tags, MV options, …)."""
+        return self.api("GET", f"/projects/{self.s.project_id}/features/{feature_id}/")
+
+    def update_feature(self, feature_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        """PATCH the feature definition (partial). Keys: description, is_archived, name, …"""
+        return self.api("PATCH", f"/projects/{self.s.project_id}/features/{feature_id}/", body=fields)
+
+    def delete_feature(self, feature_id: int) -> None:
+        """DELETE a feature from the project — removes it from EVERY environment. Irreversible
+        on the Flagsmith side (history/analytics are lost); callers must snapshot first."""
+        self.api("DELETE", f"/projects/{self.s.project_id}/features/{feature_id}/")
+
+    def list_environments(self) -> list[dict[str, Any]]:
+        """All environments in the project (each carries api_key / id / name)."""
+        return self._paginate(f"/environments/?project={self.s.project_id}&page_size=100")

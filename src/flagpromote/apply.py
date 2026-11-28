@@ -24,6 +24,7 @@ from .hashing import flag_fingerprint, plan_hash
 from .models import FlagConfig, PlanState, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import can, next_state
 from .store import Store
+from .tags import GOVERNANCE_TAGS
 
 
 class ApplyError(RuntimeError):
@@ -213,6 +214,118 @@ def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
                 store.add_journal(parent["id"], "UNDONE", detail=f"restored by undo plan {plan_id}")
 
 
+def _apply_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dict,
+                  cur: PlanState, items: list[dict], snapshots: dict[int, dict],
+                  actor: str) -> ApplyResult:
+    """Execute an approved delete plan. The production reference env is the plan's source/target
+    (same env). While still APPROVED we re-check each flag's guards live — unchanged since plan,
+    still disabled in prod, still no segment overrides, still no governance tag — and VOID the
+    whole plan on any violation (nothing deleted). Then we DELETE each feature project-wide."""
+    ref_key = plan["source_env_key"]
+    target_env_id = plan["target_env_id"]
+    gov = set(GOVERNANCE_TAGS)
+    labels = {t["id"]: t.get("label", "") for t in client.list_tags(client.s.project_id)}
+
+    voids: list[str] = []
+    for it in items:
+        fid, name = it["feature_id"], it["feature_name"]
+        try:
+            live = client.get_flag_raw(ref_key, fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            voids.append(f"{name}: unreadable before delete ({e})")
+            continue
+        snap = snapshots.get(fid)
+        if snap is not None and flag_fingerprint(_cfg(fid, name, live)) != flag_fingerprint(_cfg(fid, name, snap)):
+            voids.append(f"{name}: changed since the plan was approved")
+            continue
+        if (live.get("environment_default") or {}).get("enabled"):
+            voids.append(f"{name}: now enabled in production")
+            continue
+        if live.get("segment_overrides"):
+            voids.append(f"{name}: now has segment overrides")
+            continue
+        try:
+            feat = client.get_feature(fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            voids.append(f"{name}: feature definition unreadable ({e})")
+            continue
+        hit = sorted({labels.get(t) for t in (feat.get("tags") or [])} & gov)
+        if hit:
+            voids.append(f"{name}: now carries governance tag {hit}")
+
+    if voids:
+        store.set_state(plan_id, next_state(cur, "void").value)
+        msg = "; ".join(voids)
+        store.add_journal(plan_id, "VOIDED", detail=msg)
+        return ApplyResult(plan_id=plan_id, state=PlanState.VOIDED.value,
+                           message=f"aborted — delete guard re-check failed ({msg}); re-plan to proceed")
+
+    store.set_state(plan_id, next_state(cur, "start_apply").value)
+    store.add_journal(plan_id, "APPLY_START", detail=f"delete by {actor}; {len(items)} flag(s)")
+    deleted: list[str] = []
+    for it in items:
+        fid, name = it["feature_id"], it["feature_name"]
+        store.heartbeat_lock(target_env_id, plan_id)
+        try:
+            client.delete_feature(fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            store.add_journal(plan_id, "FLAG_FAILED", feature_id=fid, detail=f"{name}: {e}")
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=deleted,
+                               failed=name,
+                               message=f"halted deleting {name}: {e}; {len(deleted)} already deleted")
+        store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+        deleted.append(name)
+        store.heartbeat_lock(target_env_id, plan_id)
+
+    store.set_state(plan_id, next_state(PlanState.APPLYING, "applied").value)
+    store.add_journal(plan_id, "APPLY_DONE", detail=f"deleted {len(deleted)} flag(s)")
+    return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=deleted,
+                       message=(f"deleted {len(deleted)} flag(s) from all environments; recreate from "
+                                "the restore snapshot with `recreate_flags` on this plan"))
+
+
+def _resume_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dict,
+                   items: list[dict], actor: str) -> ApplyResult:
+    """Recover a delete plan crashed mid-apply: re-delete any feature not yet journalled.
+    A feature that is already gone (404) counts as deleted — the DELETE is idempotent."""
+    target_env_id = plan["target_env_id"]
+    done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
+    deleted = [it["feature_name"] for it in items if it["feature_id"] in done]
+    store.add_journal(plan_id, "RESUME",
+                      detail=f"by {actor}; recovered {len(deleted)}, {len(items) - len(deleted)} to delete")
+    for it in items:
+        fid, name = it["feature_id"], it["feature_name"]
+        if fid in done:
+            continue
+        store.heartbeat_lock(target_env_id, plan_id)
+        try:
+            client.get_feature(fid)
+        except FlagsmithError as e:
+            if e.status == 404:   # already deleted before the crash
+                store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+                deleted.append(name)
+                continue
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=deleted,
+                               failed=name, message=f"resume halted: {name} unreadable ({e})")
+        except httpx.HTTPError as e:
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=deleted,
+                               failed=name, message=f"resume halted: {name} unreadable ({e})")
+        try:
+            client.delete_feature(fid)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            store.set_state(plan_id, next_state(PlanState.APPLYING, "failed").value)
+            return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=deleted,
+                               failed=name, message=f"resume halted deleting {name}: {e}")
+        store.add_journal(plan_id, "FLAG_APPLIED", feature_id=fid, detail=name)
+        deleted.append(name)
+    store.set_state(plan_id, next_state(PlanState.APPLYING, "applied").value)
+    store.add_journal(plan_id, "APPLY_DONE", detail=f"resumed; deleted {len(deleted)} flag(s)")
+    return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=deleted)
+
+
 def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
     plan = store.get_plan(plan_id)
     if plan is None:
@@ -266,6 +379,11 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         _verify_approved_integrity(
             client, store, plan_id, plan, cur, items, snapshots, seg_cache, is_undo=is_undo
         )
+
+        # delete plans do not write config; they DELETE the project-level feature. Route them
+        # to a dedicated writer that re-checks the delete guards live (flow 8) then deletes.
+        if plan["kind"] == "delete":
+            return _apply_delete(client, store, plan_id, plan, cur, items, snapshots, actor)
 
         # --- flows 8 / 25: re-read both sides live and classify each flag ---
         # Compare against the state approved (source side = desired; target side =
@@ -398,6 +516,8 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
             client, store, plan_id, plan, cur, items, snapshots, seg_cache,
             is_undo=is_undo, void_on_fail=False,
         )
+        if plan["kind"] == "delete":
+            return _resume_delete(client, store, plan_id, plan, items, actor)
         done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
 
         applied: list[str] = []
