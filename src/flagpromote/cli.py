@@ -21,12 +21,14 @@ from flagpromote import __version__
 from flagpromote import apply as apply_mod
 from flagpromote import flags as flags_mod
 from flagpromote import insights as insights_mod
+from flagpromote import ops as ops_mod
 from flagpromote import render, scheduler as scheduler_mod, tags as tags_mod, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.flags import FlagError
 from flagpromote.insights import InsightError
-from flagpromote.planner import PlanError, build_plan
+from flagpromote.ops import OpsError
+from flagpromote.planner import EnvRef, PlanError, build_plan
 from flagpromote.runtime import open_runtime as _open_runtime
 from flagpromote.tags import TagError
 
@@ -254,6 +256,50 @@ def apply(
             if res.message:
                 typer.echo(f"  {res.message}")
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
+
+
+@app.command("set-flag", epilog="Example: fp set-flag checkout --on --as mann   (or --off; --env source)")
+def set_flag(
+    flag: str = typer.Argument(..., help="flag name or numeric id"),
+    enabled: bool = typer.Option(..., "--on/--off", help="enable (--on) or disable (--off) the flag"),
+    actor: str = typer.Option(..., "--as", help="actor performing the toggle (recorded as author)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    reason: str = typer.Option("operational toggle", "--reason", help="why (recorded in the ledger)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Directly enable/disable ONE flag in one environment — an immediate, UNGOVERNED write with
+    no approval gate (bypasses separation of duties; `--as` is recorded as sole author). Still
+    journaled to the ledger, drift-checked, and reversible with `fp undo`. No-op if the flag is
+    already in the requested state. Use for fast operational on/off such as a kill switch."""
+    with open_runtime() as rt:
+        env_key, env_id, scope = _resolve_env_cli(rt, env)
+        try:
+            res = ops_mod.set_flag_enabled(
+                rt.client, rt.store, flag=flag, enabled=enabled,
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+        except OpsError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during toggle: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps({
+                "flag": res.flag, "feature_id": res.feature_id, "environment": res.environment,
+                "enabled_before": res.enabled_before, "enabled_after": res.enabled_after,
+                "changed": res.changed, "plan_id": res.plan_id,
+                "governance_tags": res.governance_tags, "message": res.message,
+                "target_environment": rt.settings.environment_banner(),
+            }, indent=2, default=str))
+        else:
+            mark = "●" if res.enabled_after else "○"
+            state = "enabled" if res.enabled_after else "disabled"
+            if res.changed:
+                typer.echo(f"{mark} {res.flag} {state} in {res.environment}  (plan {res.plan_id})")
+                typer.echo(f"  undo with: fp undo {res.plan_id} --as <name>")
+            else:
+                typer.echo(f"{mark} {res.flag} already {state} in {res.environment}; no change")
+            if res.governance_tags:
+                typer.echo(f"  note: carries governance tag(s) {res.governance_tags}", err=True)
+        raise typer.Exit(0)
 
 
 def _print_due_outcomes(outcomes) -> int:
