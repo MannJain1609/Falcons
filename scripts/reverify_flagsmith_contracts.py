@@ -396,6 +396,19 @@ def verify_live_against_fixture(s: Settings, fixture_path: Path = DEFAULT_FIXTUR
     return issues
 
 
+def _schemathesis_launcher() -> list[str] | None:
+    """Resolve how to launch schemathesis. `uvx` is the happy path, but on machines
+    where only the `uv` binary is installed (no `uvx` shim on PATH) fall back to
+    `uv tool run`. Returns None if neither is available, so callers can skip cleanly."""
+    import shutil
+    if shutil.which("uvx"):
+        return ["uvx", "schemathesis", "run"]
+    uv = shutil.which("uv")
+    if uv:
+        return [uv, "tool", "run", "schemathesis", "run"]
+    return None
+
+
 def run_scoped_schemathesis(s: Settings, *, max_examples: int = 10, seed: int = 42) -> tuple[int, str]:
     """Run schemathesis (--checks not_a_server_error) scoped strictly to client-called endpoints
     on a disposable Flagsmith environment + feature, leaving Source/Target/demo untouched."""
@@ -479,10 +492,13 @@ def run_scoped_schemathesis(s: Settings, *, max_examples: int = 10, seed: int = 
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
             json.dump(filtered, tf)
             spec_path = tf.name
+        launcher = _schemathesis_launcher()
+        if launcher is None:
+            return 0, "SKIPPED: neither `uvx` nor `uv` is on PATH to launch schemathesis"
         try:
             res = subprocess.run(
                 [
-                    "uvx", "schemathesis", "run", spec_path,
+                    *launcher, spec_path,
                     "--url", root_url,
                     "--checks", "not_a_server_error",
                     "--phases", "examples,coverage,fuzzing",
