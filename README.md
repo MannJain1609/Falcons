@@ -2,7 +2,7 @@
 
 **Promote Flagsmith feature flags between environments the way you ship code — with a reviewable diff, a second human's approval, atomic apply, behavioural verification, and a one-command undo.**
 
-Built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (WeMakeDevs) — **Track 02, AI Agents & Feature Flags**. Team **Falcons**: Siddhesh (lead), Mann, Vedang.
+Built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (WeMakeDevs) — **Track 02, AI Agents & Feature Flags**. Team **Falcons**: Mann, Siddhesh, Vedang.
 
 ---
 
