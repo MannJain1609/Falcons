@@ -93,6 +93,14 @@ uv run fp apply  <plan_id> --as siddhesh
 uv run fp verify <plan_id>
 uv run fp undo   <plan_id> --as mann           # builds a restore plan to approve
 uv run fp ledger --actor siddhesh
+
+# Scheduled apply: approve now, let it go live later (unattended)
+uv run fp plan   -r mann --reason "india banner" -f demo_banner-copy \
+                 --not-before 2026-11-29T09:00+05:30
+uv run fp approve <plan_id> --as siddhesh      # reviewed up front, by a human
+uv run fp scheduler --as scheduler --interval 60   # demo: foreground loop that fires it at 09:00 IST
+#   or, for production, a cron/launchd line calling the idempotent one-shot worker:
+#   */1 * * * *  cd /path/to/repo && uv run fp run-due --as scheduler
 ```
 
 Environments: `setup_admin.py` creates **`Source`** (plays staging) and **`Target`** (plays production); the demo seed and every command use those two. "Staging -> production" elsewhere in these docs means Source -> Target.
@@ -104,9 +112,18 @@ As an MCP server (e.g. in Claude Code) — see `.mcp.json`:
     "command": "uv", "args": ["run", "python", "-m", "flagpromote.server"] } } }
 ```
 
-**MCP tools** (all return compact JSON): `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan) and `undo` (proposes a restore plan and returns its diff; needs its own approval), each with read-only/destructive annotations. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. There is deliberately no approve or reject tool.
+**MCP tools** (all return compact JSON): `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan) and `undo` (proposes a restore plan and returns its diff; needs its own approval), each with read-only/destructive annotations. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. `plan` also accepts `not_before` (ISO-8601) to schedule the apply; it still needs human approval and fires via the `fp run-due`/`fp scheduler` CLI (there is deliberately no agent trigger). There is deliberately no approve or reject tool.
 
 **CLI exit codes** (Terraform convention, flows 3/38): **0** no changes, **2** changes found, **1** error. `reject` is a reviewer action (reason required); the requester/an editor must use `withdraw`.
+
+### Scheduled apply (time-based go-live)
+
+A plan can carry `--not-before <ISO-8601>` (the MCP `plan` tool takes a `not_before` string). The plan is still **approved up front by a human**; only the *write* is deferred. A manual `fp apply` before the scheduled time is refused, and the plan fires automatically once due:
+
+- `fp run-due --as <actor>` — idempotent one-shot: applies every approved plan whose `not_before` has passed, then exits. Drive it from **cron/launchd** for a schedule that survives logout and reboot.
+- `fp scheduler --as <actor> --interval <sec>` — a foreground polling loop over the same worker (convenient for a live demo; `--once` runs a single pass).
+
+Because `apply` re-hashes **both** source and target at fire time (flow 8), a plan that was approved earlier but whose source/target **drifted** before the scheduled moment is **VOIDED, not shipped** — the property that makes "approve now, apply later" safe. Scheduling adds no agent trigger: an agent may *propose* a scheduled plan, but a human must still approve it before it can fire. Region-specific config (e.g. an India vs US banner) is modelled with Flagsmith **segments**/overrides, which Flag Promote already diffs and promotes; `--not-before` layers the per-region go-live time on top.
 
 ## Tests
 
@@ -125,6 +142,7 @@ Credentials live only in a git-ignored `.env` (see `.env.example` for the shape)
 ## Known limitations
 
 - **Identities are seeded names, not authentication.** Requester/approver names (`siddhesh`, `mann`, `vedang`) are an allowlist for the hackathon; there is no cryptographic auth, and MCP `requester`/`actor` are caller-supplied strings. The server still enforces requester != approver and editor != approver, and exposes no approve tool to agents.
+- **Approval is single-node: the approver needs access to the same ledger.** The separation-of-duties *model* is real and enforced (requester != approver, allowlist membership, approval bound to the plan's content hash, no agent approve tool), but the approval is recorded in a **local SQLite ledger** (`flagpromote.db`, owner-only `0600`, path overridable via `FLAGPROMOTE_DB_PATH`). So a second approver must reach that same database — same host, or a shared filesystem/volume. Making approvers act from their own machines is a deployment change, not a redesign: point `FLAGPROMOTE_DB_PATH` at a shared volume, put the shared core behind a thin auth service (so `--as` becomes a verified identity), or defer cross-user sign-off to Flagsmith's own Change Requests (which this tool already refuses to bypass, flow 13).
 - **"Target newer" warning is informational and over-eager.** The `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to creation order and the note can fire on every changing flag. It is shown once per plan with a per-flag list, never blocks, and drift safety comes from the both-sides content hash (flow 8), not this timestamp.
 - Built and verified against **local OSS Flagsmith 2.295.2**; the org-admin token on OSS cannot create projects, so live tests seed throwaway namespaced features in the existing project.
 - Undo restores the **pre-apply snapshot** (including any drift value present at plan time), not an earlier original; it cannot recall audit-log rows, already-fired webhooks, or evaluations already served.

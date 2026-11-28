@@ -1,5 +1,5 @@
-"""T5: Operational drills — lock heartbeat & ownership, bounded live soak (lsof FDs,
-TCP sockets, DB/WAL growth), mid-lifecycle WAL backup/restore, real stdio MCP
+"""T5: Operational drills — lock heartbeat & ownership, in-suite live soak smoke (lsof FDs,
+TCP sockets, DB/WAL growth; the real multi-hour soak is scripts/soak_live.py), mid-lifecycle WAL backup/restore, real stdio MCP
 server restarts across pending/mid-TTL plans, and NTP clock-skew TTL sanity.
 """
 from __future__ import annotations
@@ -110,7 +110,7 @@ def test_env_override_and_db_path_respected_by_settings(tmp_path, monkeypatch):
 
 
 def test_operational_soak_cycles_fd_socket_and_db_growth(world, tmp_path):
-    """Bounded live soak: 15 full promote->approve->apply->verify->undo->approve->apply->verify
+    """In-suite soak smoke (~25 s; the real 2h+ soak lives in scripts/soak_live.py): 15 full promote->approve->apply->verify->undo->approve->apply->verify
     cycles (30 Flagsmith mutations+verifies across 3 flags each), tracking open FDs,
     TCP sockets to Flagsmith, DB/WAL sizes, cycle latency, and SQLite integrity."""
     db_file = tmp_path / "soak.db"

@@ -81,7 +81,7 @@ The lead has pre-answered every judgment call the product and tech docs would ha
 1. **Name: Flag Promote.** README title, demo, submission. CLI command `flagpromote` (alias `fp`).
 2. **Plan clash (flow 28): BLOCK.** One pending plan per flag+target; the second requester gets a link to the first; the first author may withdraw. No void-each-other logic.
 3. **Approver allowlist: siddhesh, mann, vedang** — all three, any may approve a plan they didn't request or edit; server enforces requester/editor ≠ approver.
-4. **Spare time goes to hardening flows (24, 26–35)** — locks, crash-resume, abort, secret masking. Slack approval and scheduled apply are NOT built this session.
+4. **Spare time goes to hardening flows (24, 26–35)** — locks, crash-resume, abort, secret masking. Slack approval and scheduled apply are NOT built this session. *(Amended 28 Nov: scheduled apply has since shipped via PR #2 — plans take `not_before`; approval still precedes; `fp run-due` is the idempotent cron/launchd worker, `fp scheduler` the demo loop. Slack remains unbuilt.)*
 5. Defaults set by the research session: batch cap 50 flags; plan TTL 24 h; prune requires typed confirm (flow 22); per-environment allowlist scoping supported but all three approvers valid everywhere for the demo; SQLite DB at `./flagpromote.db`, secrets in git-ignored `.env`.
 
 ## Kickoff prompt for the executing session

@@ -1,0 +1,153 @@
+{
+  "started_utc": "2026-11-27T15:57:29+00:00",
+  "ended_utc": "2026-11-27T18:22:57+00:00",
+  "elapsed_seconds": 7562.2,
+  "elapsed_hours": 2.101,
+  "full_cycles": 846,
+  "flagsmith_lifecycles": 5076,
+  "failures": 0,
+  "heartbeat_probes": 11,
+  "heartbeat_results": [
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 75,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    },
+    {
+      "held_seconds": 75.6,
+      "max_lock_age": 24.9,
+      "samples": 76,
+      "stale_threshold": 60,
+      "ok": true
+    }
+  ],
+  "cycle_latency_s": {
+    "p50": 1.467,
+    "p95": 3.095,
+    "max": 79.616
+  },
+  "samples": 26,
+  "fds": {
+    "base": 6,
+    "end": 6,
+    "min": 6,
+    "max": 6
+  },
+  "tcp_to_flagsmith": {
+    "base": 1,
+    "end": 1,
+    "min": 1,
+    "max": 1
+  },
+  "rss_kb": {
+    "base": 36316,
+    "end": 59640,
+    "min": 41864,
+    "max": 60140
+  },
+  "db_bytes": {
+    "base": {
+      "db": 53248,
+      "wal": 0,
+      "shm": 0
+    },
+    "end_before_checkpoint": {
+      "db": 4472832,
+      "wal": 0,
+      "shm": 0
+    },
+    "end_after_checkpoint": {
+      "db": 4472832,
+      "wal": 0,
+      "shm": 0
+    }
+  },
+  "docker_base": {
+    "flagsmith_api": "738.2MiB",
+    "flagsmith_task_processor": "247.7MiB",
+    "flagsmith_postgres": "175MiB",
+    "pg_connections": 29
+  },
+  "docker_end": {
+    "flagsmith_api": "741MiB",
+    "flagsmith_task_processor": "250.4MiB",
+    "flagsmith_postgres": "212.1MiB",
+    "pg_connections": 45
+  },
+  "sqlite": {
+    "integrity_check": "ok",
+    "plans": 1714,
+    "locks_left": 0,
+    "plan_states": {
+      "APPLIED": 857,
+      "UNDONE": 11,
+      "VERIFIED": 846
+    }
+  },
+  "exit_code": 0
+}
