@@ -7,7 +7,7 @@ running app instances (:3001 staging / Source key, :3002 prod / Target key) usin
 Playwright, plus stdlib HTTP sampling for multivariate distribution. Pass/fail is printed
 per check; the process exit code is 0 only if every check in the selected scenario passed.
 
-    uv run python research/oss-app/scenarios/run_scenarios.py <1..8|all>
+    uv run python docs/oss-app/scenarios/run_scenarios.py <1..8|all>
 
 Actors (seeded approver allowlist): requester=mann, approver/applier=siddhesh,
 undo-requester=vedang — approver always differs from requester (separation of duties).
@@ -20,7 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))                 # scenarios/ (harness)
-sys.path.insert(0, str(HERE.parents[1]))             # research/oss-app/ (seed_app_flags)
+sys.path.insert(0, str(HERE.parents[1]))             # docs/oss-app/ (seed_app_flags)
 
 import harness as h                                   # noqa: E402
 import seed_app_flags                                 # noqa: E402

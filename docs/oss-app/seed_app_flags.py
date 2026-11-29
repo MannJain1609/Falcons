@@ -5,7 +5,7 @@ an "old" state in Target (prod), so promotion has something real to move. Idempo
 re-running deletes the existing `app_`-prefixed features and the `app_premium` segment
 first. Run from the Falcons repo with the project venv:
 
-    uv run python research/oss-app/seed_app_flags.py
+    uv run python docs/oss-app/seed_app_flags.py
 
 Flag -> UI mapping (see app/promo/routes.py in the microblog):
   app_editor-v2    bool+string   editor banner + copy          (basic promote, flow 1)

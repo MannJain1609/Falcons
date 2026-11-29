@@ -6,9 +6,9 @@ run as two instances (staging/Source and prod/Target), driven end-to-end through
 Promote and asserted with Playwright.
 
 Nothing from the app is vendored into this repo. The only committed artifacts are in
-`research/oss-app/`: this doc, `instrumentation.patch`, `seed_app_flags.py`,
+`docs/oss-app/`: this doc, `instrumentation.patch`, `seed_app_flags.py`,
 `requirements-microblog.txt`, `scenarios/`, `screenshots/`, and the report at
-`research/oss-app-report.md`.
+`docs/oss-app/REPORT.md`.
 
 ## 1. Prerequisites
 
@@ -25,12 +25,12 @@ Nothing from the app is vendored into this repo. The only committed artifacts ar
 git clone https://github.com/miguelgrinberg/microblog ~/oss-microblog
 cd ~/oss-microblog
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r /path/to/falcons/research/oss-app/requirements-microblog.txt
+pip install -r /path/to/falcons/docs/oss-app/requirements-microblog.txt
 # (requirements-microblog.txt = microblog's reqs with multidict unpinned for py3.12,
 #  plus the `flagsmith` SDK)
 
 # apply the instrumentation (adds a public, flag-driven /promo page)
-git apply /path/to/falcons/research/oss-app/instrumentation.patch
+git apply /path/to/falcons/docs/oss-app/instrumentation.patch
 flask db upgrade            # microblog's normal first-run step
 ```
 
@@ -48,7 +48,7 @@ The `app_api-token` flag is read server-side and **never** rendered — the page
 From the Falcons repo (Source=new, Target=old so promotion has something to move):
 
 ```bash
-uv run python research/oss-app/seed_app_flags.py
+uv run python docs/oss-app/seed_app_flags.py
 ```
 
 | flag | type | Source (new) | Target (old) | exercises |
@@ -90,12 +90,12 @@ Target state.
 From the Falcons repo venv (Playwright chromium installed via `uv run playwright install`):
 
 ```bash
-uv run python research/oss-app/scenarios/run_scenarios.py all   # or: 1  /  2,3,4
+uv run python docs/oss-app/scenarios/run_scenarios.py all   # or: 1  /  2,3,4
 ```
 
 Each scenario prints per-check PASS/FAIL and the process exits non-zero if any check
-failed. Screenshots land in `research/oss-app/screenshots/`. Scenario 8 (scheduled apply)
+failed. Screenshots land in `docs/oss-app/screenshots/`. Scenario 8 (scheduled apply)
 sleeps ~75 s waiting for a `--not-before` time to pass, then fires `fp run-due`; run it on
 its own if you don't want to wait inside an `all` run.
 
-See `research/oss-app-report.md` for results and findings.
+See `docs/oss-app/REPORT.md` for results and findings.

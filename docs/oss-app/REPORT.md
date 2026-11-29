@@ -4,9 +4,9 @@ Flag Promote exercised end-to-end against a **real** open-source web app
 (Miguel Grinberg's *microblog*, Flask/Jinja, MIT), instrumented with the Flagsmith
 server-side SDK and run as two live instances — `:3001` (staging / Source key) and
 `:3002` (prod / Target key). Every pass/fail below comes from a committed script
-(`research/oss-app/scenarios/run_scenarios.py` + `harness.py`) that drives the real `fp`
+(`docs/oss-app/scenarios/run_scenarios.py` + `harness.py`) that drives the real `fp`
 CLI and asserts the rendered HTML with Playwright. Setup is in
-`research/oss-app/setup.md`; this is **Phase 1** (fully agentic — agent-performed
+`docs/oss-app/setup.md`; this is **Phase 1** (fully agentic — agent-performed
 approvals, with approver ≠ requester). Phase 2 (human validation) is the checklist at the
 end and has **not** been performed.
 
