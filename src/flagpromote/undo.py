@@ -18,13 +18,14 @@ from .diff import diff_flag
 from .hashing import plan_hash
 from .models import FlagConfig, PlanState
 from .planner import PlanError, PlanResult
+from .identity import Identity
 from .store import Store
 
 _UNDOABLE = {PlanState.APPLIED, PlanState.FAILED, PlanState.VERIFIED, PlanState.CONTRADICTED}
 
 
 def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str, *,
-                    requester: str, reason: str, ttl_hours: int = 24) -> PlanResult:
+                    requester: Identity, reason: str, ttl_hours: int = 24) -> PlanResult:
     orig = store.get_plan(applied_plan_id)
     if orig is None:
         raise PlanError(f"plan {applied_plan_id} not found; run `fp ledger` to list recent plan IDs")

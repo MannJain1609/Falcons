@@ -2,6 +2,10 @@
 ledger. The CLI is where humans make out-of-band decisions — note there is an `approve`
 verb here but NO approve tool on the MCP server (separation of duties, flow 5).
 
+Identity is the caller's own Flagsmith account (`fp login` / FP_USER_TOKEN), resolved via
+`/auth/users/me/` on every command. There is no `--as` or `--requester`: passing either is
+an error pointing at `fp login`.
+
 Exit codes (CI convention, flows 3/38): 0 = no differences / success, 2 = differences
 found (diff/plan), 1 = error.
 """
@@ -12,19 +16,23 @@ import os
 import sys
 import time as _time
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 import typer
 
 from flagpromote import __version__
+from flagpromote import authz
+from flagpromote import identity as identity_mod
 from flagpromote import apply as apply_mod
 from flagpromote import flags as flags_mod
 from flagpromote import insights as insights_mod
 from flagpromote import ops as ops_mod
 from flagpromote import render, scheduler as scheduler_mod, tags as tags_mod, undo as undo_mod, verify as verify_mod
-from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
-from flagpromote.client import FlagsmithError
+from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
+from flagpromote.client import FlagsmithClient, FlagsmithError
+from flagpromote.config import Settings
+from flagpromote.identity import IdentityError
 from flagpromote.flags import FlagError
 from flagpromote.insights import InsightError
 from flagpromote.ops import OpsError
@@ -44,14 +52,45 @@ def open_runtime(*a, **kw):
 class _Announced:
     def __init__(self, cm):
         self._cm = cm
+        self._entered = False
 
     def __enter__(self):
-        rt = self._cm.__enter__()
+        try:
+            rt = self._cm.__enter__()
+        except IdentityError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
+        self._entered = True
+        try:
+            who = rt.who()
+        except (IdentityError, FlagsmithError, httpx.HTTPError) as e:
+            self._cm.__exit__(None, None, None)
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(1)
         typer.echo(rt.settings.environment_banner(), err=True)
+        typer.echo(f"acting as {who.principal} (Flagsmith user id {who.user_id})", err=True)
         return rt
 
     def __exit__(self, *exc):
         return self._cm.__exit__(*exc)
+
+
+_LEGACY_IDENTITY = ("{opt} is no longer supported: Flag Promote identifies you by your own Flagsmith "
+                    "account, not a typed name. Run `fp login` (or set FP_USER_TOKEN for an agent/CI "
+                    "account); `fp whoami` shows who you are.")
+
+
+def _no_legacy_identity(**given: Optional[str]) -> None:
+    """Refuse the removed free-text identity options before doing anything else. Exit 1 (an
+    error), never 2, so CI cannot mistake it for 'differences found'."""
+    for opt, val in given.items():
+        if val is not None:
+            typer.echo(f"error: {_LEGACY_IDENTITY.format(opt=opt)}", err=True)
+            raise typer.Exit(1)
+
+
+def _legacy_as() -> Any:
+    return typer.Option(None, "--as", hidden=True, help="removed; use `fp login`")
 
 app = typer.Typer(
     help="Flag Promote — promote Flagsmith flags like code ships.",
@@ -69,6 +108,102 @@ def _root() -> None:
 def version() -> None:
     """Print the Flag Promote version."""
     typer.echo(f"flagpromote {__version__}")
+
+
+def _token_client(token: str) -> tuple[Settings, FlagsmithClient]:
+    import dataclasses
+    s = dataclasses.replace(Settings.from_env(), api_token=token)
+    return s, FlagsmithClient(s, auth="token")
+
+
+@app.command(epilog="Example: fp login --email you@example.com   (password is prompted, never echoed)")
+def login(
+    email: Optional[str] = typer.Option(None, "--email", help="your Flagsmith account email"),
+    password_stdin: bool = typer.Option(False, "--password-stdin",
+                                        help="read the password from stdin (scripts) instead of prompting"),
+) -> None:
+    """Log in with your own Flagsmith account; the token is stored owner-only (0600) and is
+    never printed. Every later command acts as this account."""
+    api_url = Settings.from_env().api_url
+    email = (email or typer.prompt("Flagsmith email")).strip()
+    password = sys.stdin.readline().rstrip("\r\n") if password_stdin else \
+        typer.prompt("Flagsmith password", hide_input=True)
+    try:
+        token = identity_mod.login(api_url, email, password)
+        _s, client = _token_client(token)
+        with client:
+            who = identity_mod.resolve_identity(client)
+        path = identity_mod.save_token(token, email=who.email, api_url=api_url)
+    except IdentityError as e:
+        typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+    except (FlagsmithError, httpx.HTTPError) as e:
+        typer.echo(f"error: could not reach Flagsmith at {api_url}: {type(e).__name__}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"logged in as {who.email} (Flagsmith user id {who.user_id}); token saved to {path} (owner-only)")
+    if os.environ.get(identity_mod.ENV_TOKEN):
+        typer.echo(f"note: {identity_mod.ENV_TOKEN} is set and takes precedence over this login", err=True)
+
+
+@app.command(epilog="Example: fp whoami --json")
+def whoami(as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output")) -> None:
+    """Show which Flagsmith account you are acting as, where its token comes from (never the
+    token itself), and its permissions on the source and target environments."""
+    s0 = Settings.from_env()
+    try:
+        stored = identity_mod.load_token(s0.api_url)
+        if stored is None:
+            raise identity_mod.NotLoggedIn(f"not logged in to Flagsmith at {s0.api_url}; {identity_mod.LOGIN_HINT}")
+        s, client = _token_client(stored.token)
+        with client:
+            who = identity_mod.resolve_identity(client)
+            perms = {}
+            for label, key in (("source", s.source_env_key), ("target", s.target_env_key)):
+                if key:
+                    p = identity_mod.env_permissions(client, key)
+                    perms[label] = {"env_key": key, "admin": p.admin, "permissions": sorted(p.permissions),
+                                    "can_approve": p.has(identity_mod.APPROVE),
+                                    "can_update": p.has(identity_mod.UPDATE)}
+    except IdentityError as e:
+        typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+    except (FlagsmithError, httpx.HTTPError) as e:
+        typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+    out = {**who.as_dict(), "token_source": stored.source, "api_url": s.api_url, "environments": perms}
+    if as_json:
+        typer.echo(_json.dumps(out, indent=2))
+        return
+    typer.echo(f"{who.email} (Flagsmith user id {who.user_id}) via {stored.source}")
+    for label, p in perms.items():
+        role = "admin" if p["admin"] else ", ".join(p["permissions"]) or "no access"
+        typer.echo(f"  {label} ({p['env_key']}): {role}")
+
+
+@app.command(epilog="Example: fp logout   |   fp logout --local-only")
+def logout(
+    local_only: bool = typer.Option(False, "--local-only",
+                                    help="only delete the stored file; do not revoke the token on Flagsmith"),
+) -> None:
+    """Forget your stored login. By default the token is also revoked on Flagsmith, which
+    signs this account out everywhere that token is used."""
+    s0 = Settings.from_env()
+    path = identity_mod.credentials_path()
+    revoked = False
+    if path.exists() and not local_only:
+        try:
+            stored = identity_mod.load_token(s0.api_url, env={k: v for k, v in os.environ.items()
+                                                              if k != identity_mod.ENV_TOKEN})
+            if stored is not None:
+                _s, client = _token_client(stored.token)
+                with client:
+                    identity_mod.revoke_token(client)
+                revoked = True
+        except (IdentityError, FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"warning: could not revoke the token on Flagsmith ({type(e).__name__}); "
+                       f"removing the local copy anyway", err=True)
+    removed = identity_mod.clear_token()
+    typer.echo(("logged out" + (" (token revoked on Flagsmith)" if revoked else "")) if removed
+               else f"no stored login at {path}")
+    if os.environ.get(identity_mod.ENV_TOKEN):
+        typer.echo(f"note: {identity_mod.ENV_TOKEN} is still set; unset it to stop acting as that account", err=True)
 
 
 def _features(names: Optional[list[str]]) -> Optional[list[str]]:
@@ -116,9 +251,8 @@ def diff(
         raise typer.Exit(2 if res.diffs else 0)
 
 
-@app.command(epilog="Example: fp plan -r mann --reason \"ship release-42\" --tag release-42")
+@app.command(epilog="Example: fp plan --reason \"ship release-42\" --tag release-42")
 def plan(
-    requester: str = typer.Option(..., "--requester", "-r", help="who is requesting the promotion"),
     reason: str = typer.Option(..., "--reason", help="human-readable change reason"),
     feature: list[str] = typer.Option(None, "--feature", "-f", help="feature name(s) in scope; default = all"),
     tag: Optional[str] = typer.Option(None, "--tag", help="expand a Flagsmith tag to its flags"),
@@ -130,11 +264,15 @@ def plan(
              "Approve now; it fires automatically once due via `fp run-due`/`fp scheduler`."),
     yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed prune confirm (CI)"),
     as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+    legacy_requester: Optional[str] = typer.Option(None, "--requester", "-r", hidden=True,
+                                                   help="removed; use `fp login`"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Create an approvable promotion plan."""
+    """Create an approvable promotion plan, requested by your Flagsmith account."""
+    _no_legacy_identity(**{"--requester": legacy_requester, "--as": legacy_as})
     nb = _parse_not_before(not_before)
     with open_runtime() as rt:
-        common = dict(source=rt.source, target=rt.target, requester=requester, reason=reason,
+        common = dict(source=rt.source, target=rt.target, requester=rt.who(), reason=reason,
                       feature_names=_features(feature), tag=tag, prune=prune,
                       include=tuple(include or ()), batch_cap=rt.settings.batch_cap,
                       ttl_hours=rt.settings.plan_ttl_hours, not_before=nb)
@@ -149,6 +287,7 @@ def plan(
         if as_json:
             payload = render.plan_to_dict(res)
             payload["target_environment"] = rt.settings.environment_banner()   # parity with MCP
+            payload["acting_as"] = rt.who().as_dict()
             typer.echo(_json.dumps(payload, indent=2, default=str))
         else:
             typer.echo(render.plan_to_text(res, color=_color()))
@@ -175,60 +314,77 @@ def _confirm_prune(res, yes: bool) -> bool:
     return resp.strip() == token
 
 
-@app.command(epilog="Example: fp approve <plan_id> --as siddhesh")
+@app.command(epilog="Example: fp approve <plan_id> --reason \"reviewed diff\"")
 def approve(
     plan_id: str = typer.Argument(..., help="plan ID to approve"),
-    approver: str = typer.Option(..., "--as", help="allowlisted approver name (must differ from requester)"),
+    reason: Optional[str] = typer.Option(None, "--reason", help="optional approval note"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Approve a plan (out-of-band; requester/editor may not approve)."""
+    """Approve a plan as your Flagsmith account. Needs APPROVE_CHANGE_REQUEST (or environment
+    admin) on the target environment; the requester/an editor (by account) may not approve."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
-        allow = rt.settings.approvers_for(rt.target.id)
         try:
-            d = approve_fn(rt.store, plan_id, approver, approvers=allow)
+            d = authz.approve_as(rt.client, rt.store, plan_id, rt.who(), reason=reason)
         except ApprovalError as e:
             typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
-        typer.echo(f"{plan_id}: {d.state} by {d.actor} (hash {(d.bound_hash or '')[:12]})")
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith permission check failed: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"{plan_id}: {d.state} by {d.actor} (Flagsmith user id {d.actor_id}) "
+                   f"(hash {(d.bound_hash or '')[:12]})")
 
 
-@app.command(epilog="Example: fp reject <plan_id> --as siddhesh --reason \"hold until Monday\"")
+@app.command(epilog="Example: fp reject <plan_id> --reason \"hold until Monday\"")
 def reject(
     plan_id: str = typer.Argument(..., help="plan ID to reject"),
-    approver: str = typer.Option(..., "--as", help="allowlisted reviewer name (must differ from requester)"),
     reason: str = typer.Option(..., "--reason", help="non-empty rejection reason (required)"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Reject a plan with a required reason."""
+    """Reject a plan with a required reason (a reviewer decision: same permission as approve)."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            d = reject_fn(rt.store, plan_id, approver, approvers=rt.settings.approvers_for(rt.target.id), reason=reason)
+            d = authz.reject_as(rt.client, rt.store, plan_id, rt.who(), reason=reason)
         except ApprovalError as e:
             typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith permission check failed: {e}", err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {d.state}")
 
 
-@app.command(epilog="Example: fp withdraw <plan_id> --as mann")
+@app.command(epilog="Example: fp withdraw <plan_id>")
 def withdraw(
     plan_id: str = typer.Argument(..., help="pending plan ID to withdraw"),
-    requester: str = typer.Option(..., "--as", help="requester or editor withdrawing the plan"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Withdraw your own plan."""
+    """Withdraw your own plan (you must be its requester or an editor, by account)."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            d = withdraw_fn(rt.store, plan_id, requester)
+            d = withdraw_fn(rt.store, plan_id, rt.who())
         except ApprovalError as e:
             typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
         typer.echo(f"{plan_id}: {d.state}")
 
 
-@app.command(epilog="Example: fp apply <plan_id> --as siddhesh")
+@app.command(epilog="Example: fp apply <plan_id>")
 def apply(
     plan_id: str = typer.Argument(..., help="approved plan ID to apply"),
-    actor: str = typer.Option(..., "--as", help="actor executing the apply"),
     as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Apply an approved plan to the target environment."""
+    """Apply an approved plan with your own Flagsmith token (Flagsmith enforces
+    UPDATE_FEATURE_STATE on the target). With FP_APPLY_REQUIRES_APPROVER=1 only the approving
+    account may apply."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+            authz.check_can_apply(rt.client, rt.store, plan_id, rt.who(),
+                                  require_approver=rt.settings.require_approver_applies)
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=rt.who())
+        except ApprovalError as e:
+            typer.echo(f"refused: {e}", err=True)
+            raise typer.Exit(1)
         except apply_mod.ApplyError as e:
             typer.echo(f"error: {e}", err=True)
             raise typer.Exit(1)
@@ -258,25 +414,27 @@ def apply(
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
 
 
-@app.command("set-flag", epilog="Example: fp set-flag checkout --on --as mann   (or --off; --env source)")
+@app.command("set-flag", epilog="Example: fp set-flag checkout --on   (or --off; --env source)")
 def set_flag(
     flag: str = typer.Argument(..., help="flag name or numeric id"),
     enabled: bool = typer.Option(..., "--on/--off", help="enable (--on) or disable (--off) the flag"),
-    actor: str = typer.Option(..., "--as", help="actor performing the toggle (recorded as author)"),
     env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
     reason: str = typer.Option("operational toggle", "--reason", help="why (recorded in the ledger)"),
     as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
     """Directly enable/disable ONE flag in one environment — an immediate, UNGOVERNED write with
-    no approval gate (bypasses separation of duties; `--as` is recorded as sole author). Still
-    journaled to the ledger, drift-checked, and reversible with `fp undo`. No-op if the flag is
-    already in the requested state. Use for fast operational on/off such as a kill switch."""
+    no approval gate (bypasses separation of duties; your Flagsmith account is recorded as sole
+    author and Flagsmith enforces your UPDATE_FEATURE_STATE). Still journaled to the ledger,
+    drift-checked, and reversible with `fp undo`. No-op if the flag is already in the requested
+    state. Use for fast operational on/off such as a kill switch."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         env_key, env_id, scope = _resolve_env_cli(rt, env)
         try:
             res = ops_mod.set_flag_enabled(
                 rt.client, rt.store, flag=flag, enabled=enabled,
-                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=rt.who(), reason=reason)
         except OpsError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         except (FlagsmithError, httpx.HTTPError) as e:
@@ -294,7 +452,7 @@ def set_flag(
             state = "enabled" if res.enabled_after else "disabled"
             if res.changed:
                 typer.echo(f"{mark} {res.flag} {state} in {res.environment}  (plan {res.plan_id})")
-                typer.echo(f"  undo with: fp undo {res.plan_id} --as <name>")
+                typer.echo(f"  undo with: fp undo {res.plan_id}")
             else:
                 typer.echo(f"{mark} {res.flag} already {state} in {res.environment}; no change")
             if res.governance_tags:
@@ -316,36 +474,48 @@ def _print_due_outcomes(outcomes) -> int:
     return 1 if bad else 0
 
 
-@app.command("run-due", epilog="Example: fp run-due --as scheduler   (cron/launchd calls this)")
-def run_due(
-    actor: str = typer.Option(..., "--as", help="actor recorded as executing the scheduled applies"),
-) -> None:
-    """Apply every APPROVED plan whose --not-before time has passed, then exit. Idempotent:
-    safe to run on a cron/launchd timer. Each apply still re-hashes both sides and voids on
-    drift. This is the unattended trigger behind scheduled apply."""
+def _due_precheck(rt):
+    def check(pid: str) -> None:
+        try:
+            authz.check_can_apply(rt.client, rt.store, pid, rt.who(),
+                                  require_approver=rt.settings.require_approver_applies)
+        except ApprovalError as e:
+            raise apply_mod.ApplyError(str(e)) from e
+    return check
+
+
+@app.command("run-due", epilog="Example: fp run-due   (cron/launchd calls this, logged in as the scheduler account)")
+def run_due(legacy_as: Optional[str] = _legacy_as()) -> None:
+    """Apply every APPROVED plan whose --not-before time has passed, then exit, as the logged-in
+    account (it needs UPDATE_FEATURE_STATE on the target). Idempotent: safe to run on a
+    cron/launchd timer. Each apply still re-hashes both sides and voids on drift."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
-        outcomes = scheduler_mod.run_due(rt.client, rt.store, actor=actor)
+        outcomes = scheduler_mod.run_due(rt.client, rt.store, actor=rt.who(), precheck=_due_precheck(rt))
         raise typer.Exit(_print_due_outcomes(outcomes))
 
 
-@app.command(epilog="Example: fp scheduler --as scheduler --interval 60")
+@app.command(epilog="Example: fp scheduler --interval 60")
 def scheduler(
-    actor: str = typer.Option(..., "--as", help="actor recorded as executing the scheduled applies"),
     interval: int = typer.Option(60, "--interval", help="seconds between due-plan checks"),
     once: bool = typer.Option(False, "--once", help="run a single pass and exit (same as run-due)"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
     """Foreground loop that fires due scheduled plans every --interval seconds (Ctrl-C to
     stop). Convenient for a live demo; for production use `fp run-due` from cron/launchd so
     the schedule survives logout and reboot."""
+    _no_legacy_identity(**{"--as": legacy_as})
     if interval < 1:
         raise typer.BadParameter("--interval must be at least 1 second")
     with open_runtime() as rt:
+        who, pre = rt.who(), _due_precheck(rt)
         if once:
-            raise typer.Exit(_print_due_outcomes(scheduler_mod.run_due(rt.client, rt.store, actor=actor)))
-        typer.echo(f"scheduler: polling every {interval}s as {actor} (Ctrl-C to stop)", err=True)
+            raise typer.Exit(_print_due_outcomes(
+                scheduler_mod.run_due(rt.client, rt.store, actor=who, precheck=pre)))
+        typer.echo(f"scheduler: polling every {interval}s as {who.principal} (Ctrl-C to stop)", err=True)
         try:
             while True:
-                for o in scheduler_mod.run_due(rt.client, rt.store, actor=actor):
+                for o in scheduler_mod.run_due(rt.client, rt.store, actor=who, precheck=pre):
                     typer.echo(f"{o.plan_id}: {o.state}" + (f"  ({o.message})" if o.message else ""))
                 _time.sleep(interval)
         except KeyboardInterrupt:
@@ -353,15 +523,20 @@ def scheduler(
             raise typer.Exit(0)
 
 
-@app.command(epilog="Example: fp resume <plan_id> --as siddhesh")
+@app.command(epilog="Example: fp resume <plan_id>")
 def resume(
     plan_id: str = typer.Argument(..., help="APPLYING or FAILED plan ID to resume"),
-    actor: str = typer.Option(..., "--as", help="actor resuming the apply"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
     """Recover a plan left stuck APPLYING or FAILED by a crash (re-reads each flag)."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            res = apply_mod.resume_plan(rt.client, rt.store, plan_id, actor=actor)
+            authz.check_can_apply(rt.client, rt.store, plan_id, rt.who(),
+                                  require_approver=rt.settings.require_approver_applies)
+            res = apply_mod.resume_plan(rt.client, rt.store, plan_id, actor=rt.who())
+        except ApprovalError as e:
+            typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
         except apply_mod.ApplyError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         except (FlagsmithError, httpx.HTTPError) as e:
@@ -411,15 +586,17 @@ def unlock(
         typer.echo(f"unlocked env {target_env}")
 
 
-@app.command(epilog="Example: fp abort <plan_id> --as siddhesh")
+@app.command(epilog="Example: fp abort <plan_id>")
 def abort(
     plan_id: str = typer.Argument(..., help="currently-applying plan ID to abort cooperatively"),
-    actor: str = typer.Option(..., "--as", help="actor requesting cooperative abort"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
     """Request a cooperative abort: a running apply stops after its current flag."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
-        rt.store.request_abort(plan_id, requested_by=actor)
-        typer.echo(f"{plan_id}: abort requested by {actor}; the apply will stop after the current flag")
+        who = rt.who()
+        rt.store.request_abort(plan_id, requested_by=who)
+        typer.echo(f"{plan_id}: abort requested by {who.principal}; the apply will stop after the current flag")
 
 
 @app.command(epilog="Example: fp verify <plan_id>")
@@ -440,16 +617,17 @@ def verify(plan_id: str = typer.Argument(..., help="APPLIED plan ID to verify"))
         raise typer.Exit(0 if vr.ok else 1)
 
 
-@app.command(epilog="Example: fp undo <plan_id> --as mann --reason \"rollback checkout-v2\"")
+@app.command(epilog="Example: fp undo <plan_id> --reason \"rollback checkout-v2\"")
 def undo(
     plan_id: str = typer.Argument(..., help="APPLIED or VERIFIED plan ID to undo"),
-    requester: str = typer.Option(..., "--as", help="actor proposing the undo restore plan"),
     reason: str = typer.Option("revert", "--reason", help="human-readable reason for the undo plan"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Build an undo (restore) plan from an applied plan's snapshot."""
+    """Build an undo (restore) plan from an applied plan's snapshot, requested by you."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=requester, reason=reason)
+            res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id, requester=rt.who(), reason=reason)
         except (PlanError, FlagsmithError, httpx.HTTPError) as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         if res.diffs:
@@ -466,12 +644,14 @@ def status(plan_id: str = typer.Argument(..., help="plan ID to inspect")) -> Non
         if not p:
             typer.echo(f"no such plan {plan_id}; run `fp ledger` to list recent plan IDs", err=True)
             raise typer.Exit(1)
-        typer.echo(f"{plan_id}: {p['state']}  kind={p['kind']}  requester={p['requester']}")
+        typer.echo(f"{plan_id}: {p['state']}  kind={p['kind']}  requester={p['requester']} "
+                   f"(user {p['requester_id'] if p['requester_id'] is not None else '?'})")
         typer.echo(f"  hash={p['plan_hash'][:12]} approved={ (p['approved_hash'] or '')[:12] } expires={p['expires_at']}")
         if p.get("not_before"):
             typer.echo(f"  scheduled: not before {p['not_before']} (fires via `fp run-due`/`fp scheduler`)")
         for a in rt.store.approvals(plan_id):
-            typer.echo(f"  approval: {a['decision']} by {a['actor']} ({a.get('reason') or ''})")
+            typer.echo(f"  approval: {a['decision']} by {a['actor']} (user {a.get('actor_id')}) "
+                       f"({a.get('reason') or ''})")
         for j in rt.store.journal(plan_id):
             typer.echo(f"  journal: {j['status']} {j.get('detail') or ''}")
 
@@ -479,8 +659,9 @@ def status(plan_id: str = typer.Argument(..., help="plan ID to inspect")) -> Non
 @app.command(epilog="Example: fp ledger --actor siddhesh --tag release-42 --json")
 def ledger(
     target_env: Optional[int] = typer.Option(None, "--target-env", help="filter by target environment ID"),
-    requester: Optional[str] = typer.Option(None, "--requester", help="filter by plan requester name"),
-    actor: Optional[str] = typer.Option(None, "--actor", help="filter by requester OR approver name"),
+    requester: Optional[str] = typer.Option(None, "--requester", help="filter by plan requester email"),
+    actor: Optional[str] = typer.Option(None, "--actor", help="filter by requester OR approver email"),
+    user_id: Optional[int] = typer.Option(None, "--user-id", help="filter by Flagsmith user id (requester OR approver)"),
     tag: Optional[str] = typer.Option(None, "--tag", help="scope tag the plan was built from"),
     since: Optional[str] = typer.Option(None, "--since", help="ISO date/datetime lower bound (inclusive)"),
     until: Optional[str] = typer.Option(None, "--until", help="ISO date/datetime upper bound (inclusive)"),
@@ -489,12 +670,13 @@ def ledger(
     """Query the Flag Promote ledger by env / actor / tag / date."""
     with open_runtime() as rt:
         rows = rt.store.ledger(target_env_id=target_env, requester=requester, actor=actor,
-                               tag=tag, since=since, until=until)
+                               tag=tag, since=since, until=until, user_id=user_id)
         if as_json:
             typer.echo(_json.dumps(rows, indent=2, default=str))
         else:
             for r in rows:
-                extra = f"approver={r['approver'] or '—'} hash={r['plan_hash'][:8]}"
+                apv = f"{r['approver']}#{r['approver_id']}" if r["approver"] else "—"
+                extra = f"approver={apv} hash={r['plan_hash'][:8]}"
                 if r["undo_plan_id"]:
                     extra += f" undo={r['undo_plan_id']}"
                 if r["voided_approval"]:
@@ -502,7 +684,8 @@ def ledger(
                 if r["retries"]:
                     extra += f" retries={r['retries']}"
                 typer.echo(f"{r['created_at']}  {r['id']}  {r['state']:<11} {r['kind']:<8} "
-                           f"by {r['requester']}  → env {r['target_env_id']}  {extra}")
+                           f"by {r['requester']}#{r['requester_id'] if r['requester_id'] is not None else '?'}"
+                           f"  → env {r['target_env_id']}  {extra}")
             if not rows:
                 typer.echo("(no plans)")
 
@@ -697,21 +880,22 @@ def flag_update(
             typer.echo(f"  warning: {w}", err=True)
 
 
-@flag_app.command("delete", epilog="Example: fp flag delete old_flag --as mann --reason 'cleanup'")
+@flag_app.command("delete", epilog="Example: fp flag delete old_flag --reason 'cleanup'")
 def flag_delete(
     feature: list[str] = typer.Argument(..., help="one or more flag names to delete"),
-    requester: str = typer.Option(..., "--as", help="who is proposing the deletion"),
     reason: str = typer.Option(..., "--reason", help="why these flags should be deleted"),
     as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
-    """Propose a GOVERNED deletion: creates an approvable plan. Nothing is deleted until an
-    allowlisted person other than the requester approves it (`fp approve`) and it is applied
+    """Propose a GOVERNED deletion: creates an approvable plan. Nothing is deleted until another
+    Flagsmith account with approve permission approves it (`fp approve`) and it is applied
     (`fp apply`). Flags enabled in prod, with segment overrides, or carrying a governance tag
     are refused. A restore snapshot is saved for `fp flag recreate`."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
             res = flags_mod.build_delete_plan(
-                rt.client, rt.store, feature_names=list(feature), requester=requester,
+                rt.client, rt.store, feature_names=list(feature), requester=rt.who(),
                 reason=reason, prod_env=rt.target, batch_cap=rt.settings.batch_cap,
                 ttl_hours=rt.settings.plan_ttl_hours)
         except FlagError as e:
@@ -727,23 +911,24 @@ def flag_delete(
             typer.echo(f"  blocked {r['name']}: {'; '.join(r['reasons'])}", err=True)
         if res.plan_id:
             typer.echo(f"delete plan {res.plan_id} created for: {', '.join(res.deletable)}")
-            typer.echo(f"  next: an allowlisted person who is not {requester!r} runs "
-                       f"`fp approve {res.plan_id} --as <name>`, then `fp apply {res.plan_id} --as <name>`")
+            typer.echo(f"  next: another account with approve permission (not {rt.who().principal}) runs "
+                       f"`fp approve {res.plan_id}`, then `fp apply {res.plan_id}`")
         else:
             typer.echo(res.message or "no flags eligible to delete", err=True)
         raise typer.Exit(0 if res.plan_id else 2)
 
 
-@flag_app.command("recreate", epilog="Example: fp flag recreate <delete_plan_id> --as mann")
+@flag_app.command("recreate", epilog="Example: fp flag recreate <delete_plan_id>")
 def flag_recreate(
     delete_plan_id: str = typer.Argument(..., help="an APPLIED delete plan ID to restore"),
-    actor: str = typer.Option(..., "--as", help="who is restoring the flags"),
+    legacy_as: Optional[str] = _legacy_as(),
 ) -> None:
     """Undo an applied deletion: rebuild the flags from the plan's restore snapshot. The
     recreated flags get NEW ids; pre-deletion history/analytics are not restored."""
+    _no_legacy_identity(**{"--as": legacy_as})
     with open_runtime() as rt:
         try:
-            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, actor)
+            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, rt.who())
         except FlagError as e:
             typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
         except (FlagsmithError, httpx.HTTPError) as e:

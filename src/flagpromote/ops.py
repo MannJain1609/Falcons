@@ -28,6 +28,7 @@ import httpx
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint, plan_hash
+from .identity import Identity
 from .models import FlagConfig, PlanState
 from .planner import EnvRef
 from .store import Store
@@ -58,13 +59,12 @@ def _governance_tags(client: FlagsmithClient, feature: dict) -> list[str]:
 
 
 def set_flag_enabled(client: FlagsmithClient, store: Store, *, flag: str | int,
-                     enabled: bool, env: EnvRef, env_label: str, actor: str,
+                     enabled: bool, env: EnvRef, env_label: str, actor: Identity,
                      reason: str = "operational toggle") -> ToggleResult:
     """Enable/disable `flag` in `env`. Idempotent: already-desired is a no-op. See module docs."""
     enabled = bool(enabled)
-    actor = (actor or "").strip()
-    if not actor:
-        raise OpsError("actor is required (the person/agent performing the toggle)")
+    if not isinstance(actor, Identity):
+        raise OpsError("the toggle needs an authenticated Flagsmith account as actor (`fp login`)")
     try:
         features = client.list_project_features()
         feature = _resolve_flag(client, flag, features)
@@ -109,9 +109,9 @@ def set_flag_enabled(client: FlagsmithClient, store: Store, *, flag: str | int,
     store.save_snapshot(plan_id, fid, before_raw)   # pre-toggle state, for `undo`
     store.add_journal(plan_id, "PLANNED",
                       detail=f"direct toggle {name} -> {'on' if enabled else 'off'} "
-                             f"in {env_label} by {actor}")
+                             f"in {env_label} by {actor.principal} (user {actor.user_id})")
 
-    if not store.acquire_lock(env.id, holder=actor, plan_id=plan_id):
+    if not store.acquire_lock(env.id, holder=actor.principal, plan_id=plan_id):
         held = store.get_lock(env.id)
         store.set_state(plan_id, PlanState.VOIDED.value)
         store.add_journal(plan_id, "VOIDED", detail=f"{env_label} locked; no write")
@@ -137,7 +137,8 @@ def set_flag_enabled(client: FlagsmithClient, store: Store, *, flag: str | int,
                            "re-run to pick up the new state")
 
         store.set_state(plan_id, PlanState.APPLYING.value)
-        store.add_journal(plan_id, "APPLY_START", detail=f"direct toggle by {actor}")
+        store.add_journal(plan_id, "APPLY_START", detail=f"direct toggle by {actor.principal} (user {actor.user_id})")
+        store.set_applied_by(plan_id, actor)
         try:
             client.patch_flag(env.key, fid, write_body)
         except (FlagsmithError, httpx.HTTPError) as e:

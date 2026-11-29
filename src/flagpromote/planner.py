@@ -13,6 +13,7 @@ from .client import FlagsmithClient
 from .diff import diff_flag
 from .hashing import plan_hash
 from .models import FlagConfig, FlagDiff, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
+from .identity import Identity
 from .store import Store
 
 
@@ -87,8 +88,8 @@ def build_plan(
     *,
     source: EnvRef,
     target: EnvRef,
-    requester: str,
-    reason: str,
+    requester: Identity | None = None,
+    reason: str = "",
     feature_names: list[str] | None = None,
     tag: str | None = None,
     prune: bool = False,
@@ -229,6 +230,9 @@ def build_plan(
     # --- plan clash (flow 28): block if any in-scope flag has a pending plan ---
     plan_id = None
     if persist:
+        if not isinstance(requester, Identity):
+            raise PlanError("a persisted plan needs an authenticated Flagsmith account as requester "
+                            "(`fp login`)")
         from . import render
         with store.transaction():
             for fd in changing:
@@ -236,7 +240,7 @@ def build_plan(
                 if clash:
                     raise PlanError(
                         f"flag {fd.feature_name!r} already has a pending plan ({clash[0]}) into target "
-                        f"env {target.id}; run `fp withdraw {clash[0]} --as <author>` or inspect with "
+                        f"env {target.id}; its author can run `fp withdraw {clash[0]}`, or inspect with "
                         f"`fp status {clash[0]}`")
 
             plan_id = store.create_plan(
