@@ -1,0 +1,17 @@
+{
+  "name": "flag-promote-demo",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "rough": "remotion render src/index.ts RoughCut ../out/rough-cut.mp4",
+    "final": "remotion render src/index.ts Final ../out/flag-promote-demo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.547",
+    "@types/react": "^18.3.32",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.547",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,2761 @@
+{
+ "duration": 175.961,
+ "beats": [
+  {
+   "id": "b0",
+   "start": 0.0,
+   "end": 16.614,
+   "text": "Here's the same app, running twice. On the left is staging, with a new editor, premium perks and a bigger feed. On the right is production, still on the old release. Every one of those differences is a Flagsmith flag. Moving them across safely is the hard part."
+  },
+  {
+   "id": "b1",
+   "start": 17.125,
+   "end": 34.772,
+   "text": "Today that means opening each flag in staging, opening it again in production, and copying values by hand. There's no diff, no second pair of eyes and no undo. And the override for premium users sits on its own tab, which is exactly the one you forget."
+  },
+  {
+   "id": "b2",
+   "start": 35.016,
+   "end": 64.053,
+   "text": "So we built Flag Promote, an MCP server and CLI on top of the Flagsmith API. I ask Claude to diff the release batch from staging to production. One call reads both environments and comes back with a clear answer. The batch is partial. The comments flag is tagged do-not-promote, so it's excluded, and the output says why. The premium segment override is caught, not missed. And the API token is masked. The agent never sees the secret, and neither do you."
+  },
+  {
+   "id": "b3",
+   "start": 64.378,
+   "end": 92.857,
+   "text": "Now the agent drafts a plan and tries to apply it. Refused, because the plan isn't approved. That isn't the agent being polite. Look at its toolbox. There's no tool called approve. Approval happens outside the agent, by a person. Even then, I can't approve my own plan. Flag Promote refuses the requester. So a teammate, Siddhesh, approves it, and that approval is bound to a hash of exactly what was reviewed."
+  },
+  {
+   "id": "b4",
+   "start": 93.461,
+   "end": 116.252,
+   "text": "Apply runs flag by flag and reports each result. Then verify goes further than re-reading config. It evaluates throwaway identities and confirms the behaviour, including that a premium user now matches the premium segment. And here's production. A premium user sees the new perks. An anonymous visitor doesn't. Real impact, in a real app."
+  },
+  {
+   "id": "b5",
+   "start": 116.577,
+   "end": 142.594,
+   "text": "Approvals often wait. So what happens if someone edits production in the meantime? Here a teammate changes the page size in the dashboard. When the approved plan runs, Flag Promote compares production with what it hashed at approval, voids the plan and names the flag that moved. Nothing is overwritten. The same check guards scheduled go-lives, where an approved plan waits for its start time."
+  },
+  {
+   "id": "b6",
+   "start": 142.919,
+   "end": 155.527,
+   "text": "Rolling back is just another plan. Vedang asks for an undo, Siddhesh approves it, and production returns to its earlier state. The ledger records every plan, approver, hash and undo link."
+  },
+  {
+   "id": "b7",
+   "start": 155.702,
+   "end": 164.525,
+   "text": "And without leaving the agent, you can toggle a flag, manage tags, and create, update or retire flags, with deletion still going through approval."
+  },
+  {
+   "id": "b8",
+   "start": 165.222,
+   "end": 175.961,
+   "text": "That's Flag Promote. Flagsmith's API, CLI and MCP, a person approving every change, and one reviewed batch instead of a dozen hand copies. Built by team Falcons."
+  }
+ ],
+ "words": [
+  {
+   "w": "Here's",
+   "start": 0.0,
+   "end": 0.325,
+   "beat": 0
+  },
+  {
+   "w": "the",
+   "start": 0.372,
+   "end": 0.441,
+   "beat": 0
+  },
+  {
+   "w": "same",
+   "start": 0.499,
+   "end": 0.72,
+   "beat": 0
+  },
+  {
+   "w": "app,",
+   "start": 0.766,
+   "end": 1.149,
+   "beat": 0
+  },
+  {
+   "w": "running",
+   "start": 1.324,
+   "end": 1.567,
+   "beat": 0
+  },
+  {
+   "w": "twice.",
+   "start": 1.602,
+   "end": 2.159,
+   "beat": 0
+  },
+  {
+   "w": "On",
+   "start": 2.856,
+   "end": 3.03,
+   "beat": 0
+  },
+  {
+   "w": "the",
+   "start": 3.065,
+   "end": 3.135,
+   "beat": 0
+  },
+  {
+   "w": "left",
+   "start": 3.181,
+   "end": 3.39,
+   "beat": 0
+  },
+  {
+   "w": "is",
+   "start": 3.437,
+   "end": 3.506,
+   "beat": 0
+  },
+  {
+   "w": "staging,",
+   "start": 3.541,
+   "end": 4.017,
+   "beat": 0
+  },
+  {
+   "w": "with",
+   "start": 4.04,
+   "end": 4.168,
+   "beat": 0
+  },
+  {
+   "w": "a",
+   "start": 4.203,
+   "end": 4.238,
+   "beat": 0
+  },
+  {
+   "w": "new",
+   "start": 4.296,
+   "end": 4.412,
+   "beat": 0
+  },
+  {
+   "w": "editor,",
+   "start": 4.47,
+   "end": 4.992,
+   "beat": 0
+  },
+  {
+   "w": "premium",
+   "start": 5.166,
+   "end": 5.584,
+   "beat": 0
+  },
+  {
+   "w": "perks",
+   "start": 5.654,
+   "end": 6.06,
+   "beat": 0
+  },
+  {
+   "w": "and",
+   "start": 6.269,
+   "end": 6.478,
+   "beat": 0
+  },
+  {
+   "w": "a",
+   "start": 6.536,
+   "end": 6.56,
+   "beat": 0
+  },
+  {
+   "w": "bigger",
+   "start": 6.606,
+   "end": 6.827,
+   "beat": 0
+  },
+  {
+   "w": "feed.",
+   "start": 6.896,
+   "end": 7.372,
+   "beat": 0
+  },
+  {
+   "w": "On",
+   "start": 7.697,
+   "end": 7.86,
+   "beat": 0
+  },
+  {
+   "w": "the",
+   "start": 7.906,
+   "end": 7.976,
+   "beat": 0
+  },
+  {
+   "w": "right",
+   "start": 8.022,
+   "end": 8.185,
+   "beat": 0
+  },
+  {
+   "w": "is",
+   "start": 8.22,
+   "end": 8.278,
+   "beat": 0
+  },
+  {
+   "w": "production,",
+   "start": 8.336,
+   "end": 8.986,
+   "beat": 0
+  },
+  {
+   "w": "still",
+   "start": 9.102,
+   "end": 9.334,
+   "beat": 0
+  },
+  {
+   "w": "on",
+   "start": 9.392,
+   "end": 9.451,
+   "beat": 0
+  },
+  {
+   "w": "the",
+   "start": 9.485,
+   "end": 9.555,
+   "beat": 0
+  },
+  {
+   "w": "old",
+   "start": 9.601,
+   "end": 9.729,
+   "beat": 0
+  },
+  {
+   "w": "release.",
+   "start": 9.787,
+   "end": 10.356,
+   "beat": 0
+  },
+  {
+   "w": "Every",
+   "start": 10.797,
+   "end": 11.006,
+   "beat": 0
+  },
+  {
+   "w": "one",
+   "start": 11.053,
+   "end": 11.146,
+   "beat": 0
+  },
+  {
+   "w": "of",
+   "start": 11.169,
+   "end": 11.215,
+   "beat": 0
+  },
+  {
+   "w": "those",
+   "start": 11.238,
+   "end": 11.401,
+   "beat": 0
+  },
+  {
+   "w": "differences",
+   "start": 11.424,
+   "end": 11.912,
+   "beat": 0
+  },
+  {
+   "w": "is",
+   "start": 11.981,
+   "end": 12.098,
+   "beat": 0
+  },
+  {
+   "w": "a",
+   "start": 12.167,
+   "end": 12.19,
+   "beat": 0
+  },
+  {
+   "w": "Flagsmith",
+   "start": 12.249,
+   "end": 12.841,
+   "beat": 0
+  },
+  {
+   "w": "flag.",
+   "start": 12.91,
+   "end": 13.456,
+   "beat": 0
+  },
+  {
+   "w": "Moving",
+   "start": 14.06,
+   "end": 14.338,
+   "beat": 0
+  },
+  {
+   "w": "them",
+   "start": 14.373,
+   "end": 14.489,
+   "beat": 0
+  },
+  {
+   "w": "across",
+   "start": 14.536,
+   "end": 14.954,
+   "beat": 0
+  },
+  {
+   "w": "safely",
+   "start": 15.105,
+   "end": 15.557,
+   "beat": 0
+  },
+  {
+   "w": "is",
+   "start": 15.604,
+   "end": 15.685,
+   "beat": 0
+  },
+  {
+   "w": "the",
+   "start": 15.732,
+   "end": 15.801,
+   "beat": 0
+  },
+  {
+   "w": "hard",
+   "start": 15.859,
+   "end": 16.068,
+   "beat": 0
+  },
+  {
+   "w": "part.",
+   "start": 16.126,
+   "end": 16.614,
+   "beat": 0
+  },
+  {
+   "w": "Today",
+   "start": 17.125,
+   "end": 17.438,
+   "beat": 1
+  },
+  {
+   "w": "that",
+   "start": 17.496,
+   "end": 17.636,
+   "beat": 1
+  },
+  {
+   "w": "means",
+   "start": 17.705,
+   "end": 17.938,
+   "beat": 1
+  },
+  {
+   "w": "opening",
+   "start": 18.007,
+   "end": 18.321,
+   "beat": 1
+  },
+  {
+   "w": "each",
+   "start": 18.402,
+   "end": 18.611,
+   "beat": 1
+  },
+  {
+   "w": "flag",
+   "start": 18.669,
+   "end": 18.936,
+   "beat": 1
+  },
+  {
+   "w": "in",
+   "start": 18.982,
+   "end": 19.04,
+   "beat": 1
+  },
+  {
+   "w": "staging,",
+   "start": 19.133,
+   "end": 19.795,
+   "beat": 1
+  },
+  {
+   "w": "opening",
+   "start": 20.074,
+   "end": 20.422,
+   "beat": 1
+  },
+  {
+   "w": "it",
+   "start": 20.469,
+   "end": 20.527,
+   "beat": 1
+  },
+  {
+   "w": "again",
+   "start": 20.573,
+   "end": 20.863,
+   "beat": 1
+  },
+  {
+   "w": "in",
+   "start": 20.921,
+   "end": 20.991,
+   "beat": 1
+  },
+  {
+   "w": "production,",
+   "start": 21.061,
+   "end": 21.757,
+   "beat": 1
+  },
+  {
+   "w": "and",
+   "start": 21.873,
+   "end": 22.036,
+   "beat": 1
+  },
+  {
+   "w": "copying",
+   "start": 22.117,
+   "end": 22.582,
+   "beat": 1
+  },
+  {
+   "w": "values",
+   "start": 22.651,
+   "end": 23.081,
+   "beat": 1
+  },
+  {
+   "w": "by",
+   "start": 23.139,
+   "end": 23.278,
+   "beat": 1
+  },
+  {
+   "w": "hand.",
+   "start": 23.359,
+   "end": 23.917,
+   "beat": 1
+  },
+  {
+   "w": "There's",
+   "start": 24.613,
+   "end": 24.857,
+   "beat": 1
+  },
+  {
+   "w": "no",
+   "start": 24.904,
+   "end": 24.996,
+   "beat": 1
+  },
+  {
+   "w": "diff,",
+   "start": 25.112,
+   "end": 25.577,
+   "beat": 1
+  },
+  {
+   "w": "no",
+   "start": 25.693,
+   "end": 25.821,
+   "beat": 1
+  },
+  {
+   "w": "second",
+   "start": 25.914,
+   "end": 26.204,
+   "beat": 1
+  },
+  {
+   "w": "pair",
+   "start": 26.25,
+   "end": 26.413,
+   "beat": 1
+  },
+  {
+   "w": "of",
+   "start": 26.459,
+   "end": 26.517,
+   "beat": 1
+  },
+  {
+   "w": "eyes",
+   "start": 26.599,
+   "end": 26.819,
+   "beat": 1
+  },
+  {
+   "w": "and",
+   "start": 26.854,
+   "end": 26.935,
+   "beat": 1
+  },
+  {
+   "w": "no",
+   "start": 26.993,
+   "end": 27.109,
+   "beat": 1
+  },
+  {
+   "w": "undo.",
+   "start": 27.191,
+   "end": 27.678,
+   "beat": 1
+  },
+  {
+   "w": "And",
+   "start": 27.852,
+   "end": 28.015,
+   "beat": 1
+  },
+  {
+   "w": "the",
+   "start": 28.061,
+   "end": 28.131,
+   "beat": 1
+  },
+  {
+   "w": "override",
+   "start": 28.189,
+   "end": 28.688,
+   "beat": 1
+  },
+  {
+   "w": "for",
+   "start": 28.735,
+   "end": 28.897,
+   "beat": 1
+  },
+  {
+   "w": "premium",
+   "start": 28.99,
+   "end": 29.466,
+   "beat": 1
+  },
+  {
+   "w": "users",
+   "start": 29.548,
+   "end": 30.012,
+   "beat": 1
+  },
+  {
+   "w": "sits",
+   "start": 30.964,
+   "end": 31.312,
+   "beat": 1
+  },
+  {
+   "w": "on",
+   "start": 31.359,
+   "end": 31.452,
+   "beat": 1
+  },
+  {
+   "w": "its",
+   "start": 31.498,
+   "end": 31.614,
+   "beat": 1
+  },
+  {
+   "w": "own",
+   "start": 31.661,
+   "end": 31.812,
+   "beat": 1
+  },
+  {
+   "w": "tab,",
+   "start": 31.858,
+   "end": 32.427,
+   "beat": 1
+  },
+  {
+   "w": "which",
+   "start": 32.868,
+   "end": 33.054,
+   "beat": 1
+  },
+  {
+   "w": "is",
+   "start": 33.1,
+   "end": 33.182,
+   "beat": 1
+  },
+  {
+   "w": "exactly",
+   "start": 33.24,
+   "end": 33.843,
+   "beat": 1
+  },
+  {
+   "w": "the",
+   "start": 33.901,
+   "end": 33.971,
+   "beat": 1
+  },
+  {
+   "w": "one",
+   "start": 34.029,
+   "end": 34.145,
+   "beat": 1
+  },
+  {
+   "w": "you",
+   "start": 34.168,
+   "end": 34.25,
+   "beat": 1
+  },
+  {
+   "w": "forget.",
+   "start": 34.319,
+   "end": 34.772,
+   "beat": 1
+  },
+  {
+   "w": "So",
+   "start": 35.016,
+   "end": 35.155,
+   "beat": 2
+  },
+  {
+   "w": "we",
+   "start": 35.213,
+   "end": 35.295,
+   "beat": 2
+  },
+  {
+   "w": "built",
+   "start": 35.376,
+   "end": 35.562,
+   "beat": 2
+  },
+  {
+   "w": "Flag",
+   "start": 35.608,
+   "end": 35.875,
+   "beat": 2
+  },
+  {
+   "w": "Promote,",
+   "start": 35.933,
+   "end": 36.316,
+   "beat": 2
+  },
+  {
+   "w": "an",
+   "start": 36.351,
+   "end": 36.444,
+   "beat": 2
+  },
+  {
+   "w": "MCP",
+   "start": 36.56,
+   "end": 37.013,
+   "beat": 2
+  },
+  {
+   "w": "server",
+   "start": 37.164,
+   "end": 37.512,
+   "beat": 2
+  },
+  {
+   "w": "and",
+   "start": 37.57,
+   "end": 37.651,
+   "beat": 2
+  },
+  {
+   "w": "CLI",
+   "start": 37.733,
+   "end": 38.313,
+   "beat": 2
+  },
+  {
+   "w": "on",
+   "start": 38.395,
+   "end": 38.511,
+   "beat": 2
+  },
+  {
+   "w": "top",
+   "start": 38.569,
+   "end": 38.766,
+   "beat": 2
+  },
+  {
+   "w": "of",
+   "start": 38.801,
+   "end": 38.847,
+   "beat": 2
+  },
+  {
+   "w": "the",
+   "start": 38.871,
+   "end": 38.94,
+   "beat": 2
+  },
+  {
+   "w": "Flagsmith",
+   "start": 38.975,
+   "end": 39.532,
+   "beat": 2
+  },
+  {
+   "w": "API.",
+   "start": 39.579,
+   "end": 40.333,
+   "beat": 2
+  },
+  {
+   "w": "I",
+   "start": 40.937,
+   "end": 40.995,
+   "beat": 2
+  },
+  {
+   "w": "ask",
+   "start": 41.111,
+   "end": 41.285,
+   "beat": 2
+  },
+  {
+   "w": "Claude",
+   "start": 41.309,
+   "end": 41.576,
+   "beat": 2
+  },
+  {
+   "w": "to",
+   "start": 41.599,
+   "end": 41.657,
+   "beat": 2
+  },
+  {
+   "w": "diff",
+   "start": 41.738,
+   "end": 41.97,
+   "beat": 2
+  },
+  {
+   "w": "the",
+   "start": 42.005,
+   "end": 42.075,
+   "beat": 2
+  },
+  {
+   "w": "release",
+   "start": 42.133,
+   "end": 42.504,
+   "beat": 2
+  },
+  {
+   "w": "batch",
+   "start": 42.562,
+   "end": 42.864,
+   "beat": 2
+  },
+  {
+   "w": "from",
+   "start": 42.911,
+   "end": 43.073,
+   "beat": 2
+  },
+  {
+   "w": "staging",
+   "start": 43.189,
+   "end": 43.712,
+   "beat": 2
+  },
+  {
+   "w": "to",
+   "start": 43.782,
+   "end": 43.851,
+   "beat": 2
+  },
+  {
+   "w": "production.",
+   "start": 43.921,
+   "end": 44.525,
+   "beat": 2
+  },
+  {
+   "w": "One",
+   "start": 45.035,
+   "end": 45.244,
+   "beat": 2
+  },
+  {
+   "w": "call",
+   "start": 45.279,
+   "end": 45.43,
+   "beat": 2
+  },
+  {
+   "w": "reads",
+   "start": 45.511,
+   "end": 45.732,
+   "beat": 2
+  },
+  {
+   "w": "both",
+   "start": 45.79,
+   "end": 45.988,
+   "beat": 2
+  },
+  {
+   "w": "environments",
+   "start": 46.046,
+   "end": 46.568,
+   "beat": 2
+  },
+  {
+   "w": "and",
+   "start": 46.615,
+   "end": 46.754,
+   "beat": 2
+  },
+  {
+   "w": "comes",
+   "start": 46.835,
+   "end": 47.056,
+   "beat": 2
+  },
+  {
+   "w": "back",
+   "start": 47.114,
+   "end": 47.288,
+   "beat": 2
+  },
+  {
+   "w": "with",
+   "start": 47.335,
+   "end": 47.439,
+   "beat": 2
+  },
+  {
+   "w": "a",
+   "start": 47.474,
+   "end": 47.497,
+   "beat": 2
+  },
+  {
+   "w": "clear",
+   "start": 47.555,
+   "end": 47.776,
+   "beat": 2
+  },
+  {
+   "w": "answer.",
+   "start": 47.834,
+   "end": 48.31,
+   "beat": 2
+  },
+  {
+   "w": "The",
+   "start": 48.484,
+   "end": 48.6,
+   "beat": 2
+  },
+  {
+   "w": "batch",
+   "start": 48.658,
+   "end": 48.879,
+   "beat": 2
+  },
+  {
+   "w": "is",
+   "start": 48.914,
+   "end": 48.983,
+   "beat": 2
+  },
+  {
+   "w": "partial.",
+   "start": 49.041,
+   "end": 49.633,
+   "beat": 2
+  },
+  {
+   "w": "The",
+   "start": 49.912,
+   "end": 50.028,
+   "beat": 2
+  },
+  {
+   "w": "comments",
+   "start": 50.086,
+   "end": 50.434,
+   "beat": 2
+  },
+  {
+   "w": "flag",
+   "start": 50.481,
+   "end": 50.852,
+   "beat": 2
+  },
+  {
+   "w": "is",
+   "start": 50.91,
+   "end": 51.003,
+   "beat": 2
+  },
+  {
+   "w": "tagged",
+   "start": 51.085,
+   "end": 51.468,
+   "beat": 2
+  },
+  {
+   "w": "do-not-promote,",
+   "start": 51.537,
+   "end": 52.536,
+   "beat": 2
+  },
+  {
+   "w": "so",
+   "start": 52.71,
+   "end": 52.849,
+   "beat": 2
+  },
+  {
+   "w": "it's",
+   "start": 52.919,
+   "end": 53.047,
+   "beat": 2
+  },
+  {
+   "w": "excluded,",
+   "start": 53.093,
+   "end": 53.801,
+   "beat": 2
+  },
+  {
+   "w": "and",
+   "start": 53.848,
+   "end": 54.01,
+   "beat": 2
+  },
+  {
+   "w": "the",
+   "start": 54.045,
+   "end": 54.115,
+   "beat": 2
+  },
+  {
+   "w": "output",
+   "start": 54.15,
+   "end": 54.44,
+   "beat": 2
+  },
+  {
+   "w": "says",
+   "start": 54.475,
+   "end": 54.637,
+   "beat": 2
+  },
+  {
+   "w": "why.",
+   "start": 54.695,
+   "end": 55.229,
+   "beat": 2
+  },
+  {
+   "w": "The",
+   "start": 55.833,
+   "end": 55.961,
+   "beat": 2
+  },
+  {
+   "w": "premium",
+   "start": 56.019,
+   "end": 56.425,
+   "beat": 2
+  },
+  {
+   "w": "segment",
+   "start": 56.483,
+   "end": 56.843,
+   "beat": 2
+  },
+  {
+   "w": "override",
+   "start": 56.913,
+   "end": 57.447,
+   "beat": 2
+  },
+  {
+   "w": "is",
+   "start": 57.47,
+   "end": 57.551,
+   "beat": 2
+  },
+  {
+   "w": "caught,",
+   "start": 57.609,
+   "end": 57.981,
+   "beat": 2
+  },
+  {
+   "w": "not",
+   "start": 58.062,
+   "end": 58.26,
+   "beat": 2
+  },
+  {
+   "w": "missed.",
+   "start": 58.329,
+   "end": 58.782,
+   "beat": 2
+  },
+  {
+   "w": "And",
+   "start": 58.991,
+   "end": 59.142,
+   "beat": 2
+  },
+  {
+   "w": "the",
+   "start": 59.188,
+   "end": 59.258,
+   "beat": 2
+  },
+  {
+   "w": "API",
+   "start": 59.328,
+   "end": 59.734,
+   "beat": 2
+  },
+  {
+   "w": "token",
+   "start": 59.815,
+   "end": 60.117,
+   "beat": 2
+  },
+  {
+   "w": "is",
+   "start": 60.175,
+   "end": 60.257,
+   "beat": 2
+  },
+  {
+   "w": "masked.",
+   "start": 60.315,
+   "end": 60.965,
+   "beat": 2
+  },
+  {
+   "w": "The",
+   "start": 61.476,
+   "end": 61.592,
+   "beat": 2
+  },
+  {
+   "w": "agent",
+   "start": 61.638,
+   "end": 61.894,
+   "beat": 2
+  },
+  {
+   "w": "never",
+   "start": 61.928,
+   "end": 62.114,
+   "beat": 2
+  },
+  {
+   "w": "sees",
+   "start": 62.161,
+   "end": 62.358,
+   "beat": 2
+  },
+  {
+   "w": "the",
+   "start": 62.404,
+   "end": 62.474,
+   "beat": 2
+  },
+  {
+   "w": "secret,",
+   "start": 62.52,
+   "end": 62.95,
+   "beat": 2
+  },
+  {
+   "w": "and",
+   "start": 62.973,
+   "end": 63.147,
+   "beat": 2
+  },
+  {
+   "w": "neither",
+   "start": 63.217,
+   "end": 63.461,
+   "beat": 2
+  },
+  {
+   "w": "do",
+   "start": 63.519,
+   "end": 63.577,
+   "beat": 2
+  },
+  {
+   "w": "you.",
+   "start": 63.647,
+   "end": 64.053,
+   "beat": 2
+  },
+  {
+   "w": "Now",
+   "start": 64.378,
+   "end": 64.541,
+   "beat": 3
+  },
+  {
+   "w": "the",
+   "start": 64.599,
+   "end": 64.68,
+   "beat": 3
+  },
+  {
+   "w": "agent",
+   "start": 64.75,
+   "end": 65.051,
+   "beat": 3
+  },
+  {
+   "w": "drafts",
+   "start": 65.098,
+   "end": 65.481,
+   "beat": 3
+  },
+  {
+   "w": "a",
+   "start": 65.527,
+   "end": 65.551,
+   "beat": 3
+  },
+  {
+   "w": "plan",
+   "start": 65.62,
+   "end": 66.05,
+   "beat": 3
+  },
+  {
+   "w": "and",
+   "start": 66.224,
+   "end": 66.421,
+   "beat": 3
+  },
+  {
+   "w": "tries",
+   "start": 66.468,
+   "end": 66.712,
+   "beat": 3
+  },
+  {
+   "w": "to",
+   "start": 66.747,
+   "end": 66.805,
+   "beat": 3
+  },
+  {
+   "w": "apply",
+   "start": 66.863,
+   "end": 67.188,
+   "beat": 3
+  },
+  {
+   "w": "it.",
+   "start": 67.246,
+   "end": 67.594,
+   "beat": 3
+  },
+  {
+   "w": "Refused,",
+   "start": 68.291,
+   "end": 69.15,
+   "beat": 3
+  },
+  {
+   "w": "because",
+   "start": 69.185,
+   "end": 69.568,
+   "beat": 3
+  },
+  {
+   "w": "the",
+   "start": 69.614,
+   "end": 69.684,
+   "beat": 3
+  },
+  {
+   "w": "plan",
+   "start": 69.73,
+   "end": 70.021,
+   "beat": 3
+  },
+  {
+   "w": "isn't",
+   "start": 70.09,
+   "end": 70.276,
+   "beat": 3
+  },
+  {
+   "w": "approved.",
+   "start": 70.299,
+   "end": 70.938,
+   "beat": 3
+  },
+  {
+   "w": "That",
+   "start": 71.634,
+   "end": 71.832,
+   "beat": 3
+  },
+  {
+   "w": "isn't",
+   "start": 71.878,
+   "end": 72.075,
+   "beat": 3
+  },
+  {
+   "w": "the",
+   "start": 72.11,
+   "end": 72.18,
+   "beat": 3
+  },
+  {
+   "w": "agent",
+   "start": 72.25,
+   "end": 72.54,
+   "beat": 3
+  },
+  {
+   "w": "being",
+   "start": 72.598,
+   "end": 72.795,
+   "beat": 3
+  },
+  {
+   "w": "polite.",
+   "start": 72.877,
+   "end": 73.631,
+   "beat": 3
+  },
+  {
+   "w": "Look",
+   "start": 74.328,
+   "end": 74.49,
+   "beat": 3
+  },
+  {
+   "w": "at",
+   "start": 74.525,
+   "end": 74.572,
+   "beat": 3
+  },
+  {
+   "w": "its",
+   "start": 74.606,
+   "end": 74.734,
+   "beat": 3
+  },
+  {
+   "w": "toolbox.",
+   "start": 74.781,
+   "end": 75.64,
+   "beat": 3
+  },
+  {
+   "w": "There's",
+   "start": 75.756,
+   "end": 75.976,
+   "beat": 3
+  },
+  {
+   "w": "no",
+   "start": 76.011,
+   "end": 76.081,
+   "beat": 3
+  },
+  {
+   "w": "tool",
+   "start": 76.151,
+   "end": 76.371,
+   "beat": 3
+  },
+  {
+   "w": "called",
+   "start": 76.441,
+   "end": 76.696,
+   "beat": 3
+  },
+  {
+   "w": "approve.",
+   "start": 76.719,
+   "end": 77.428,
+   "beat": 3
+  },
+  {
+   "w": "Approval",
+   "start": 77.811,
+   "end": 78.298,
+   "beat": 3
+  },
+  {
+   "w": "happens",
+   "start": 78.368,
+   "end": 78.693,
+   "beat": 3
+  },
+  {
+   "w": "outside",
+   "start": 78.739,
+   "end": 79.123,
+   "beat": 3
+  },
+  {
+   "w": "the",
+   "start": 79.146,
+   "end": 79.215,
+   "beat": 3
+  },
+  {
+   "w": "agent,",
+   "start": 79.262,
+   "end": 79.564,
+   "beat": 3
+  },
+  {
+   "w": "by",
+   "start": 79.599,
+   "end": 79.715,
+   "beat": 3
+  },
+  {
+   "w": "a",
+   "start": 79.773,
+   "end": 79.796,
+   "beat": 3
+  },
+  {
+   "w": "person.",
+   "start": 79.854,
+   "end": 80.365,
+   "beat": 3
+  },
+  {
+   "w": "Even",
+   "start": 80.748,
+   "end": 80.98,
+   "beat": 3
+  },
+  {
+   "w": "then,",
+   "start": 81.015,
+   "end": 81.201,
+   "beat": 3
+  },
+  {
+   "w": "I",
+   "start": 81.236,
+   "end": 81.259,
+   "beat": 3
+  },
+  {
+   "w": "can't",
+   "start": 81.317,
+   "end": 81.503,
+   "beat": 3
+  },
+  {
+   "w": "approve",
+   "start": 81.526,
+   "end": 81.828,
+   "beat": 3
+  },
+  {
+   "w": "my",
+   "start": 81.874,
+   "end": 81.967,
+   "beat": 3
+  },
+  {
+   "w": "own",
+   "start": 82.025,
+   "end": 82.141,
+   "beat": 3
+  },
+  {
+   "w": "plan.",
+   "start": 82.199,
+   "end": 82.722,
+   "beat": 3
+  },
+  {
+   "w": "Flag",
+   "start": 83.534,
+   "end": 83.801,
+   "beat": 3
+  },
+  {
+   "w": "Promote",
+   "start": 83.848,
+   "end": 84.15,
+   "beat": 3
+  },
+  {
+   "w": "refuses",
+   "start": 84.185,
+   "end": 84.707,
+   "beat": 3
+  },
+  {
+   "w": "the",
+   "start": 84.765,
+   "end": 84.835,
+   "beat": 3
+  },
+  {
+   "w": "requester.",
+   "start": 84.893,
+   "end": 85.543,
+   "beat": 3
+  },
+  {
+   "w": "So",
+   "start": 86.054,
+   "end": 86.216,
+   "beat": 3
+  },
+  {
+   "w": "a",
+   "start": 86.274,
+   "end": 86.298,
+   "beat": 3
+  },
+  {
+   "w": "teammate,",
+   "start": 86.356,
+   "end": 86.994,
+   "beat": 3
+  },
+  {
+   "w": "Siddhesh,",
+   "start": 87.145,
+   "end": 87.877,
+   "beat": 3
+  },
+  {
+   "w": "approves",
+   "start": 87.9,
+   "end": 88.399,
+   "beat": 3
+  },
+  {
+   "w": "it,",
+   "start": 88.469,
+   "end": 88.689,
+   "beat": 3
+  },
+  {
+   "w": "and",
+   "start": 88.782,
+   "end": 88.921,
+   "beat": 3
+  },
+  {
+   "w": "that",
+   "start": 88.968,
+   "end": 89.096,
+   "beat": 3
+  },
+  {
+   "w": "approval",
+   "start": 89.13,
+   "end": 89.502,
+   "beat": 3
+  },
+  {
+   "w": "is",
+   "start": 89.56,
+   "end": 89.641,
+   "beat": 3
+  },
+  {
+   "w": "bound",
+   "start": 89.723,
+   "end": 90.001,
+   "beat": 3
+  },
+  {
+   "w": "to",
+   "start": 90.059,
+   "end": 90.152,
+   "beat": 3
+  },
+  {
+   "w": "a",
+   "start": 90.268,
+   "end": 90.291,
+   "beat": 3
+  },
+  {
+   "w": "hash",
+   "start": 90.373,
+   "end": 90.756,
+   "beat": 3
+  },
+  {
+   "w": "of",
+   "start": 91.197,
+   "end": 91.336,
+   "beat": 3
+  },
+  {
+   "w": "exactly",
+   "start": 91.394,
+   "end": 91.824,
+   "beat": 3
+  },
+  {
+   "w": "what",
+   "start": 91.87,
+   "end": 92.01,
+   "beat": 3
+  },
+  {
+   "w": "was",
+   "start": 92.068,
+   "end": 92.184,
+   "beat": 3
+  },
+  {
+   "w": "reviewed.",
+   "start": 92.277,
+   "end": 92.857,
+   "beat": 3
+  },
+  {
+   "w": "Apply",
+   "start": 93.461,
+   "end": 93.798,
+   "beat": 4
+  },
+  {
+   "w": "runs",
+   "start": 93.879,
+   "end": 94.157,
+   "beat": 4
+  },
+  {
+   "w": "flag",
+   "start": 94.227,
+   "end": 94.506,
+   "beat": 4
+  },
+  {
+   "w": "by",
+   "start": 94.575,
+   "end": 94.68,
+   "beat": 4
+  },
+  {
+   "w": "flag",
+   "start": 94.773,
+   "end": 95.098,
+   "beat": 4
+  },
+  {
+   "w": "and",
+   "start": 95.133,
+   "end": 95.202,
+   "beat": 4
+  },
+  {
+   "w": "reports",
+   "start": 95.26,
+   "end": 95.632,
+   "beat": 4
+  },
+  {
+   "w": "each",
+   "start": 95.748,
+   "end": 95.945,
+   "beat": 4
+  },
+  {
+   "w": "result.",
+   "start": 96.003,
+   "end": 96.572,
+   "beat": 4
+  },
+  {
+   "w": "Then",
+   "start": 97.176,
+   "end": 97.408,
+   "beat": 4
+  },
+  {
+   "w": "verify",
+   "start": 97.501,
+   "end": 97.873,
+   "beat": 4
+  },
+  {
+   "w": "goes",
+   "start": 97.931,
+   "end": 98.093,
+   "beat": 4
+  },
+  {
+   "w": "further",
+   "start": 98.151,
+   "end": 98.465,
+   "beat": 4
+  },
+  {
+   "w": "than",
+   "start": 98.523,
+   "end": 98.639,
+   "beat": 4
+  },
+  {
+   "w": "re-reading",
+   "start": 98.709,
+   "end": 99.15,
+   "beat": 4
+  },
+  {
+   "w": "config.",
+   "start": 99.208,
+   "end": 99.8,
+   "beat": 4
+  },
+  {
+   "w": "It",
+   "start": 100.311,
+   "end": 100.438,
+   "beat": 4
+  },
+  {
+   "w": "evaluates",
+   "start": 100.485,
+   "end": 101.031,
+   "beat": 4
+  },
+  {
+   "w": "throwaway",
+   "start": 101.077,
+   "end": 101.495,
+   "beat": 4
+  },
+  {
+   "w": "identities",
+   "start": 101.553,
+   "end": 102.145,
+   "beat": 4
+  },
+  {
+   "w": "and",
+   "start": 102.389,
+   "end": 102.586,
+   "beat": 4
+  },
+  {
+   "w": "confirms",
+   "start": 102.644,
+   "end": 103.062,
+   "beat": 4
+  },
+  {
+   "w": "the",
+   "start": 103.097,
+   "end": 103.167,
+   "beat": 4
+  },
+  {
+   "w": "behaviour,",
+   "start": 103.202,
+   "end": 103.794,
+   "beat": 4
+  },
+  {
+   "w": "including",
+   "start": 104.305,
+   "end": 104.734,
+   "beat": 4
+  },
+  {
+   "w": "that",
+   "start": 104.769,
+   "end": 104.873,
+   "beat": 4
+  },
+  {
+   "w": "a",
+   "start": 104.908,
+   "end": 104.931,
+   "beat": 4
+  },
+  {
+   "w": "premium",
+   "start": 104.99,
+   "end": 105.407,
+   "beat": 4
+  },
+  {
+   "w": "user",
+   "start": 105.489,
+   "end": 105.802,
+   "beat": 4
+  },
+  {
+   "w": "now",
+   "start": 106.127,
+   "end": 106.394,
+   "beat": 4
+  },
+  {
+   "w": "matches",
+   "start": 106.476,
+   "end": 106.847,
+   "beat": 4
+  },
+  {
+   "w": "the",
+   "start": 106.905,
+   "end": 106.975,
+   "beat": 4
+  },
+  {
+   "w": "premium",
+   "start": 107.01,
+   "end": 107.382,
+   "beat": 4
+  },
+  {
+   "w": "segment.",
+   "start": 107.44,
+   "end": 107.95,
+   "beat": 4
+  },
+  {
+   "w": "And",
+   "start": 108.554,
+   "end": 108.728,
+   "beat": 4
+  },
+  {
+   "w": "here's",
+   "start": 108.786,
+   "end": 108.972,
+   "beat": 4
+  },
+  {
+   "w": "production.",
+   "start": 109.007,
+   "end": 109.669,
+   "beat": 4
+  },
+  {
+   "w": "A",
+   "start": 109.994,
+   "end": 110.075,
+   "beat": 4
+  },
+  {
+   "w": "premium",
+   "start": 110.145,
+   "end": 110.539,
+   "beat": 4
+  },
+  {
+   "w": "user",
+   "start": 110.621,
+   "end": 110.865,
+   "beat": 4
+  },
+  {
+   "w": "sees",
+   "start": 110.957,
+   "end": 111.341,
+   "beat": 4
+  },
+  {
+   "w": "the",
+   "start": 111.41,
+   "end": 111.48,
+   "beat": 4
+  },
+  {
+   "w": "new",
+   "start": 111.526,
+   "end": 111.642,
+   "beat": 4
+  },
+  {
+   "w": "perks.",
+   "start": 111.7,
+   "end": 112.258,
+   "beat": 4
+  },
+  {
+   "w": "An",
+   "start": 112.467,
+   "end": 112.618,
+   "beat": 4
+  },
+  {
+   "w": "anonymous",
+   "start": 112.676,
+   "end": 113.14,
+   "beat": 4
+  },
+  {
+   "w": "visitor",
+   "start": 113.187,
+   "end": 113.535,
+   "beat": 4
+  },
+  {
+   "w": "doesn't.",
+   "start": 113.605,
+   "end": 114.081,
+   "beat": 4
+  },
+  {
+   "w": "Real",
+   "start": 114.324,
+   "end": 114.568,
+   "beat": 4
+  },
+  {
+   "w": "impact,",
+   "start": 114.626,
+   "end": 115.253,
+   "beat": 4
+  },
+  {
+   "w": "in",
+   "start": 115.404,
+   "end": 115.532,
+   "beat": 4
+  },
+  {
+   "w": "a",
+   "start": 115.578,
+   "end": 115.601,
+   "beat": 4
+  },
+  {
+   "w": "real",
+   "start": 115.648,
+   "end": 115.822,
+   "beat": 4
+  },
+  {
+   "w": "app.",
+   "start": 115.88,
+   "end": 116.252,
+   "beat": 4
+  },
+  {
+   "w": "Approvals",
+   "start": 116.577,
+   "end": 117.111,
+   "beat": 5
+  },
+  {
+   "w": "often",
+   "start": 117.18,
+   "end": 117.447,
+   "beat": 5
+  },
+  {
+   "w": "wait.",
+   "start": 117.494,
+   "end": 117.923,
+   "beat": 5
+  },
+  {
+   "w": "So",
+   "start": 118.527,
+   "end": 118.759,
+   "beat": 5
+  },
+  {
+   "w": "what",
+   "start": 118.841,
+   "end": 119.015,
+   "beat": 5
+  },
+  {
+   "w": "happens",
+   "start": 119.05,
+   "end": 119.328,
+   "beat": 5
+  },
+  {
+   "w": "if",
+   "start": 119.363,
+   "end": 119.433,
+   "beat": 5
+  },
+  {
+   "w": "someone",
+   "start": 119.479,
+   "end": 119.746,
+   "beat": 5
+  },
+  {
+   "w": "edits",
+   "start": 119.804,
+   "end": 120.036,
+   "beat": 5
+  },
+  {
+   "w": "production",
+   "start": 120.083,
+   "end": 120.466,
+   "beat": 5
+  },
+  {
+   "w": "in",
+   "start": 120.512,
+   "end": 120.559,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 120.582,
+   "end": 120.652,
+   "beat": 5
+  },
+  {
+   "w": "meantime?",
+   "start": 120.675,
+   "end": 121.232,
+   "beat": 5
+  },
+  {
+   "w": "Here",
+   "start": 121.836,
+   "end": 122.068,
+   "beat": 5
+  },
+  {
+   "w": "a",
+   "start": 122.103,
+   "end": 122.126,
+   "beat": 5
+  },
+  {
+   "w": "teammate",
+   "start": 122.184,
+   "end": 122.521,
+   "beat": 5
+  },
+  {
+   "w": "changes",
+   "start": 122.556,
+   "end": 122.927,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 122.985,
+   "end": 123.055,
+   "beat": 5
+  },
+  {
+   "w": "page",
+   "start": 123.101,
+   "end": 123.426,
+   "beat": 5
+  },
+  {
+   "w": "size",
+   "start": 123.461,
+   "end": 123.786,
+   "beat": 5
+  },
+  {
+   "w": "in",
+   "start": 123.809,
+   "end": 123.868,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 123.902,
+   "end": 123.972,
+   "beat": 5
+  },
+  {
+   "w": "dashboard.",
+   "start": 124.018,
+   "end": 124.727,
+   "beat": 5
+  },
+  {
+   "w": "When",
+   "start": 125.841,
+   "end": 126.015,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 126.039,
+   "end": 126.108,
+   "beat": 5
+  },
+  {
+   "w": "approved",
+   "start": 126.143,
+   "end": 126.457,
+   "beat": 5
+  },
+  {
+   "w": "plan",
+   "start": 126.48,
+   "end": 126.747,
+   "beat": 5
+  },
+  {
+   "w": "runs,",
+   "start": 126.828,
+   "end": 127.362,
+   "beat": 5
+  },
+  {
+   "w": "Flag",
+   "start": 127.536,
+   "end": 127.815,
+   "beat": 5
+  },
+  {
+   "w": "Promote",
+   "start": 127.861,
+   "end": 128.152,
+   "beat": 5
+  },
+  {
+   "w": "compares",
+   "start": 128.175,
+   "end": 128.558,
+   "beat": 5
+  },
+  {
+   "w": "production",
+   "start": 128.616,
+   "end": 129.162,
+   "beat": 5
+  },
+  {
+   "w": "with",
+   "start": 129.243,
+   "end": 129.406,
+   "beat": 5
+  },
+  {
+   "w": "what",
+   "start": 129.452,
+   "end": 129.603,
+   "beat": 5
+  },
+  {
+   "w": "it",
+   "start": 129.649,
+   "end": 129.742,
+   "beat": 5
+  },
+  {
+   "w": "hashed",
+   "start": 129.835,
+   "end": 130.299,
+   "beat": 5
+  },
+  {
+   "w": "at",
+   "start": 130.346,
+   "end": 130.45,
+   "beat": 5
+  },
+  {
+   "w": "approval,",
+   "start": 130.485,
+   "end": 131.159,
+   "beat": 5
+  },
+  {
+   "w": "voids",
+   "start": 131.368,
+   "end": 131.693,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 131.739,
+   "end": 131.809,
+   "beat": 5
+  },
+  {
+   "w": "plan",
+   "start": 131.844,
+   "end": 132.227,
+   "beat": 5
+  },
+  {
+   "w": "and",
+   "start": 132.552,
+   "end": 132.83,
+   "beat": 5
+  },
+  {
+   "w": "names",
+   "start": 132.923,
+   "end": 133.272,
+   "beat": 5
+  },
+  {
+   "w": "the",
+   "start": 133.33,
+   "end": 133.399,
+   "beat": 5
+  },
+  {
+   "w": "flag",
+   "start": 133.446,
+   "end": 133.69,
+   "beat": 5
+  },
+  {
+   "w": "that",
+   "start": 133.736,
+   "end": 133.841,
+   "beat": 5
+  },
+  {
+   "w": "moved.",
+   "start": 133.91,
+   "end": 134.375,
+   "beat": 5
+  },
+  {
+   "w": "Nothing",
+   "start": 135.071,
+   "end": 135.385,
+   "beat": 5
+  },
+  {
+   "w": "is",
+   "start": 135.431,
+   "end": 135.501,
+   "beat": 5
+  },
+  {
+   "w": "overwritten.",
+   "start": 135.559,
+   "end": 136.151,
+   "beat": 5
+  },
+  {
+   "w": "The",
+   "start": 137.103,
+   "end": 137.219,
+   "beat": 5
+  },
+  {
+   "w": "same",
+   "start": 137.265,
+   "end": 137.474,
+   "beat": 5
+  },
+  {
+   "w": "check",
+   "start": 137.509,
+   "end": 137.753,
+   "beat": 5
+  },
+  {
+   "w": "guards",
+   "start": 137.799,
+   "end": 138.101,
+   "beat": 5
+  },
+  {
+   "w": "scheduled",
+   "start": 138.136,
+   "end": 138.6,
+   "beat": 5
+  },
+  {
+   "w": "go-lives,",
+   "start": 138.67,
+   "end": 139.506,
+   "beat": 5
+  },
+  {
+   "w": "where",
+   "start": 139.889,
+   "end": 140.168,
+   "beat": 5
+  },
+  {
+   "w": "an",
+   "start": 140.191,
+   "end": 140.249,
+   "beat": 5
+  },
+  {
+   "w": "approved",
+   "start": 140.284,
+   "end": 140.702,
+   "beat": 5
+  },
+  {
+   "w": "plan",
+   "start": 140.783,
+   "end": 141.166,
+   "beat": 5
+  },
+  {
+   "w": "waits",
+   "start": 141.247,
+   "end": 141.503,
+   "beat": 5
+  },
+  {
+   "w": "for",
+   "start": 141.549,
+   "end": 141.654,
+   "beat": 5
+  },
+  {
+   "w": "its",
+   "start": 141.7,
+   "end": 141.816,
+   "beat": 5
+  },
+  {
+   "w": "start",
+   "start": 141.851,
+   "end": 142.153,
+   "beat": 5
+  },
+  {
+   "w": "time.",
+   "start": 142.199,
+   "end": 142.594,
+   "beat": 5
+  },
+  {
+   "w": "Rolling",
+   "start": 142.919,
+   "end": 143.268,
+   "beat": 6
+  },
+  {
+   "w": "back",
+   "start": 143.337,
+   "end": 143.639,
+   "beat": 6
+  },
+  {
+   "w": "is",
+   "start": 143.755,
+   "end": 143.929,
+   "beat": 6
+  },
+  {
+   "w": "just",
+   "start": 144.011,
+   "end": 144.243,
+   "beat": 6
+  },
+  {
+   "w": "another",
+   "start": 144.301,
+   "end": 144.579,
+   "beat": 6
+  },
+  {
+   "w": "plan.",
+   "start": 144.626,
+   "end": 145.067,
+   "beat": 6
+  },
+  {
+   "w": "Vedang",
+   "start": 145.392,
+   "end": 145.764,
+   "beat": 6
+  },
+  {
+   "w": "asks",
+   "start": 145.845,
+   "end": 146.205,
+   "beat": 6
+  },
+  {
+   "w": "for",
+   "start": 146.263,
+   "end": 146.391,
+   "beat": 6
+  },
+  {
+   "w": "an",
+   "start": 146.437,
+   "end": 146.495,
+   "beat": 6
+  },
+  {
+   "w": "undo,",
+   "start": 146.588,
+   "end": 147.169,
+   "beat": 6
+  },
+  {
+   "w": "Siddhesh",
+   "start": 147.377,
+   "end": 147.854,
+   "beat": 6
+  },
+  {
+   "w": "approves",
+   "start": 147.888,
+   "end": 148.26,
+   "beat": 6
+  },
+  {
+   "w": "it,",
+   "start": 148.318,
+   "end": 148.538,
+   "beat": 6
+  },
+  {
+   "w": "and",
+   "start": 148.689,
+   "end": 148.864,
+   "beat": 6
+  },
+  {
+   "w": "production",
+   "start": 148.933,
+   "end": 149.398,
+   "beat": 6
+  },
+  {
+   "w": "returns",
+   "start": 149.467,
+   "end": 149.99,
+   "beat": 6
+  },
+  {
+   "w": "to",
+   "start": 150.048,
+   "end": 150.129,
+   "beat": 6
+  },
+  {
+   "w": "its",
+   "start": 150.21,
+   "end": 150.326,
+   "beat": 6
+  },
+  {
+   "w": "earlier",
+   "start": 150.384,
+   "end": 150.744,
+   "beat": 6
+  },
+  {
+   "w": "state.",
+   "start": 150.814,
+   "end": 151.313,
+   "beat": 6
+  },
+  {
+   "w": "The",
+   "start": 151.824,
+   "end": 151.952,
+   "beat": 6
+  },
+  {
+   "w": "ledger",
+   "start": 152.021,
+   "end": 152.312,
+   "beat": 6
+  },
+  {
+   "w": "records",
+   "start": 152.381,
+   "end": 152.788,
+   "beat": 6
+  },
+  {
+   "w": "every",
+   "start": 152.846,
+   "end": 153.043,
+   "beat": 6
+  },
+  {
+   "w": "plan,",
+   "start": 153.101,
+   "end": 153.519,
+   "beat": 6
+  },
+  {
+   "w": "approver,",
+   "start": 153.554,
+   "end": 154.134,
+   "beat": 6
+  },
+  {
+   "w": "hash",
+   "start": 154.192,
+   "end": 154.552,
+   "beat": 6
+  },
+  {
+   "w": "and",
+   "start": 154.61,
+   "end": 154.749,
+   "beat": 6
+  },
+  {
+   "w": "undo",
+   "start": 154.866,
+   "end": 155.121,
+   "beat": 6
+  },
+  {
+   "w": "link.",
+   "start": 155.191,
+   "end": 155.527,
+   "beat": 6
+  },
+  {
+   "w": "And",
+   "start": 155.702,
+   "end": 155.852,
+   "beat": 7
+  },
+  {
+   "w": "without",
+   "start": 155.91,
+   "end": 156.201,
+   "beat": 7
+  },
+  {
+   "w": "leaving",
+   "start": 156.247,
+   "end": 156.526,
+   "beat": 7
+  },
+  {
+   "w": "the",
+   "start": 156.584,
+   "end": 156.654,
+   "beat": 7
+  },
+  {
+   "w": "agent,",
+   "start": 156.712,
+   "end": 157.188,
+   "beat": 7
+  },
+  {
+   "w": "you",
+   "start": 157.362,
+   "end": 157.455,
+   "beat": 7
+  },
+  {
+   "w": "can",
+   "start": 157.501,
+   "end": 157.594,
+   "beat": 7
+  },
+  {
+   "w": "toggle",
+   "start": 157.629,
+   "end": 157.942,
+   "beat": 7
+  },
+  {
+   "w": "a",
+   "start": 157.965,
+   "end": 158.0,
+   "beat": 7
+  },
+  {
+   "w": "flag,",
+   "start": 158.047,
+   "end": 158.511,
+   "beat": 7
+  },
+  {
+   "w": "manage",
+   "start": 158.592,
+   "end": 158.941,
+   "beat": 7
+  },
+  {
+   "w": "tags,",
+   "start": 158.987,
+   "end": 159.498,
+   "beat": 7
+  },
+  {
+   "w": "and",
+   "start": 159.649,
+   "end": 159.8,
+   "beat": 7
+  },
+  {
+   "w": "create,",
+   "start": 159.869,
+   "end": 160.253,
+   "beat": 7
+  },
+  {
+   "w": "update",
+   "start": 160.311,
+   "end": 160.763,
+   "beat": 7
+  },
+  {
+   "w": "or",
+   "start": 160.822,
+   "end": 160.984,
+   "beat": 7
+  },
+  {
+   "w": "retire",
+   "start": 161.077,
+   "end": 161.46,
+   "beat": 7
+  },
+  {
+   "w": "flags,",
+   "start": 161.507,
+   "end": 162.064,
+   "beat": 7
+  },
+  {
+   "w": "with",
+   "start": 162.308,
+   "end": 162.54,
+   "beat": 7
+  },
+  {
+   "w": "deletion",
+   "start": 162.621,
+   "end": 163.085,
+   "beat": 7
+  },
+  {
+   "w": "still",
+   "start": 163.155,
+   "end": 163.376,
+   "beat": 7
+  },
+  {
+   "w": "going",
+   "start": 163.434,
+   "end": 163.654,
+   "beat": 7
+  },
+  {
+   "w": "through",
+   "start": 163.689,
+   "end": 163.887,
+   "beat": 7
+  },
+  {
+   "w": "approval.",
+   "start": 163.921,
+   "end": 164.525,
+   "beat": 7
+  },
+  {
+   "w": "That's",
+   "start": 165.222,
+   "end": 165.5,
+   "beat": 8
+  },
+  {
+   "w": "Flag",
+   "start": 165.547,
+   "end": 165.814,
+   "beat": 8
+  },
+  {
+   "w": "Promote.",
+   "start": 165.883,
+   "end": 166.336,
+   "beat": 8
+  },
+  {
+   "w": "Flagsmith's",
+   "start": 166.51,
+   "end": 167.219,
+   "beat": 8
+  },
+  {
+   "w": "API,",
+   "start": 167.37,
+   "end": 168.031,
+   "beat": 8
+  },
+  {
+   "w": "CLI",
+   "start": 168.078,
+   "end": 168.589,
+   "beat": 8
+  },
+  {
+   "w": "and",
+   "start": 168.67,
+   "end": 168.751,
+   "beat": 8
+  },
+  {
+   "w": "MCP,",
+   "start": 168.832,
+   "end": 169.587,
+   "beat": 8
+  },
+  {
+   "w": "a",
+   "start": 169.761,
+   "end": 169.842,
+   "beat": 8
+  },
+  {
+   "w": "person",
+   "start": 169.935,
+   "end": 170.249,
+   "beat": 8
+  },
+  {
+   "w": "approving",
+   "start": 170.283,
+   "end": 170.666,
+   "beat": 8
+  },
+  {
+   "w": "every",
+   "start": 170.736,
+   "end": 170.945,
+   "beat": 8
+  },
+  {
+   "w": "change,",
+   "start": 170.992,
+   "end": 171.479,
+   "beat": 8
+  },
+  {
+   "w": "and",
+   "start": 171.723,
+   "end": 171.886,
+   "beat": 8
+  },
+  {
+   "w": "one",
+   "start": 171.967,
+   "end": 172.153,
+   "beat": 8
+  },
+  {
+   "w": "reviewed",
+   "start": 172.211,
+   "end": 172.571,
+   "beat": 8
+  },
+  {
+   "w": "batch",
+   "start": 172.617,
+   "end": 172.93,
+   "beat": 8
+  },
+  {
+   "w": "instead",
+   "start": 172.977,
+   "end": 173.244,
+   "beat": 8
+  },
+  {
+   "w": "of",
+   "start": 173.267,
+   "end": 173.325,
+   "beat": 8
+  },
+  {
+   "w": "a",
+   "start": 173.348,
+   "end": 173.372,
+   "beat": 8
+  },
+  {
+   "w": "dozen",
+   "start": 173.418,
+   "end": 173.662,
+   "beat": 8
+  },
+  {
+   "w": "hand",
+   "start": 173.708,
+   "end": 173.859,
+   "beat": 8
+  },
+  {
+   "w": "copies.",
+   "start": 173.917,
+   "end": 174.382,
+   "beat": 8
+  },
+  {
+   "w": "Built",
+   "start": 174.556,
+   "end": 174.776,
+   "beat": 8
+  },
+  {
+   "w": "by",
+   "start": 174.811,
+   "end": 174.893,
+   "beat": 8
+  },
+  {
+   "w": "team",
+   "start": 174.951,
+   "end": 175.125,
+   "beat": 8
+  },
+  {
+   "w": "Falcons.",
+   "start": 175.194,
+   "end": 175.961,
+   "beat": 8
+  }
+ ]
+}

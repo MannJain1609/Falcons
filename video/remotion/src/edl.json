@@ -1,0 +1,310 @@
+{
+ "fps": 30,
+ "duration": 179.961,
+ "narration": "narration.mp3",
+ "segments": [
+  {
+   "src": "b0-staging.mp4",
+   "at": 0,
+   "dur": 13.963,
+   "frm": 1.9,
+   "rate": 1.0,
+   "layout": "left",
+   "note": "staging premium"
+  },
+  {
+   "src": "b0-staging.mp4",
+   "at": 13.963,
+   "dur": 3.162,
+   "frm": 15.863332999999999,
+   "rate": 0,
+   "layout": "left",
+   "note": "staging premium (hold)"
+  },
+  {
+   "src": "b0-prod.mp4",
+   "at": 0,
+   "dur": 13.997,
+   "frm": 0.4,
+   "rate": 1.0,
+   "layout": "right",
+   "note": "prod premium"
+  },
+  {
+   "src": "b0-prod.mp4",
+   "at": 13.997,
+   "dur": 3.128,
+   "frm": 14.396666999999999,
+   "rate": 0,
+   "layout": "right",
+   "note": "prod premium (hold)"
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 17.125,
+   "dur": 2.949,
+   "frm": 3.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "staging app_editor-v2"
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 20.074,
+   "dur": 7.778,
+   "frm": 9.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "switch to Production, open again"
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 27.852,
+   "dur": 7.164,
+   "frm": 19.6,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "premium-banner Segment Overrides tab"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 35.016,
+   "dur": 5.921,
+   "frm": 7.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "Claude Code + flag-promote MCP, ready"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 40.937,
+   "dur": 3.0,
+   "frm": 12.95,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "typing the diff prompt"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 43.937,
+   "dur": 3.87,
+   "frm": 15.95,
+   "rate": 5,
+   "layout": "full",
+   "note": "agent working (5x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 47.806999999999995,
+   "dur": 16.571,
+   "frm": 36.6,
+   "rate": 0,
+   "layout": "full",
+   "note": "diff result"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 64.378,
+   "dur": 3.05,
+   "frm": 37.3,
+   "rate": 2,
+   "layout": "full",
+   "note": "typing plan+apply prompt (2x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 67.428,
+   "dur": 2.9,
+   "frm": 43.4,
+   "rate": 8,
+   "layout": "full",
+   "note": "agent working (8x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 70.328,
+   "dur": 4.0,
+   "frm": 66.6,
+   "rate": 0,
+   "layout": "full",
+   "note": "apply refused: not approved"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 74.328,
+   "dur": 6.42,
+   "frm": 68.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "/mcp -> flag-promote -> tools (no approve)"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 80.748,
+   "dur": 12.713,
+   "frm": 2.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "approve --as mann refused; --as siddhesh approved"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 93.461,
+   "dur": 14.263,
+   "frm": 12.1,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "apply, verify"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 107.724,
+   "dur": 0.83,
+   "frm": 26.363333,
+   "rate": 0,
+   "layout": "full",
+   "note": "apply, verify (hold)"
+  },
+  {
+   "src": "b4-prod.mp4",
+   "at": 108.554,
+   "dur": 3.913,
+   "frm": 2.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod premium user: perks"
+  },
+  {
+   "src": "b4-prod.mp4",
+   "at": 112.467,
+   "dur": 4.11,
+   "frm": 14.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod anonymous visitor: no perks"
+  },
+  {
+   "src": "b5-dash.mp4",
+   "at": 116.577,
+   "dur": 9.264,
+   "frm": 2.7,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "teammate edits prod page size -> 5"
+  },
+  {
+   "src": "b5-void.mp4",
+   "at": 125.841,
+   "dur": 11.262,
+   "frm": 2.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "apply -> VOIDED, names app_page-size"
+  },
+  {
+   "src": "b5-void.mp4",
+   "at": 137.103,
+   "dur": 5.816,
+   "frm": 8.6,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "fp plan --help: --not-before"
+  },
+  {
+   "src": "b6-undo.mp4",
+   "at": 142.919,
+   "dur": 6.014,
+   "frm": 2.3,
+   "rate": 2.0784835384103824,
+   "layout": "full",
+   "note": "undo --as vedang, approve siddhesh, apply"
+  },
+  {
+   "src": "b6-prod.mp4",
+   "at": 148.933,
+   "dur": 2.891,
+   "frm": 2.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod back to the old release"
+  },
+  {
+   "src": "b6-undo.mp4",
+   "at": 151.824,
+   "dur": 3.878,
+   "frm": 16.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "ledger with undo= link"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 155.702,
+   "dur": 2.927,
+   "frm": 78.5,
+   "rate": 0,
+   "layout": "full",
+   "note": "tool list: set_flag, tags, create/update/delete"
+  },
+  {
+   "src": "b7-set-flag.mp4",
+   "at": 158.629,
+   "dur": 6.593,
+   "frm": 15.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "fp set-flag app_comments --on"
+  }
+ ],
+ "endcard": {
+  "at": 165.222,
+  "dur": 14.739
+ },
+ "beats": [
+  {
+   "id": "b0",
+   "start": 0.0,
+   "end": 16.614
+  },
+  {
+   "id": "b1",
+   "start": 17.125,
+   "end": 34.772
+  },
+  {
+   "id": "b2",
+   "start": 35.016,
+   "end": 64.053
+  },
+  {
+   "id": "b3",
+   "start": 64.378,
+   "end": 92.857
+  },
+  {
+   "id": "b4",
+   "start": 93.461,
+   "end": 116.252
+  },
+  {
+   "id": "b5",
+   "start": 116.577,
+   "end": 142.594
+  },
+  {
+   "id": "b6",
+   "start": 142.919,
+   "end": 155.527
+  },
+  {
+   "id": "b7",
+   "start": 155.702,
+   "end": 164.525
+  },
+  {
+   "id": "b8",
+   "start": 165.222,
+   "end": 175.961
+  }
+ ]
+}
