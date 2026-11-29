@@ -24,12 +24,13 @@ How the system is built and why. For how to install and drive it, see
 
 ```mermaid
 flowchart TB
-    agent([AI agent]) --> mcp["MCP server<br/>server.py<br/>(no approve / reject)"]
-    human([human]) --> cli["CLI · fp<br/>cli.py<br/>(approve lives here)"]
-    approver([2nd human · approver]) --> cli
+    agent([AI agent<br/>agent account token]) --> mcp["MCP server<br/>server.py<br/>(no approve / reject)"]
+    human([requester<br/>fp login]) --> cli["CLI · fp<br/>cli.py<br/>(approve lives here)"]
+    approver([2nd human · approver<br/>own fp login]) --> cli
 
-    mcp --> core
-    cli --> core
+    mcp --> gate
+    cli --> gate
+    gate["identity.py + authz.py<br/>who: /auth/users/me/<br/>may: my-permissions"] --> core
 
     subgraph core["shared core library (src/flagpromote/)"]
         direction LR
@@ -60,7 +61,10 @@ All under `src/flagpromote/`.
 | `diff.py` | per-aspect diff (`enabled`, `value`, variants, each segment override) with `+ ~ - =` kinds |
 | `hashing.py` | canonical **both-sides** content hash of a plan |
 | `planner.py` | builds a `PlanResult`: reads both envs, diffs, applies refusal rules, hashes, persists; validates `not_before` |
-| `approval.py` | approve / reject / withdraw / edit; enforces allowlist + requester≠approver + editor≠approver |
+| `identity.py` | who is calling: token sources (`FP_USER_TOKEN`, then the `fp login` file, 0600), org-key refusal, `/auth/users/me/` → `Identity(user_id, email)`, `my-permissions`, login/logout |
+| `authz.py` | the account gate in front of the core: approve/reject need `APPROVE_CHANGE_REQUEST` (or env admin) on the target, apply needs `UPDATE_FEATURE_STATE` (+ `MANAGE_SEGMENT_OVERRIDES` for override writes); refuses Api-Key clients; optional approver-must-apply |
+| `runtime.py` | builds the per-command runtime from the caller's **own** token (never the `.env` admin token) and resolves the identity up front |
+| `approval.py` | approve / reject / withdraw / edit; separation of duties by **Flagsmith user id** (requester≠approver, editor≠approver); no names, no allowlist |
 | `apply.py` | drift re-check, single-writer lock, atomic per-flag `__future__` writes, `resume_plan`, scheduled gate |
 | `verify.py` | structural re-diff + behavioural check via throwaway identities; tri-state verdict |
 | `undo.py` | builds a restore plan from the pre-apply snapshot (goes through approval too) |
@@ -72,8 +76,8 @@ All under `src/flagpromote/`.
 | `statemachine.py` | the single source of truth for legal plan transitions |
 | `store.py` | SQLite ledger: plans, approvals, journal, locks, aborts, snapshots; injectable `clock` |
 | `render.py` | JSON-for-MCP + text-for-CLI; secret masking; colour; plain-English summaries |
-| `cli.py` | typer CLI (`fp`); the only place `approve`/`reject` exist |
-| `server.py` | MCP server (stdio); every tool **except** approve/reject |
+| `cli.py` | typer CLI (`fp`); the only place `approve`/`reject` exist; `login`/`whoami`/`logout`; `--as`/`-r` are rejected with a pointer to `fp login` |
+| `server.py` | MCP server (stdio); every tool **except** approve/reject; acts as the account in its own `FP_USER_TOKEN`/credentials file, no identity arguments |
 
 ---
 
@@ -112,11 +116,16 @@ and `apply` is gated until due. When the scheduler fires it, the normal
 
 The ledger is the durable state. Core tables:
 
-- **plans** — id, source/target env, scope, the canonical diff, `plan_hash`, `state`, requester,
+- **plans** — id, source/target env, scope, the canonical diff, `plan_hash`, `state`, requester
+  (`requester_id` = Flagsmith user id, `requester` = email), `editor_ids`, `applied_by(_id)`,
   `reason`, `created_at`/`expires_at`, `not_before` (scheduled apply), pre-apply **snapshot** (for
   undo/recreate), retry/abort bookkeeping.
-- **approvals** — plan id, approver, timestamp, and the **plan_hash the approval was bound to** (so
-  a later edit invalidates it).
+- **approvals** — plan id, approver (`actor_id` = Flagsmith user id, `actor` = email), timestamp,
+  and the **plan_hash the approval was bound to** (so a later edit invalidates it).
+
+All `*_id` columns were added by an idempotent in-place migration; rows written before account
+auth keep `NULL` ids. Such legacy plans can still be withdrawn (by anyone, journaled as
+pre-account-auth) but never approved, rejected or applied — they must be re-planned.
 - **journal** — append-only event log per plan (every transition, drift, retry, void) → `fp status`
   and the queryable `fp ledger`.
 - **locks** — one row per target env: the single-writer apply lock, with holder + acquired-at for
@@ -210,17 +219,25 @@ never blocks, and real drift safety comes from the both-sides hash, not that tim
 ## 10. Deployment & scaling
 
 Today Flag Promote runs as a **single-node** tool: CLI, MCP server and approver all share one local
-SQLite ledger. The separation-of-duties *model* is fully real (requester≠approver, allowlist,
-approval bound to the plan hash, no agent approve tool); the *transport* is the limit — a second
-approver must reach the same `flagpromote.db`.
+SQLite ledger. Identity is real — every actor is a Flagsmith account resolved from its own token,
+separation of duties compares Flagsmith user ids, and approve/apply rights come from the account's
+Flagsmith permissions — but the *ledger* is a local file: a second approver must reach the same
+`flagpromote.db`, and anyone who can write that file can forge rows.
 
 The paths to multi-user are deployment changes, not a redesign:
 
-- point `FLAGPROMOTE_DB_PATH` at a shared volume so approvers act from their own machines;
-- put the shared core behind a thin auth service, turning `--as`/`requester` into a verified
-  identity instead of a caller-supplied string;
+- point `FLAGPROMOTE_DB_PATH` at a shared volume so approvers act from their own machines (each
+  with their own `fp login`);
+- move the ledger behind a small service that verifies the caller's Flagsmith token itself, so the
+  ledger is no longer client-writable;
 - or defer cross-user sign-off to Flagsmith's own **Change Requests** — which this tool already
   refuses to bypass rather than working around.
+
+Residual identity gaps (Flagsmith-side): organisation admins pass every permission check; one
+person can hold two accounts (an admin can invite one, open registration lets anyone create one);
+OSS personal tokens do not expire until `fp logout`; group permissions are deprecated upstream in
+favour of roles; and the OSS audit log stays empty for these writes, so the ledger is the audit
+trail.
 
 The **scheduler** is likewise deployment-shaped: `fp scheduler` is a convenient foreground loop for
 a demo; in production the idempotent `fp run-due` one-shot is driven by cron/launchd so scheduled

@@ -3,7 +3,9 @@
     "flag-promote": {
       "command": "uv",
       "args": ["run", "python", "-m", "flagpromote.server"],
-      "env": {}
+      "env": {
+        "FP_CREDENTIALS_FILE": "secrets/accounts/agent.credentials.json"
+      }
     }
   }
 }

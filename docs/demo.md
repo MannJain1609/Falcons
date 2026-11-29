@@ -2,7 +2,9 @@
 
 A tight narration that hits every Track 02 beat: **Flagsmith core · an AI agent drives it ·
 a human approves · clear output · real impact**. Two speaking parts — the **agent** (MCP, e.g.
-in Claude Code) proposes; the **human** (CLI) approves. Record against local OSS Flagsmith.
+in Claude Code, logged in as `agent@flagpromote.local`) proposes and applies; the **human** (CLI,
+logged in as `approver@flagpromote.local`) approves. Every actor is a real Flagsmith account —
+there are no typed names. Record against local OSS Flagsmith.
 
 > Target length **≤ 3:00**. Beat budget below sums to ~2:55. Record, then jump-cut the one
 > unavoidable wait (the scheduler firing in Beat 4). Optional/longer-cut beats are at the end —
@@ -14,7 +16,16 @@ in Claude Code) proposes; the **human** (CLI) approves. Record against local OSS
 docker compose -f infra/flagsmith/docker-compose.yml up -d   # Flagsmith up
 uv sync
 uv run python scripts/demo_seed.py                           # seed — RE-RUN right before recording to reset
+uv run python scripts/provision_accounts.py                  # requester / approver / agent accounts (idempotent)
+
+alias fp-req='FP_CREDENTIALS_FILE=secrets/accounts/requester.credentials.json uv run fp'
+alias fp-apv='FP_CREDENTIALS_FILE=secrets/accounts/approver.credentials.json uv run fp'
+alias fp-agent='FP_CREDENTIALS_FILE=secrets/accounts/agent.credentials.json uv run fp'
 ```
+
+`.mcp.json` already points the MCP server at the agent account
+(`FP_CREDENTIALS_FILE=secrets/accounts/agent.credentials.json`). The agent account can view and
+update production but holds **no approve permission**; the requester can only view production.
 
 Seeds four `release-42`-tagged flags for Source → Target (`staging` → `production`):
 `demo_checkout-v2` (value + segment override), `demo_banner-copy` (value), `demo_pricing-tiers`
@@ -43,23 +54,30 @@ Have the **MCP server connected in advance** (`.mcp.json`) so the agent beats ar
 
 ## Beat 2 — the agent CANNOT approve; a human does (separation of duties) ~35s
 
-**Agent:** *"Create and apply the plan."* It calls `plan`, gets an id, tries to apply → **refused,
-not approved.**
+**Agent:** *"Create and apply the plan."* It calls `plan` (the result says `acting_as:
+agent@flagpromote.local`), gets an id, tries to apply → **refused, not approved.**
 
-> "Look at the agent's toolbox — there is no `approve` tool. What proposes a change can't bless it."
+> "Look at the agent's toolbox — there is no `approve` tool, and its Flagsmith account has no
+> approve permission either. What proposes a change can't bless it."
 
 **Human (CLI):**
 
 ```bash
-uv run fp approve <plan_id> --as mann        # ❌ requester cannot approve their own plan
-uv run fp approve <plan_id> --as siddhesh    # ✅ APPROVED, bound to the plan hash
+fp-agent approve <plan_id>     # ❌ separation of duties: agent@… requested this plan (same user id)
+fp-req   approve <plan_id>     # ❌ requester@… lacks APPROVE_CHANGE_REQUEST on production
+fp-apv   approve <plan_id>     # ✅ APPROVED by approver@… (Flagsmith user id N), bound to the plan hash
 ```
+
+> "Who you are is your Flagsmith login, not a name you type — `--as` doesn't exist."
 
 ## Beat 3 — apply + verify (real impact, clear output) ~30s
 
+**Agent:** *"It's approved — apply it, then verify."* (`apply` runs with the agent's own token.)
+
 ```bash
-uv run fp apply  <plan_id> --as siddhesh     # ✅ APPLIED — per-flag results (re-hashes both sides first)
-uv run fp verify <plan_id>                   # ✅ VERIFIED
+# or from the CLI:
+fp-agent apply  <plan_id>      # ✅ APPLIED — per-flag results (re-hashes both sides first)
+fp-agent verify <plan_id>      # ✅ VERIFIED
 ```
 
 > "Apply re-hashes both environments first — if production had drifted, it voids instead of
@@ -71,11 +89,12 @@ uv run fp verify <plan_id>                   # ✅ VERIFIED
 The headline feature. A regional banner that must go live at a set time.
 
 ```bash
-uv run fp plan    -r mann --reason "india banner go-live" -f demo_banner-copy \
-                  --not-before "$(date -v+45S -u +%Y-%m-%dT%H:%M:%SZ)"   # ~45s out
-uv run fp approve <id> --as siddhesh          # reviewed up front, by a human
-uv run fp apply   <id> --as siddhesh          # ❌ "scheduled: not before … (in 44s)"
-uv run fp scheduler --as scheduler --interval 15   # watch it fire when due  ── JUMP-CUT the wait here
+fp-req   plan --reason "india banner go-live" -f demo_banner-copy \
+              --not-before "$(date -v+45S -u +%Y-%m-%dT%H:%M:%SZ)"   # ~45s out (GNU: date -d '+45 sec')
+fp-req   approve <id>          # ❌ separation of duties: same Flagsmith account (user id)
+fp-apv   approve <id>          # reviewed up front, by a human
+fp-agent apply   <id>          # ❌ "scheduled: not before … (in 44s)"
+fp-agent scheduler --interval 15   # watch it fire when due  ── JUMP-CUT the wait here
 ```
 
 > "Approved now by a human, but the *write* is deferred to go-live. When it fires it re-hashes
@@ -85,10 +104,10 @@ uv run fp scheduler --as scheduler --interval 15   # watch it fire when due  ─
 ## Beat 5 — undo + the audit trail ~20s
 
 ```bash
-uv run fp undo    <plan_id> --as mann         # restore plan (through approval too)
-uv run fp approve <undo_id> --as vedang
-uv run fp apply   <undo_id> --as vedang       # production restored from the snapshot
-uv run fp ledger  --actor siddhesh            # every plan hash, approver, undo link, drift event
+fp-req   undo    <plan_id>     # restore plan (through approval too)
+fp-apv   approve <undo_id>
+fp-agent apply   <undo_id>     # production restored from the snapshot
+fp-req   ledger                # every plan hash, requester#id, approver#id, undo link, drift event
 ```
 
 > "Undo is itself an approved plan, restored from the pre-apply snapshot — and every action is in
@@ -105,7 +124,7 @@ uv run fp ledger  --actor siddhesh            # every plan hash, approver, undo 
 
 ### Live drift refusal (if you have ~30s to spare)
 Before Beat 3's apply, edit `demo_checkout-v2` on **Target** in the dashboard (set value
-`v1-hotfix`), then `uv run fp apply <plan_id> --as siddhesh` → **VOIDED: "target changed:
+`v1-hotfix`), then `fp-agent apply <plan_id>` → **VOIDED: "target changed:
 [demo_checkout-v2]"**. Visceral, but needs a second window and a manual edit — the same
 drift-safety point is already narrated in Beats 3 and 4.
 
@@ -126,9 +145,10 @@ uv run fp users --env target                        # persisted identities
 > live-state proof.
 
 ### More ideas
-- **Kill-switch in seconds** — `fp set-flag demo_payouts --disable --as siddhesh`: governance for
+- **Kill-switch in seconds** — `fp-agent set-flag demo_payouts --disable`: governance for
   planned promotions, an instant lever for incidents (still journaled, drift-checked, undoable).
 - **Governed delete + recreate** — even destroying a flag takes two-person review + a restore snapshot.
 - **`--json` on any verb** — the whole surface is machine-readable, not just pretty output.
 - **The refusal reel** — a 10s montage of everything it *won't* do (kill-switch, running experiment,
-  Change-Request-protected target, self-approval): safety as a feature.
+  Change-Request-protected target, self-approval by account id, `--as`, the org master key, the
+  requester's own direct write to production → refused by Flagsmith itself): safety as a feature.
