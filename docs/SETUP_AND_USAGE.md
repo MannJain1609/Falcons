@@ -288,3 +288,33 @@ against a **real local Flagsmith**, not mocks. Every governance rule has at leas
 tries to break it: self-approval, editor approval, drift on either side, kill-switch and
 running-experiment refusals, crash resume, stuck locks, secret masking. Live tests auto-skip if
 Flagsmith is unreachable or no API token is set, so the pure-logic suite still runs anywhere.
+
+---
+
+## 13. Known limitations
+
+- **Identities are seeded names, not authentication.** Requester/approver names (`siddhesh`,
+  `mann`, `vedang`) are an allowlist for the hackathon; there is no cryptographic auth, and MCP
+  `requester`/`actor` are caller-supplied strings. The server still enforces requester != approver
+  and editor != approver, and exposes no approve tool to agents.
+- **Approval is single-node: the approver needs access to the same ledger.** The approval is
+  recorded in a local SQLite ledger (`flagpromote.db`, owner-only `0600`, path overridable via
+  `FLAGPROMOTE_DB_PATH`), so a second approver must reach that same database — same host, or a
+  shared filesystem/volume. Making approvers act from their own machines is a deployment change:
+  point `FLAGPROMOTE_DB_PATH` at a shared volume, put the shared core behind a thin auth service
+  (so `--as` becomes a verified identity), or defer cross-user sign-off to Flagsmith's own Change
+  Requests (which this tool already refuses to bypass).
+- **"Target newer" warning is informational and over-eager.** The `__future__` write path does
+  not bump the feature-state `updated_at` the planner reads, so recency degrades to creation order
+  and the note can fire on every changing flag. It is shown once per plan, never blocks, and drift
+  safety comes from the both-sides content hash, not this timestamp.
+- Built and verified against **local OSS Flagsmith 2.295.2**; the org-admin token on OSS cannot
+  create projects, so live tests seed throwaway namespaced features in the existing project.
+- Undo restores the **pre-apply snapshot** (including any drift value present at plan time), not
+  an earlier original; it cannot recall audit-log rows, already-fired webhooks, or evaluations
+  already served.
+- A sub-millisecond window remains between a flag's pre-write re-read and its PATCH (Flagsmith
+  exposes no ETag); the re-read narrows but cannot eliminate it.
+- Not exercised live: running-experiment, pipeline-override and Change-Request-protected-target
+  refusals (they need Experimentation, release pipelines or CR setups); they are covered by
+  planner-level tests.
