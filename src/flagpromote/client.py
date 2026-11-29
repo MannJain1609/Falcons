@@ -116,6 +116,21 @@ class FlagsmithClient:
     def api(self, method: str, path: str, **kw: Any) -> Any:
         return self._request(method, f"{self.s.api_url}{path}", **kw)
 
+    # -- caller identity (Flagsmith user accounts) --------------------------------------
+    def me(self) -> dict[str, Any]:
+        """The Flagsmith user behind this client's token (401 = bad token; an org Api-Key
+        is not user-bound and errors)."""
+        return self.api("GET", "/auth/users/me/")
+
+    def my_env_permissions(self, env_key: str) -> dict[str, Any]:
+        """The caller's own permissions on one environment: `{permissions: [...], admin}`."""
+        return self.api("GET", f"/environments/{env_key}/my-permissions/")
+
+    def logout(self) -> None:
+        """Revoke this client's token server-side (Flagsmith keeps one token per user, so
+        every session using it — CLI, MCP server — is logged out)."""
+        self.api("POST", "/auth/logout/")
+
     def _future_url(self, env_key: str, feature_id: int, seg_id: int | None = None) -> str:
         base = f"{self._root}/api/__future__/environments/{env_key}/features/{feature_id}/"
         if seg_id is not None:
