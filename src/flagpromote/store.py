@@ -15,11 +15,20 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
+from .identity import Identity
+
 UTC = timezone.utc
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _account(who: object, role: str) -> Identity:
+    """Every actor the ledger records is a Flagsmith account; free-text names are refused."""
+    if not isinstance(who, Identity):
+        raise TypeError(f"the {role} must be a Flagsmith account (Identity), not {type(who).__name__}")
+    return who
 
 
 SCHEMA = """
@@ -34,11 +43,15 @@ CREATE TABLE IF NOT EXISTS plans (
     approved_hash TEXT,
     reason TEXT,
     requester TEXT NOT NULL,
+    requester_id INTEGER,
     scope_tag TEXT,
     prune INTEGER NOT NULL DEFAULT 0,
     pipeline_seg_ids TEXT NOT NULL DEFAULT '[]',
     expected_items INTEGER,
     editors TEXT NOT NULL DEFAULT '[]',
+    editor_ids TEXT NOT NULL DEFAULT '[]',
+    applied_by TEXT,
+    applied_by_id INTEGER,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     not_before TEXT
@@ -62,6 +75,7 @@ CREATE TABLE IF NOT EXISTS approvals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     plan_id TEXT NOT NULL,
     actor TEXT NOT NULL,
+    actor_id INTEGER,
     decision TEXT NOT NULL,
     reason TEXT,
     bound_hash TEXT,
@@ -84,11 +98,14 @@ CREATE TABLE IF NOT EXISTS locks (
 CREATE TABLE IF NOT EXISTS aborts (
     plan_id TEXT PRIMARY KEY,
     requested_by TEXT,
+    requested_by_id INTEGER,
     at TEXT NOT NULL
 );
 """
 
-_REQUIRED_PLAN_COLS = {"scope_tag", "prune", "pipeline_seg_ids", "expected_items", "not_before"}
+_REQUIRED_PLAN_COLS = {"scope_tag", "prune", "pipeline_seg_ids", "expected_items", "not_before",
+                       "requester_id", "editor_ids", "applied_by", "applied_by_id"}
+_REQUIRED_APPROVAL_COLS = {"actor_id", "requested_by_id"}   # approvals + aborts
 
 
 class Store:
@@ -120,6 +137,8 @@ class Store:
                         self._c.execute("PRAGMA journal_mode=WAL")
                     self._c.execute("PRAGMA synchronous=NORMAL")
                 cols = {r["name"] for r in self._c.execute("PRAGMA table_info(plans)")}
+                acols = {r["name"] for r in self._c.execute("PRAGMA table_info(approvals)")}
+                acols |= {r["name"] for r in self._c.execute("PRAGMA table_info(aborts)")}
                 tables = {
                     r["name"]
                     for r in self._c.execute(
@@ -127,7 +146,8 @@ class Store:
                     )
                 }
                 needed_tables = {"plans", "plan_items", "snapshots", "approvals", "journal", "locks", "aborts"}
-                if not needed_tables.issubset(tables) or not _REQUIRED_PLAN_COLS.issubset(cols):
+                if (not needed_tables.issubset(tables) or not _REQUIRED_PLAN_COLS.issubset(cols)
+                        or not _REQUIRED_APPROVAL_COLS.issubset(acols)):
                     with self.transaction():
                         for stmt in SCHEMA.strip().split(";"):
                             s = stmt.strip()
@@ -154,6 +174,21 @@ class Store:
             self._c.execute("ALTER TABLE plans ADD COLUMN expected_items INTEGER")
         if "not_before" not in cols:
             self._c.execute("ALTER TABLE plans ADD COLUMN not_before TEXT")
+        # Flagsmith-account identity (NULL on rows written before account auth)
+        if "requester_id" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN requester_id INTEGER")
+        if "editor_ids" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN editor_ids TEXT NOT NULL DEFAULT '[]'")
+        if "applied_by" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN applied_by TEXT")
+        if "applied_by_id" not in cols:
+            self._c.execute("ALTER TABLE plans ADD COLUMN applied_by_id INTEGER")
+        acols = {r["name"] for r in self._c.execute("PRAGMA table_info(approvals)")}
+        if "actor_id" not in acols:
+            self._c.execute("ALTER TABLE approvals ADD COLUMN actor_id INTEGER")
+        bcols = {r["name"] for r in self._c.execute("PRAGMA table_info(aborts)")}
+        if "requested_by_id" not in bcols:
+            self._c.execute("ALTER TABLE aborts ADD COLUMN requested_by_id INTEGER")
 
     @contextlib.contextmanager
     def transaction(self):
@@ -181,23 +216,24 @@ class Store:
     # -- plans -------------------------------------------------------------
     def create_plan(self, *, source_env_id: int, source_env_key: str,
                     target_env_id: int, target_env_key: str, plan_hash: str,
-                    reason: str, requester: str, ttl_hours: int = 24,
+                    reason: str, requester: Identity, ttl_hours: int = 24,
                     kind: str = "promote", parent_plan_id: str | None = None,
                     scope_tag: str | None = None, prune: bool = False,
                     pipeline_seg_ids: list[int] | tuple[int, ...] = (),
                     expected_items: int | None = None,
                     not_before: str | None = None) -> str:
+        who = _account(requester, "requester")
         pid = uuid.uuid4().hex[:12]
         now = self.clock()
         seg_json = json.dumps(sorted(set(int(x) for x in pipeline_seg_ids)))
         with self.transaction():
             self._c.execute(
                 "INSERT INTO plans (id, kind, parent_plan_id, source_env_id, source_env_key, "
-                "target_env_id, target_env_key, state, plan_hash, reason, requester, scope_tag, "
-                "prune, pipeline_seg_ids, expected_items, created_at, expires_at, not_before) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "target_env_id, target_env_key, state, plan_hash, reason, requester, requester_id, "
+                "scope_tag, prune, pipeline_seg_ids, expected_items, created_at, expires_at, not_before) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, kind, parent_plan_id, source_env_id, source_env_key, target_env_id,
-                 target_env_key, "PLANNED", plan_hash, reason, requester, scope_tag,
+                 target_env_key, "PLANNED", plan_hash, reason, who.principal, who.user_id, scope_tag,
                  int(bool(prune)), seg_json, expected_items,
                  now.isoformat(), (now + timedelta(hours=ttl_hours)).isoformat(), not_before))
         return pid
@@ -214,15 +250,28 @@ class Store:
         with self.transaction():
             self._c.execute("UPDATE plans SET approved_hash=? WHERE id=?", (h, plan_id))
 
-    def add_editor(self, plan_id: str, actor: str) -> None:
+    def add_editor(self, plan_id: str, actor: Identity) -> None:
+        who = _account(actor, "editor")
         with self.transaction():
             p = self.get_plan(plan_id)
-            editors = set(json.loads(p["editors"])) | {actor}
-            self._c.execute("UPDATE plans SET editors=? WHERE id=?", (json.dumps(sorted(editors)), plan_id))
+            editors = set(json.loads(p["editors"])) | {who.principal}
+            ids = set(json.loads(p["editor_ids"] or "[]")) | {who.user_id}
+            self._c.execute("UPDATE plans SET editors=?, editor_ids=? WHERE id=?",
+                            (json.dumps(sorted(editors)), json.dumps(sorted(ids)), plan_id))
 
     def editors(self, plan_id: str) -> list[str]:
         p = self.get_plan(plan_id)
         return json.loads(p["editors"]) if p else []
+
+    def editor_ids(self, plan_id: str) -> list[int]:
+        p = self.get_plan(plan_id)
+        return json.loads(p["editor_ids"] or "[]") if p else []
+
+    def set_applied_by(self, plan_id: str, actor: Identity) -> None:
+        who = _account(actor, "applier")
+        with self.transaction():
+            self._c.execute("UPDATE plans SET applied_by=?, applied_by_id=? WHERE id=?",
+                            (who.principal, who.user_id, plan_id))
 
     def is_expired(self, plan_id: str) -> bool:
         p = self.get_plan(plan_id)
@@ -278,12 +327,14 @@ class Store:
         return {r["feature_id"]: json.loads(r["full_future_json"]) for r in rows}
 
     # -- approvals / journal ----------------------------------------------
-    def record_approval(self, plan_id: str, actor: str, decision: str,
+    def record_approval(self, plan_id: str, actor: Identity, decision: str,
                         reason: str | None = None, bound_hash: str | None = None) -> None:
+        who = _account(actor, "approver")
         with self.transaction():
             self._c.execute(
-                "INSERT INTO approvals (plan_id, actor, decision, reason, bound_hash, at) VALUES (?,?,?,?,?,?)",
-                (plan_id, actor, decision, reason, bound_hash, self.clock().isoformat()))
+                "INSERT INTO approvals (plan_id, actor, actor_id, decision, reason, bound_hash, at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (plan_id, who.principal, who.user_id, decision, reason, bound_hash, self.clock().isoformat()))
 
     def approvals(self, plan_id: str) -> list[dict[str, Any]]:
         rows = self._c.execute("SELECT * FROM approvals WHERE plan_id=? ORDER BY id", (plan_id,)).fetchall()
@@ -339,10 +390,12 @@ class Store:
         return (self.clock() - datetime.fromisoformat(lk["heartbeat_at"])).total_seconds()
 
     # -- cooperative abort (flow 32) --------------------------------------
-    def request_abort(self, plan_id: str, requested_by: str | None = None) -> None:
+    def request_abort(self, plan_id: str, requested_by: Identity) -> None:
+        who = _account(requested_by, "abort requester")
         with self.transaction():
-            self._c.execute("INSERT OR REPLACE INTO aborts (plan_id, requested_by, at) VALUES (?,?,?)",
-                            (plan_id, requested_by, self.clock().isoformat()))
+            self._c.execute("INSERT OR REPLACE INTO aborts (plan_id, requested_by, requested_by_id, at) "
+                            "VALUES (?,?,?,?)",
+                            (plan_id, who.principal, who.user_id, self.clock().isoformat()))
 
     def is_abort_requested(self, plan_id: str) -> bool:
         return self._c.execute("SELECT 1 FROM aborts WHERE plan_id=?", (plan_id,)).fetchone() is not None
@@ -354,7 +407,8 @@ class Store:
     # -- ledger ------------------------------------------------------------
     def ledger(self, *, target_env_id: int | None = None, requester: str | None = None,
                actor: str | None = None, tag: str | None = None,
-               since: str | None = None, until: str | None = None) -> list[dict[str, Any]]:
+               since: str | None = None, until: str | None = None,
+               user_id: int | None = None) -> list[dict[str, Any]]:
         """Queryable plan ledger (flow 21). Filter by target env, requester, actor
         (requester OR an approver on the plan), scope tag, and created-at date range.
         Each row is enriched with its binding approver, any voided-approval event, the
@@ -375,20 +429,31 @@ class Store:
             q += (" AND (requester=? OR id IN "
                   "(SELECT plan_id FROM approvals WHERE actor=?))")
             args += [actor, actor]
+        if user_id is not None:
+            q += (" AND (requester_id=? OR id IN "
+                  "(SELECT plan_id FROM approvals WHERE actor_id=?))")
+            args += [user_id, user_id]
         q += " ORDER BY created_at DESC"
         rows = [dict(r) for r in self._c.execute(q, args).fetchall()]
         for r in rows:
-            r["approver"] = self._binding_approver(r["id"])
+            r["approver"], r["approver_id"] = self._binding_approver(r["id"])
             r["voided_approval"] = self._was_voided_after_approval(r["id"])
             r["undo_plan_id"] = self._undo_link(r["id"])
             r["retries"] = sum(1 for j in self.journal(r["id"]) if j["status"] == "FLAG_FAILED")
         return rows
 
-    def _binding_approver(self, plan_id: str) -> str | None:
+    def _binding_approver(self, plan_id: str) -> tuple[str | None, int | None]:
         row = self._c.execute(
-            "SELECT actor FROM approvals WHERE plan_id=? AND decision='APPROVED' "
+            "SELECT actor, actor_id FROM approvals WHERE plan_id=? AND decision='APPROVED' "
             "ORDER BY id DESC LIMIT 1", (plan_id,)).fetchone()
-        return row["actor"] if row else None
+        return (row["actor"], row["actor_id"]) if row else (None, None)
+
+    def binding_approval(self, plan_id: str) -> dict[str, Any] | None:
+        """The APPROVED decision the plan's approved_hash is bound to (latest wins)."""
+        row = self._c.execute(
+            "SELECT * FROM approvals WHERE plan_id=? AND decision='APPROVED' "
+            "ORDER BY id DESC LIMIT 1", (plan_id,)).fetchone()
+        return dict(row) if row else None
 
     def _was_voided_after_approval(self, plan_id: str) -> bool:
         has_approval = self._c.execute(

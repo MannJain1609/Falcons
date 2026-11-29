@@ -1,18 +1,25 @@
-"""Out-of-band approval, rejection and withdrawal (flows 5, 6, 7, 15, 16).
+"""Out-of-band approval, rejection and withdrawal (flows 5, 7, 15, 16).
 
-Separation of duties (NIST AC-5): the approver must be a named person on the allowlist
-and must not be the requester or any editor of the plan. There is deliberately NO agent
-"approve" tool — approval is a human action recorded here, bound to the plan hash at the
-moment of approval so a later edit voids it.
+Every principal is a Flagsmith user account (`identity.Identity`); there are no free-text
+names. Separation of duties (NIST AC-5) is decided by Flagsmith user id alone: the approver
+must not be the requester or any editor of the plan, whatever email or label either
+account shows. Whether the account is *allowed* to approve on the target environment is a
+Flagsmith permission (APPROVE_CHANGE_REQUEST or environment admin), checked by the
+account gate in `authz.py`, which is the only path the CLI uses. There is deliberately NO
+agent "approve" tool — approval is a human action recorded here, bound to the plan hash at
+the moment of approval so a later edit voids it.
+
+Plans written before account auth carry no requester id; they can be withdrawn by any
+account (so they stop blocking their flags) but never approved, rejected or applied.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import dataclasses
 import json
-import unicodedata
 
 from .hashing import plan_hash
+from .identity import Identity
 from .models import FlagConfig, PlanState
 from .statemachine import next_state
 from .store import Store
@@ -28,21 +35,31 @@ class Decision:
     state: str
     actor: str
     bound_hash: str | None = None
+    actor_id: int | None = None
 
 
-# Visible-looking-blank letters/symbols that are not in C*/Z*/M* but render as nothing.
-_INVISIBLE_FILLERS = {"\u2800", "\u3164", "\u115f", "\u1160", "\uffa0", "\u180e"}
+def _account(who: object, role: str) -> Identity:
+    if not isinstance(who, Identity):
+        raise ApprovalError(f"the {role} must be an authenticated Flagsmith account "
+                            f"(`fp login`), not {type(who).__name__}")
+    return who
 
 
-def _canon_actor(name: str) -> str:
-    """Identity canonicalisation for separation-of-duties comparisons only (the allowlist
-    stays exact): NFKC + casefold, then drop every control/format/unassigned (C*),
-    separator (Z*) and combining-mark (M*) codepoint plus blank filler glyphs."""
-    folded = unicodedata.normalize("NFKC", name).casefold()
-    return "".join(
-        ch for ch in folded
-        if unicodedata.category(ch)[0] not in ("C", "Z", "M") and ch not in _INVISIBLE_FILLERS
-    )
+def separation_violation(store: Store, plan: dict, who: Identity, verb: str) -> str | None:
+    """Why `who` may not `verb` (approve/reject) `plan`, or None. Pure id comparison."""
+    pid = plan["id"]
+    nxt = f"`fp approve {pid}`" if verb == "approve" else f"`fp reject {pid} --reason \"...\"`"
+    if plan.get("requester_id") is None:
+        return (f"plan {pid} was created before Flagsmith account auth and has no account-bound "
+                f"requester; it cannot be {verb}d — withdraw it (`fp withdraw {pid}`) and re-plan")
+    if who.user_id == plan["requester_id"]:
+        return (f"separation of duties: the requester cannot {verb} their own plan {pid} "
+                f"(same Flagsmith account, user id {who.user_id}); another account with approve "
+                f"permission on the target environment must run {nxt}")
+    if who.user_id in store.editor_ids(pid):
+        return (f"separation of duties: an editor of plan {pid} cannot {verb} it "
+                f"(Flagsmith user id {who.user_id}); another account with approve permission must run {nxt}")
+    return None
 
 
 def _strip_seg_ids(cfg: FlagConfig, skip_ids: set[int]) -> FlagConfig:
@@ -89,16 +106,17 @@ def _load(store: Store, plan_id: str) -> dict:
     return plan
 
 
-def approve(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, ...],
-            reason: str | None = None) -> Decision:
+def approve(store: Store, plan_id: str, approver: Identity, *, reason: str | None = None) -> Decision:
+    who = _account(approver, "approver")
     with store.transaction():
         plan = _load(store, plan_id)
         cur = PlanState(plan["state"])
         # flow 9: approving an already-approved plan is idempotent (no second write).
         if cur == PlanState.APPROVED:
-            prior = next((a for a in store.approvals(plan_id) if a["decision"] == "APPROVED"), None)
+            prior = store.binding_approval(plan_id) or {}
             return Decision(plan_id=plan_id, state=cur.value,
-                            actor=(prior or {}).get("actor", approver),
+                            actor=prior.get("actor", who.principal),
+                            actor_id=prior.get("actor_id"),
                             bound_hash=plan["approved_hash"])
         if cur != PlanState.PLANNED:
             raise ApprovalError(
@@ -109,36 +127,22 @@ def approve(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, 
             raise ApprovalError(
                 f"plan {plan_id} has expired; run `fp plan` again to refresh the hash"
             )
-
-        if approver not in approvers:
-            raise ApprovalError(
-                f"{approver!r} is not on the approver allowlist {list(approvers)} for plan {plan_id}; "
-                f"run `fp approve {plan_id} --as <approver>` with an allowlisted reviewer"
-            )
-        canon_apv = _canon_actor(approver)
-        if canon_apv == _canon_actor(plan["requester"]):
-            raise ApprovalError(
-                f"separation of duties: the requester cannot approve their own plan {plan_id} "
-                f"(requester {plan['requester']!r}); have an allowlisted reviewer run "
-                f"`fp approve {plan_id} --as <approver>`"
-            )
-        if canon_apv in {_canon_actor(e) for e in store.editors(plan_id)}:
-            raise ApprovalError(
-                f"separation of duties: an editor of plan {plan_id} cannot approve it; "
-                f"have another allowlisted reviewer run `fp approve {plan_id} --as <approver>`"
-            )
+        why = separation_violation(store, plan, who, "approve")
+        if why:
+            raise ApprovalError(why)
         _verify_plan_integrity(store, plan)
 
         new = next_state(cur, "approve")
-        store.record_approval(plan_id, approver, "APPROVED", reason=reason, bound_hash=plan["plan_hash"])
+        store.record_approval(plan_id, who, "APPROVED", reason=reason, bound_hash=plan["plan_hash"])
         store.set_approved_hash(plan_id, plan["plan_hash"])
         store.set_state(plan_id, new.value)
-        store.add_journal(plan_id, "APPROVED", detail=f"approved by {approver}")
-        return Decision(plan_id=plan_id, state=new.value, actor=approver, bound_hash=plan["plan_hash"])
+        store.add_journal(plan_id, "APPROVED", detail=f"approved by {who.principal} (user {who.user_id})")
+        return Decision(plan_id=plan_id, state=new.value, actor=who.principal,
+                        actor_id=who.user_id, bound_hash=plan["plan_hash"])
 
 
-def reject(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, ...],
-           reason: str | None = None) -> Decision:
+def reject(store: Store, plan_id: str, approver: Identity, *, reason: str | None = None) -> Decision:
+    who = _account(approver, "reviewer")
     with store.transaction():
         plan = _load(store, plan_id)
         cur = PlanState(plan["state"])
@@ -149,27 +153,23 @@ def reject(store: Store, plan_id: str, approver: str, *, approvers: tuple[str, .
         if not (reason and reason.strip()):
             raise ApprovalError(
                 f"rejection of plan {plan_id} requires a reason (flow 7); "
-                f"run `fp reject {plan_id} --as {approver} --reason \"...\"`"
+                f"run `fp reject {plan_id} --reason \"...\"`"
             )
-        if approver not in approvers:
-            raise ApprovalError(
-                f"{approver!r} is not on the approver allowlist {list(approvers)} for plan {plan_id}; "
-                f"run `fp reject {plan_id} --as <approver> --reason \"...\"` with an allowlisted reviewer"
-            )
-        canon_apv = _canon_actor(approver)
-        if canon_apv == _canon_actor(plan["requester"]) or canon_apv in {_canon_actor(e) for e in store.editors(plan_id)}:
-            raise ApprovalError(
-                f"the requester/an editor cannot reject their own plan {plan_id} (reject is a "
-                f"reviewer decision); run `fp withdraw {plan_id} --as {approver}` to cancel it"
-            )
+        why = separation_violation(store, plan, who, "reject")
+        if why:
+            if plan.get("requester_id") is not None:
+                why += f"; to cancel your own plan run `fp withdraw {plan_id}`"
+            raise ApprovalError(why)
         new = next_state(cur, "reject")
-        store.record_approval(plan_id, approver, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])
+        store.record_approval(plan_id, who, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])
         store.set_state(plan_id, new.value)
-        store.add_journal(plan_id, "REJECTED", detail=f"rejected by {approver}: {reason or ''}")
-        return Decision(plan_id=plan_id, state=new.value, actor=approver)
+        store.add_journal(plan_id, "REJECTED",
+                          detail=f"rejected by {who.principal} (user {who.user_id}): {reason or ''}")
+        return Decision(plan_id=plan_id, state=new.value, actor=who.principal, actor_id=who.user_id)
 
 
-def withdraw(store: Store, plan_id: str, requester: str, *, reason: str | None = None) -> Decision:
+def withdraw(store: Store, plan_id: str, requester: Identity, *, reason: str | None = None) -> Decision:
+    who = _account(requester, "requester")
     with store.transaction():
         plan = _load(store, plan_id)
         cur = PlanState(plan["state"])
@@ -178,13 +178,17 @@ def withdraw(store: Store, plan_id: str, requester: str, *, reason: str | None =
                 f"cannot withdraw plan {plan_id} in state {cur.value} (only PLANNED plans can be withdrawn); "
                 f"inspect with `fp status {plan_id}`"
             )
-        canon = _canon_actor(requester)
-        if canon != _canon_actor(plan["requester"]) and canon not in {_canon_actor(e) for e in store.editors(plan_id)}:
+        legacy = plan.get("requester_id") is None
+        if not legacy and who.user_id != plan["requester_id"] and who.user_id not in store.editor_ids(plan_id):
             raise ApprovalError(
                 f"only the requester or an editor may withdraw plan {plan_id} "
-                f"(requester {plan['requester']!r}); run `fp withdraw {plan_id} --as {plan['requester']}`"
+                f"(requester {plan['requester']!r}, Flagsmith user id {plan['requester_id']}); "
+                f"you are user id {who.user_id}; only that account can run `fp withdraw {plan_id}` "
+                f"(reviewers use `fp reject {plan_id} --reason \"...\"`)"
             )
         new = next_state(cur, "withdraw")
         store.set_state(plan_id, new.value)
-        store.add_journal(plan_id, "WITHDRAWN", detail=f"withdrawn by {requester}: {reason or ''}")
-        return Decision(plan_id=plan_id, state=new.value, actor=requester)
+        note = " (pre-account-auth plan)" if legacy else ""
+        store.add_journal(plan_id, "WITHDRAWN",
+                          detail=f"withdrawn by {who.principal} (user {who.user_id}){note}: {reason or ''}")
+        return Decision(plan_id=plan_id, state=new.value, actor=who.principal, actor_id=who.user_id)

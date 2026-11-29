@@ -41,23 +41,18 @@ class Settings:
     source_env_id: int
     target_env_key: str
     target_env_id: int
-    # Demo approver allowlist (CONTEXT.md pre-approved decision).
-    approvers: tuple[str, ...] = ("siddhesh", "mann", "vedang")
-    # Per-target-env allowlists (flow 6); falls back to `approvers` when an env is absent.
-    env_approvers: dict[int, tuple[str, ...]] = field(default_factory=dict)
     db_path: str = str(REPO_ROOT / "flagpromote.db")
     plan_ttl_hours: int = 24
     batch_cap: int = 50
     # a lock whose heartbeat is younger than this is "fresh" and needs --force to break (flow 27)
     lock_stale_seconds: int = 60
+    # FP_APPLY_REQUIRES_APPROVER: only the Flagsmith account that approved a plan may apply it
+    # (off by default so an agent account can apply what a human approved).
+    require_approver_applies: bool = False
     # provenance of each resolved key: "env var" | ".env" | "default" | "explicit settings"
     sources: dict[str, str] = field(default_factory=dict, compare=False)
     # keys where a process env var replaced a DIFFERENT value present in .env (silent-redirect guard)
     overridden: dict[str, str] = field(default_factory=dict, compare=False)
-
-    def approvers_for(self, target_env_id: int) -> tuple[str, ...]:
-        """Approver allowlist scoped to a target environment (flow 6)."""
-        return self.env_approvers.get(target_env_id, self.approvers)
 
     def environment_banner(self) -> str:
         """One line naming the resolved source/target environments and where each value came
@@ -94,6 +89,9 @@ class Settings:
             except (TypeError, ValueError):
                 return default
 
+        def _flag(key: str) -> bool:
+            return str(e.get(key, "")).strip().lower() in ("1", "true", "yes", "on")
+
         return Settings(
             api_url=e.get("FLAGSMITH_API_URL", "http://localhost:8000/api/v1").rstrip("/"),
             api_token=e.get("FLAGSMITH_API_TOKEN", ""),
@@ -104,5 +102,6 @@ class Settings:
             target_env_key=e.get("TARGET_ENV_KEY", ""),
             target_env_id=_int("TARGET_ENV_ID"),
             db_path=e.get("FLAGPROMOTE_DB_PATH") or str(REPO_ROOT / "flagpromote.db"),
+            require_approver_applies=_flag("FP_APPLY_REQUIRES_APPROVER"),
             sources=sources, overridden=overridden,
         )

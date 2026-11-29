@@ -13,9 +13,11 @@ an agent can propose a scheduled plan but a human must still approve it before i
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Callable
 
 from .apply import ApplyError, ApplyResult, apply_plan
 from .client import FlagsmithClient, FlagsmithError
+from .identity import Identity
 from .store import Store
 import httpx
 
@@ -27,15 +29,19 @@ class DueOutcome:
     message: str | None = None
 
 
-def run_due(client: FlagsmithClient, store: Store, *, actor: str,
-            target_env_id: int | None = None) -> list[DueOutcome]:
+def run_due(client: FlagsmithClient, store: Store, *, actor: Identity,
+            target_env_id: int | None = None,
+            precheck: Callable[[str], None] | None = None) -> list[DueOutcome]:
     """Apply every APPROVED plan whose `not_before` has passed. One pass, oldest first.
     Each apply still re-hashes both sides and may VOID on drift; a transport/apply error on
-    one plan is recorded and does not stop the others."""
+    one plan is recorded and does not stop the others. `precheck(plan_id)` (the account
+    gate's apply check) may raise ApplyError to skip a plan the caller may not apply."""
     outcomes: list[DueOutcome] = []
     for p in store.due_plans(target_env_id=target_env_id):
         pid = p["id"]
         try:
+            if precheck is not None:
+                precheck(pid)
             res: ApplyResult = apply_plan(client, store, pid, actor=actor)
             outcomes.append(DueOutcome(plan_id=pid, state=res.state, message=res.message))
         except ApplyError as e:

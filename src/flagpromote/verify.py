@@ -79,7 +79,7 @@ def verify_plan(client: FlagsmithClient, store: Store, plan_id: str) -> VerifyRe
     if cur not in (PlanState.APPLIED, PlanState.VERIFIED, PlanState.CONTRADICTED):
         raise VerifyError(
             f"cannot verify plan {plan_id} in state {cur.value} (must be APPLIED); "
-            f"run `fp apply {plan_id} --as <actor>` first or check `fp status {plan_id}`"
+            f"run `fp apply {plan_id}` first or check `fp status {plan_id}`"
         )
 
     target_key = plan["target_env_key"]

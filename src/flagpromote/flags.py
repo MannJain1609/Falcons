@@ -23,6 +23,7 @@ from typing import Any
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import plan_hash
+from .identity import Identity
 from .models import FlagConfig, PlanState
 from .planner import EnvRef
 from .statemachine import can, next_state
@@ -164,7 +165,7 @@ def _recreate_payload(client: FlagsmithClient, feature_row: dict[str, Any],
 
 
 def build_delete_plan(client: FlagsmithClient, store: Store, *,
-                      feature_names: list[str], requester: str, reason: str,
+                      feature_names: list[str], requester: Identity, reason: str,
                       prod_env: EnvRef, ttl_hours: int = 24, batch_cap: int = 50,
                       persist: bool = True) -> DeletePlanResult:
     """Propose a governed deletion. A flag is eligible only if it is (a) NOT enabled in the
@@ -261,7 +262,7 @@ def build_delete_plan(client: FlagsmithClient, store: Store, *,
 
 
 def recreate_deleted_flags(client: FlagsmithClient, store: Store, delete_plan_id: str,
-                           actor: str) -> dict[str, Any]:
+                           actor: Identity) -> dict[str, Any]:
     """Undo of a delete: rebuild the deleted features from the plan's restore snapshot. The
     recreated flags get NEW ids; history/analytics are not restored, and feature-specific
     segments (removed with the flag) cannot come back. Flips the delete plan to UNDONE."""
@@ -327,7 +328,7 @@ def recreate_deleted_flags(client: FlagsmithClient, store: Store, delete_plan_id
     if recreated and can(cur, "undone"):
         store.set_state(delete_plan_id, next_state(cur, "undone").value)
         store.add_journal(delete_plan_id, "UNDONE",
-                          detail=f"recreated {len(recreated)} flag(s) by {actor}")
+                          detail=f"recreated {len(recreated)} flag(s) by {actor.principal} (user {actor.user_id})")
 
     return {
         "delete_plan_id": delete_plan_id,

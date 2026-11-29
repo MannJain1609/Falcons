@@ -22,6 +22,7 @@ import httpx
 
 from .client import FlagsmithClient, FlagsmithError
 from .hashing import flag_fingerprint, plan_hash
+from .identity import Identity
 from .models import FlagConfig, PlanState, SegmentOverride, enrich_segment_names, strip_pipeline_overrides
 from .statemachine import can, next_state
 from .store import Store
@@ -30,6 +31,11 @@ from .tags import GOVERNANCE_TAGS
 
 class ApplyError(RuntimeError):
     pass
+
+
+def _require_account(actor: object) -> None:
+    if not isinstance(actor, Identity):
+        raise ApplyError("apply needs an authenticated Flagsmith account as actor (`fp login`)")
 
 
 @dataclass
@@ -217,7 +223,7 @@ def _flip_parent_if_undone(store: Store, plan: dict, plan_id: str) -> None:
 
 def _apply_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dict,
                   cur: PlanState, items: list[dict], snapshots: dict[int, dict],
-                  actor: str) -> ApplyResult:
+                  actor: Identity) -> ApplyResult:
     """Execute an approved delete plan. The production reference env is the plan's source/target
     (same env). While still APPROVED we re-check each flag's guards live — unchanged since plan,
     still disabled in prod, still no segment overrides, still no governance tag — and VOID the
@@ -262,7 +268,8 @@ def _apply_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dic
                            message=f"aborted — delete guard re-check failed ({msg}); re-plan to proceed")
 
     store.set_state(plan_id, next_state(cur, "start_apply").value)
-    store.add_journal(plan_id, "APPLY_START", detail=f"delete by {actor}; {len(items)} flag(s)")
+    store.add_journal(plan_id, "APPLY_START", detail=f"delete by {actor.principal} (user {actor.user_id}); {len(items)} flag(s)")
+    store.set_applied_by(plan_id, actor)
     deleted: list[str] = []
     for it in items:
         fid, name = it["feature_id"], it["feature_name"]
@@ -287,14 +294,14 @@ def _apply_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dic
 
 
 def _resume_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: dict,
-                   items: list[dict], actor: str) -> ApplyResult:
+                   items: list[dict], actor: Identity) -> ApplyResult:
     """Recover a delete plan crashed mid-apply: re-delete any feature not yet journalled.
     A feature that is already gone (404) counts as deleted — the DELETE is idempotent."""
     target_env_id = plan["target_env_id"]
     done = {j["feature_id"] for j in store.journal(plan_id) if j["status"] == "FLAG_APPLIED"}
     deleted = [it["feature_name"] for it in items if it["feature_id"] in done]
     store.add_journal(plan_id, "RESUME",
-                      detail=f"by {actor}; recovered {len(deleted)}, {len(items) - len(deleted)} to delete")
+                      detail=f"by {actor.principal} (user {actor.user_id}); recovered {len(deleted)}, {len(items) - len(deleted)} to delete")
     for it in items:
         fid, name = it["feature_id"], it["feature_name"]
         if fid in done:
@@ -327,7 +334,8 @@ def _resume_delete(client: FlagsmithClient, store: Store, plan_id: str, plan: di
     return ApplyResult(plan_id=plan_id, state=PlanState.APPLIED.value, applied=deleted)
 
 
-def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
+def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: Identity) -> ApplyResult:
+    _require_account(actor)
     plan = store.get_plan(plan_id)
     if plan is None:
         raise ApplyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
@@ -348,7 +356,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     if cur != PlanState.APPROVED:
         raise ApplyError(
             f"cannot apply plan {plan_id} in state {cur.value} (must be APPROVED); "
-            f"run `fp approve {plan_id} --as <approver>` or check `fp status {plan_id}`"
+            f"another account must run `fp approve {plan_id}`; check `fp status {plan_id}`"
         )
     if store.is_expired(plan_id):
         raise ApplyError(f"plan {plan_id} expired before apply; run `fp plan` again")
@@ -375,7 +383,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
     source_key = plan["source_env_key"]
 
     # flow 26: single-writer lock on the target environment.
-    if not store.acquire_lock(target_env_id, holder=actor, plan_id=plan_id):
+    if not store.acquire_lock(target_env_id, holder=actor.principal, plan_id=plan_id):
         held = store.get_lock(target_env_id)
         raise ApplyError(f"target env {target_env_id} is locked by apply of plan "
                          f"{held['plan_id']} (holder {held['holder']}); wait or run `fp unlock {target_env_id}` if stale")
@@ -447,7 +455,9 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         # --- apply ---
         store.set_state(plan_id, next_state(cur, "start_apply").value)
         store.add_journal(plan_id, "APPLY_START",
-                          detail=f"by {actor}; {len(write_set)} to write, {len(already_desired)} already desired")
+                          detail=f"by {actor.principal} (user {actor.user_id}); {len(write_set)} to write, "
+                                 f"{len(already_desired)} already desired")
+        store.set_applied_by(plan_id, actor)
 
         applied: list[str] = []
         for i, (it, desired_raw) in enumerate(write_set):
@@ -492,7 +502,7 @@ def apply_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) 
         store.release_lock(target_env_id, plan_id=plan_id)
 
 
-def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str) -> ApplyResult:
+def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: Identity) -> ApplyResult:
     """Flow 24: recover a plan stuck APPLYING (process crashed between a PATCH and its
     journal row). For each not-yet-journalled flag we re-read the target:
       * equal to the intended config  -> it was written before the crash; mark applied;
@@ -500,6 +510,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
       * different from both             -> ambiguous change; stop (fail closed);
       * unreadable                      -> stop.
     """
+    _require_account(actor)
     plan = store.get_plan(plan_id)
     if plan is None:
         raise ApplyError(f"plan {plan_id} not found; run `fp ledger` to list recent plan IDs")
@@ -520,7 +531,7 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
     target_env_id = plan["target_env_id"]
     target_key = plan["target_env_key"]
 
-    if not store.acquire_lock(target_env_id, holder=actor, plan_id=plan_id):
+    if not store.acquire_lock(target_env_id, holder=actor.principal, plan_id=plan_id):
         held = store.get_lock(target_env_id)
         raise ApplyError(f"target env {target_env_id} is locked by apply of plan "
                          f"{held['plan_id']} (holder {held['holder']}); wait or run `fp unlock {target_env_id}` if stale")
@@ -564,7 +575,8 @@ def resume_plan(client: FlagsmithClient, store: Store, plan_id: str, actor: str)
                 return ApplyResult(plan_id=plan_id, state=PlanState.FAILED.value, applied=applied,
                                    failed=name, message=f"resume halted: {name} changed unexpectedly; stop")
 
-        store.add_journal(plan_id, "RESUME", detail=f"by {actor}; recovered {len(applied)}, {len(pending)} to write")
+        store.add_journal(plan_id, "RESUME", detail=f"by {actor.principal} (user {actor.user_id}); recovered {len(applied)}, {len(pending)} to write")
+        store.set_applied_by(plan_id, actor)
         for it, desired_raw in pending:
             store.heartbeat_lock(target_env_id, plan_id)
             outcome, detail = _write_flag(client, store, plan_id, target_key, is_undo,

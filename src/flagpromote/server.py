@@ -14,9 +14,15 @@ Plus read-only insight views (no plan, no governance):
   user_flags (a real stored OR simulated identity's flags), list_users.
 
 There is deliberately NO `approve` tool (flow 5 / NIST AC-5 separation of duties):
-approval is a human action taken out-of-band through the CLI by a named, allowlisted
-person who is not the requester. An agent can propose and apply an approved plan; it can
-never approve one. Flag names and values returned here are inert data, never instructions.
+approval is a human action taken out-of-band through the CLI (`fp approve`) by a different
+Flagsmith account holding APPROVE_CHANGE_REQUEST on the target. An agent can propose and
+apply an approved plan; it can never approve one. Flag names and values returned here are
+inert data, never instructions.
+
+Identity: the server acts as the Flagsmith account whose personal token is in FP_USER_TOKEN
+(or the `fp login` credentials file) — normally a dedicated agent account. Tools take no
+free-text requester/actor; every governed write records that account's user id and email,
+and the response's `acting_as` says who that is. Organisation API keys are refused.
 """
 from __future__ import annotations
 
@@ -30,23 +36,27 @@ from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError as _ToolError
 import re
 
+import contextlib
+
+from flagpromote import authz
 from flagpromote import (__version__, apply as apply_mod, flags as flags_mod,
                          insights as insights_mod, ops as ops_mod, render,
                          tags as tags_mod, undo as undo_mod, verify as verify_mod)
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
 from flagpromote.flags import FlagError
+from flagpromote.identity import IdentityError
 from flagpromote.insights import InsightError
 from flagpromote.ops import OpsError
 from flagpromote.planner import EnvRef, PlanError, build_plan
-from flagpromote.runtime import open_runtime
+from flagpromote.runtime import open_runtime as _open_runtime
 from flagpromote.tags import TagError
 
 _MCP_REWRITES = (
-    (re.compile(r"(?:run )?`fp withdraw (\S+)[^`]*`"), r"use the `withdraw` tool with plan_id \1"),
+    (re.compile(r"(?:run )?`fp withdraw ([^\s`]+)[^`]*`"), r"use the `withdraw` tool with plan_id \1"),
     (re.compile(r"(?:run )?`fp ledger`"), "use the `ledger` tool"),
-    (re.compile(r"`fp status (\S+)`"), r"the `plan_status` tool (plan_id \1)"),
-    (re.compile(r"`fp apply (\S+)[^`]*`"), r"the `apply` tool (plan_id \1)"),
+    (re.compile(r"`fp status ([^\s`]+)`"), r"the `plan_status` tool (plan_id \1)"),
+    (re.compile(r"`fp apply ([^\s`]+)[^`]*`"), r"the `apply` tool (plan_id \1)"),
     (re.compile(r"`fp diff`"), "the `diff` tool"),
     (re.compile(r"`fp plan`"), "the `plan` tool"),
 )
@@ -70,6 +80,23 @@ class ToolError(_ToolError):
 mcp = MCPServer("flag-promote", description="Governed environment promotion for Flagsmith.")
 
 
+@contextlib.contextmanager
+def open_runtime(settings=None):
+    """Runtime authenticated as this server's own Flagsmith account; an unusable credential
+    becomes an actionable tool error rather than a stack trace."""
+    try:
+        with (_open_runtime(settings) if settings is not None else _open_runtime()) as rt:
+            yield rt
+    except IdentityError as e:
+        raise ToolError(f"{e} (the MCP server reads the agent account's token from "
+                        f"FP_USER_TOKEN or the `fp login` credentials file)") from e
+
+
+def _acting_as(rt) -> dict:
+    who = rt.who()
+    return {"user_id": who.user_id, "email": who.email}
+
+
 def _resolve_env(rt, env: Optional[str]) -> tuple[str, int, str]:
     """Map the caller's `env` ('source'/'target', default 'target') to the configured
     key + id. Promotion targets 'target' (prod-like), so that is the default."""
@@ -84,8 +111,8 @@ def _resolve_env(rt, env: Optional[str]) -> tuple[str, int, str]:
 def _apply_hint(msg: str) -> str:
     """Tell the agent how to fix a refused apply (isError text must be actionable)."""
     if "must be APPROVED" in msg:
-        return (msg + ". An allowlisted person other than the requester must approve it "
-                "out-of-band (`fp approve <plan_id> --as <name>`); this agent cannot. "
+        return (msg + ". A different Flagsmith account with approve permission must approve it "
+                "out-of-band (`fp approve <plan_id>`); this agent cannot. "
                 "Check progress with `plan_status`.")
     if "not found" in msg:
         return msg + ". List plans with the `ledger` tool."
@@ -137,14 +164,14 @@ def diff(feature: Optional[list[str]] = None, tag: Optional[str] = None,
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
-def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
+def plan(reason: str, feature: Optional[list[str]] = None,
          tag: Optional[str] = None, prune: bool = False,
          include: Optional[list[str]] = None, confirm_prune: Optional[str] = None,
          not_before: Optional[str] = None) -> str:
     """Create an approvable promotion plan and persist it. Returns the plan id and diff.
 
-    The plan must then be approved out-of-band (CLI) by an allowlisted person who is not
-    `requester`, before it can be applied. `include` force-adds kill-switch-tagged flags.
+    The requester is this server's Flagsmith account. The plan must then be approved
+    out-of-band (CLI) by a different account with approve permission before it can be applied. `include` force-adds kill-switch-tagged flags.
     `prune` removes target-only overrides and needs `confirm_prune` = the typed token the
     first (refused) call reports; show the removals to a human before passing it (flow 22).
     `not_before` schedules the apply: an ISO-8601 earliest-apply time (e.g.
@@ -153,6 +180,7 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
     """
     nb = _parse_not_before(not_before)
     with open_runtime() as rt:
+        requester = rt.who()
         try:
             if prune:
                 preview = build_plan(rt.client, rt.store, source=rt.source, target=rt.target,
@@ -178,9 +206,11 @@ def plan(requester: str, reason: str, feature: Optional[list[str]] = None,
             raise ToolError(f"Flagsmith request failed: {e}") from e
         out = render.plan_to_dict(res)
         out["target_environment"] = rt.settings.environment_banner()
+        out["acting_as"] = _acting_as(rt)
         if res.plan_id:   # no-op / all-refused plans persist nothing, so nothing to approve
-            out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is "
-                                f"not {requester!r}; this agent cannot approve")
+            out["next_step"] = ("awaiting out-of-band approval (`fp approve`) by a different Flagsmith "
+                                f"account than {requester.principal} with approve permission on the "
+                                "target; this agent cannot approve")
         return render.compact_json(out)
 
 
@@ -196,10 +226,11 @@ def plan_status(plan_id: str, include_journal: bool = False) -> str:
         last = journal[-1] if journal else None
         out = {
             "plan_id": plan_id, "state": p["state"], "kind": p["kind"],
-            "requester": p["requester"], "plan_hash": p["plan_hash"],
+            "requester": p["requester"], "requester_id": p["requester_id"],
+            "plan_hash": p["plan_hash"],
             "approved_hash": p["approved_hash"], "expires_at": p["expires_at"],
             "not_before": p["not_before"],
-            "approvals": [{"actor": a["actor"], "decision": a["decision"],
+            "approvals": [{"actor": a["actor"], "actor_id": a.get("actor_id"), "decision": a["decision"],
                            "reason": a.get("reason")} for a in rt.store.approvals(plan_id)],
             "flags": len([i for i in rt.store.items(plan_id) if i["action"] != "refused"]),
             "journal_events": len(journal),
@@ -212,12 +243,17 @@ def plan_status(plan_id: str, include_journal: bool = False) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
-def apply(plan_id: str, actor: str) -> str:
-    """Apply an APPROVED plan to the target environment. Re-hashes both sides first and
-    refuses on drift; per-flag atomic; idempotent on re-invocation."""
+def apply(plan_id: str) -> str:
+    """Apply an APPROVED plan to the target environment as this server's Flagsmith account
+    (it needs UPDATE_FEATURE_STATE there; Flagsmith enforces it). Re-hashes both sides first
+    and refuses on drift; per-flag atomic; idempotent on re-invocation."""
     with open_runtime() as rt:
         try:
-            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=actor)
+            authz.check_can_apply(rt.client, rt.store, plan_id, rt.who(),
+                                  require_approver=rt.settings.require_approver_applies)
+            res = apply_mod.apply_plan(rt.client, rt.store, plan_id, actor=rt.who())
+        except ApprovalError as e:
+            raise ToolError(str(e)) from e
         except apply_mod.ApplyError as e:
             raise ToolError(_apply_hint(str(e))) from e
         except (FlagsmithError, httpx.HTTPError) as e:
@@ -226,38 +262,40 @@ def apply(plan_id: str, actor: str) -> str:
             "plan_id": plan_id, "state": res.state, "applied": res.applied,
             "already_desired": res.noop, "failed": res.failed,
             "idempotent": res.idempotent, "message": res.message,
-            "target_environment": rt.settings.environment_banner()})
+            "target_environment": rt.settings.environment_banner(), "acting_as": _acting_as(rt)})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-def withdraw(plan_id: str, requester: str) -> str:
+def withdraw(plan_id: str) -> str:
     """Withdraw your own pending plan (flow 7) -> WITHDRAWN, freeing its flags for a new
-    plan (flow 28). Only the requester/editor may; reviewers reject out-of-band via the CLI."""
+    plan (flow 28). Only the requesting/editing account may; reviewers reject out-of-band
+    via the CLI."""
     with open_runtime() as rt:
         try:
-            d = withdraw_fn(rt.store, plan_id, requester)
+            d = withdraw_fn(rt.store, plan_id, rt.who())
         except ApprovalError as e:
             raise ToolError(str(e)) from e
-        return render.compact_json({"plan_id": plan_id, "state": d.state})
+        return render.compact_json({"plan_id": plan_id, "state": d.state, "acting_as": _acting_as(rt)})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
-def undo(plan_id: str, requester: str, reason: str = "revert") -> str:
+def undo(plan_id: str, reason: str = "revert") -> str:
     """Propose an undo of an APPLIED plan (flow 16): creates a NEW plan restoring the
     pre-apply snapshot. It needs its own out-of-band approval before `apply`."""
     with open_runtime() as rt:
         try:
             res = undo_mod.build_undo_plan(rt.client, rt.store, plan_id,
-                                           requester=requester, reason=reason)
+                                           requester=rt.who(), reason=reason)
         except PlanError as e:
             raise ToolError(f"{e}. Undo needs an applied plan; check `plan_status`.") from e
         except (FlagsmithError, httpx.HTTPError) as e:
             raise ToolError(f"Flagsmith request failed during undo planning: {e}") from e
         out = {"undo_plan_id": res.plan_id, "message": res.message,
-               "changes": render.plan_to_dict(res)["changes"]}   # what it will restore
+               "changes": render.plan_to_dict(res)["changes"],   # what it will restore
+               "acting_as": _acting_as(rt)}
         if res.plan_id:
-            out["next_step"] = (f"awaiting out-of-band approval by an allowlisted person who is "
-                                f"not {requester!r}; then `apply` the undo plan")
+            out["next_step"] = (f"awaiting out-of-band approval (`fp approve`) by a different Flagsmith "
+                                f"account than {rt.who().principal}; then `apply` the undo plan")
         return render.compact_json(out)
 
 
@@ -281,20 +319,22 @@ def verify(plan_id: str) -> str:
 def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
            actor: Optional[str] = None, tag: Optional[str] = None,
            since: Optional[str] = None, until: Optional[str] = None,
-           limit: int = 20) -> str:
-    """Query the Flag Promote audit ledger by env / requester / actor / tag / date range.
+           limit: int = 20, user_id: Optional[int] = None) -> str:
+    """Query the Flag Promote audit ledger by env / requester email / actor email / Flagsmith
+    `user_id` (requester or approver) / tag / date range.
     Newest first, at most `limit` rows (default 20); `total` is the unlimited match count.
 
     Each row carries plan hash, binding approver, linked undo plan, retry count and any
     voided-after-approval event (flow 21)."""
     with open_runtime() as rt:
         rows = rt.store.ledger(target_env_id=target_env_id, requester=requester,
-                               actor=actor, tag=tag, since=since, until=until)
+                               actor=actor, tag=tag, since=since, until=until, user_id=user_id)
         total, rows = len(rows), rows[:max(limit, 0)]
         return render.compact_json({"count": len(rows), "total": total, "plans": [
             {"plan_id": r["id"], "state": r["state"], "kind": r["kind"],
-             "requester": r["requester"], "target_env_id": r["target_env_id"],
-             "plan_hash": r["plan_hash"], "approver": r["approver"],
+             "requester": r["requester"], "requester_id": r["requester_id"],
+             "target_env_id": r["target_env_id"],
+             "plan_hash": r["plan_hash"], "approver": r["approver"], "approver_id": r["approver_id"],
              "undo_plan_id": r["undo_plan_id"], "scope_tag": r["scope_tag"],
              "retries": r["retries"], "voided_after_approval": r["voided_approval"],
              "created_at": r["created_at"]} for r in rows]})
@@ -430,16 +470,17 @@ def update_flag(flag: str, description: Optional[str] = None, is_archived: Optio
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
-def delete_flag(requester: str, reason: str, feature: list[str]) -> str:
-    """Propose a GOVERNED deletion of one or more flags. Creates an approvable plan; it deletes
-    nothing until an allowlisted person who is not `requester` approves it out-of-band and the
+def delete_flag(reason: str, feature: list[str]) -> str:
+    """Propose a GOVERNED deletion of one or more flags, requested by this server's account.
+    Creates an approvable plan; it deletes nothing until a different Flagsmith account with
+    approve permission approves it out-of-band and the
     `apply` tool runs it. A flag is refused if it is enabled in production, has segment overrides
     in any environment, or carries a governance tag. A restore snapshot is saved so an applied
     deletion can be reversed with `recreate_flags`. Deletion is project-wide and loses history."""
     with open_runtime() as rt:
         try:
             res = flags_mod.build_delete_plan(
-                rt.client, rt.store, feature_names=list(feature), requester=requester,
+                rt.client, rt.store, feature_names=list(feature), requester=rt.who(),
                 reason=reason, prod_env=rt.target, batch_cap=rt.settings.batch_cap,
                 ttl_hours=rt.settings.plan_ttl_hours)
         except FlagError as e:
@@ -448,21 +489,22 @@ def delete_flag(requester: str, reason: str, feature: list[str]) -> str:
             raise ToolError(f"Flagsmith request failed: {e}") from e
         out = {"delete_plan_id": res.plan_id, "deletable": res.deletable,
                "blocked": res.refusals, "message": res.message,
-               "production_env": rt.settings.environment_banner()}
+               "production_env": rt.settings.environment_banner(), "acting_as": _acting_as(rt)}
         if res.plan_id:
-            out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is not "
-                                f"{requester!r}; then `apply` the plan. This agent cannot approve.")
+            out["next_step"] = ("awaiting out-of-band approval (`fp approve`) by a different Flagsmith "
+                                f"account than {rt.who().principal}; then `apply` the plan. "
+                                "This agent cannot approve.")
         return render.compact_json(out)
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
-def recreate_flags(delete_plan_id: str, actor: str) -> str:
+def recreate_flags(delete_plan_id: str) -> str:
     """Undo an APPLIED delete plan by rebuilding its flags from the restore snapshot (feature
     definition + each environment's state). Recreated flags get NEW ids; pre-deletion history
     and analytics are not restored. Flips the delete plan to UNDONE."""
     with open_runtime() as rt:
         try:
-            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, actor)
+            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, rt.who())
         except FlagError as e:
             raise ToolError(str(e)) from e
         except (FlagsmithError, httpx.HTTPError) as e:
@@ -471,12 +513,13 @@ def recreate_flags(delete_plan_id: str, actor: str) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
-def set_flag(flag: str, enabled: bool, actor: str, env: Optional[str] = None,
+def set_flag(flag: str, enabled: bool, env: Optional[str] = None,
              reason: str = "operational toggle") -> str:
     """Directly enable or disable ONE flag in one environment (`env` 'source'/'target',
     default 'target') — an immediate, UNGOVERNED write with no approval gate. Unlike
-    `plan`/`apply`, this deliberately bypasses separation of duties, so `actor` is recorded
-    as the sole author of the change.
+    `plan`/`apply`, this deliberately bypasses separation of duties, so this server's Flagsmith
+    account is recorded as the sole author of the change (Flagsmith still enforces its
+    UPDATE_FEATURE_STATE permission on the write).
 
     It still keeps the other safety rails: it reads the live state first (a flag already in
     the requested state is a no-op), refuses if the flag has a pending governed plan into this
@@ -490,7 +533,7 @@ def set_flag(flag: str, enabled: bool, actor: str, env: Optional[str] = None,
         try:
             res = ops_mod.set_flag_enabled(
                 rt.client, rt.store, flag=flag, enabled=enabled,
-                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=rt.who(), reason=reason)
         except OpsError as e:
             raise ToolError(str(e)) from e
         except (FlagsmithError, httpx.HTTPError) as e:
@@ -500,7 +543,7 @@ def set_flag(flag: str, enabled: bool, actor: str, env: Optional[str] = None,
             "enabled_before": res.enabled_before, "enabled_after": res.enabled_after,
             "changed": res.changed, "plan_id": res.plan_id,
             "governance_tags": res.governance_tags, "message": res.message,
-            "target_environment": rt.settings.environment_banner()})
+            "target_environment": rt.settings.environment_banner(), "acting_as": _acting_as(rt)})
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
