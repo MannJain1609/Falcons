@@ -57,10 +57,6 @@ A governed promotion pipeline with an **MCP server front door** (requesters type
 
 Flag Promote enforces **NIST SP 800-53 AC-5 (Separation of Duties)**: the person who requests or edits a change may not be the one who approves it. This is server-enforced and includes API-key actors, so automation cannot launder an approval.
 
-## Appetite
-
-One build session, finishing before the Sat 29 Nov 2026 20:00 IST deadline (public repo + README + demo video). If time slips, we cut in this order: scheduled-apply → Slack → robustness flows 17–20 → batch → mutation testing. **Never cut:** the plan→approve→apply→verify→undo spine, the approval integrity rules, undo, and the diff.
-
 ## Rabbit holes & explicit no-gos (not built this session)
 
 - **No Slack approval** — CLI/MCP approval only this session.
