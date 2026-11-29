@@ -4,9 +4,11 @@
 
 Built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (WeMakeDevs) — **Track 02, AI Agents & Feature Flags**. Team **Falcons**: Mann, Siddhesh, Vedang.
 
-**Demo video:** _link coming before submission_ · **Docs:** [Setup & usage](docs/SETUP_AND_USAGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo runbook](docs/demo.md)
+**Demo video:** [VIDEO_LINK_PLACEHOLDER](video/out/flag-promote-demo.mp4) (3:00) · **Docs:** [Setup & usage](docs/SETUP_AND_USAGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo runbook](docs/demo.md)
 
 ---
+
+![Apply, verify, real impact in production](video/out/beat4.gif)
 
 ## The problem
 

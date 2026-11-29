@@ -46,7 +46,44 @@
    "frm": 3.0,
    "rate": 1.0,
    "layout": "full",
-   "note": "staging app_editor-v2"
+   "note": "staging app_editor-v2",
+   "clicks": [
+    {
+     "t": 4.37,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.771,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.969,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 13.086,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 18.42,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 20.368,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 23.502,
+     "x": 1302,
+     "y": 101
+    }
+   ]
   },
   {
    "src": "b1-dash.mp4",
@@ -55,7 +92,44 @@
    "frm": 9.5,
    "rate": 1.0,
    "layout": "full",
-   "note": "switch to Production, open again"
+   "note": "switch to Production, open again",
+   "clicks": [
+    {
+     "t": 4.37,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.771,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.969,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 13.086,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 18.42,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 20.368,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 23.502,
+     "x": 1302,
+     "y": 101
+    }
+   ]
   },
   {
    "src": "b1-dash.mp4",
@@ -64,7 +138,44 @@
    "frm": 19.6,
    "rate": 1.0,
    "layout": "full",
-   "note": "premium-banner Segment Overrides tab"
+   "note": "premium-banner Segment Overrides tab",
+   "clicks": [
+    {
+     "t": 4.37,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.771,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.969,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 13.086,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 18.42,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 20.368,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 23.502,
+     "x": 1302,
+     "y": 101
+    }
+   ]
   },
   {
    "src": "b2-agent.mp4",
@@ -172,7 +283,14 @@
    "frm": 2.0,
    "rate": 1.0,
    "layout": "full",
-   "note": "prod premium user: perks"
+   "note": "prod premium user: perks",
+   "clicks": [
+    {
+     "t": 4.981,
+     "x": 1397,
+     "y": 186
+    }
+   ]
   },
   {
    "src": "b4-prod.mp4",
@@ -181,7 +299,14 @@
    "frm": 14.3,
    "rate": 1.0,
    "layout": "full",
-   "note": "prod anonymous visitor: no perks"
+   "note": "prod anonymous visitor: no perks",
+   "clicks": [
+    {
+     "t": 4.981,
+     "x": 1397,
+     "y": 186
+    }
+   ]
   },
   {
    "src": "b5-dash.mp4",
@@ -190,7 +315,24 @@
    "frm": 2.7,
    "rate": 1.0,
    "layout": "full",
-   "note": "teammate edits prod page size -> 5"
+   "note": "teammate edits prod page size -> 5",
+   "clicks": [
+    {
+     "t": 4.371,
+     "x": 554,
+     "y": 351
+    },
+    {
+     "t": 7.339,
+     "x": 1520,
+     "y": 247
+    },
+    {
+     "t": 9.704,
+     "x": 1800,
+     "y": 485
+    }
+   ]
   },
   {
    "src": "b5-void.mp4",
@@ -226,7 +368,8 @@
    "frm": 2.0,
    "rate": 1.0,
    "layout": "full",
-   "note": "prod back to the old release"
+   "note": "prod back to the old release",
+   "clicks": []
   },
   {
    "src": "b6-undo.mp4",
@@ -254,6 +397,196 @@
    "rate": 1.0,
    "layout": "full",
    "note": "fp set-flag app_comments --on"
+  }
+ ],
+ "lower": [
+  {
+   "at": 0.0,
+   "dur": 3.2,
+   "text": "Same app, two environments",
+   "n": 0
+  },
+  {
+   "at": 17.125,
+   "dur": 3.2,
+   "text": "Today: by hand, flag by flag",
+   "n": 1
+  },
+  {
+   "at": 35.016,
+   "dur": 3.2,
+   "text": "Diff with Claude + Flag Promote MCP",
+   "n": 2
+  },
+  {
+   "at": 64.378,
+   "dur": 3.2,
+   "text": "Plan, refused, approved by a human",
+   "n": 3
+  },
+  {
+   "at": 93.461,
+   "dur": 3.2,
+   "text": "Apply, verify, real impact",
+   "n": 4
+  },
+  {
+   "at": 116.577,
+   "dur": 3.2,
+   "text": "Drift voids a stale plan",
+   "n": 5
+  },
+  {
+   "at": 142.919,
+   "dur": 3.2,
+   "text": "Undo is a plan too",
+   "n": 6
+  },
+  {
+   "at": 155.702,
+   "dur": 3.2,
+   "text": "Flag management from the agent",
+   "n": 7
+  }
+ ],
+ "callouts": [
+  {
+   "at": 20.074,
+   "dur": 4.2,
+   "text": "Same flag, opened again in the other environment",
+   "tone": "warn"
+  },
+  {
+   "at": 27.852,
+   "dur": 6.5,
+   "text": "Segment override: the one you forget",
+   "tone": "warn"
+  },
+  {
+   "at": 45.035,
+   "dur": 3.4,
+   "text": "One MCP call: the full diff, read-only",
+   "tone": "info"
+  },
+  {
+   "at": 49.041,
+   "dur": 5.5,
+   "text": "PARTIAL: app_comments held back (do-not-promote)",
+   "tone": "warn"
+  },
+  {
+   "at": 56.019,
+   "dur": 3.1,
+   "text": "New segment override: app_premium",
+   "tone": "info"
+  },
+  {
+   "at": 59.328,
+   "dur": 2.6,
+   "text": "app_api-token: masked secret, never shown",
+   "tone": "ok"
+  },
+  {
+   "at": 64.378,
+   "dur": 3.6,
+   "text": "Agent drafts the plan, then tries to apply",
+   "tone": "info"
+  },
+  {
+   "at": 71.634,
+   "dur": 2.7,
+   "text": "Apply refused: plan not approved",
+   "tone": "bad"
+  },
+  {
+   "at": 75.756,
+   "dur": 5.2,
+   "text": "24 tools. No approve tool.",
+   "tone": "bad"
+  },
+  {
+   "at": 80.748,
+   "dur": 4.9,
+   "text": "Requester can't approve their own plan",
+   "tone": "bad"
+  },
+  {
+   "at": 86.054,
+   "dur": 6.5,
+   "text": "Teammate approves, bound to plan hash",
+   "tone": "ok"
+  },
+  {
+   "at": 93.461,
+   "dur": 3.6,
+   "text": "APPLIED: five flags",
+   "tone": "ok"
+  },
+  {
+   "at": 97.176,
+   "dur": 7.5,
+   "text": "VERIFIED: evaluated as real identities",
+   "tone": "ok"
+  },
+  {
+   "at": 108.554,
+   "dur": 3.8,
+   "text": "Production, premium user: perks on",
+   "tone": "ok"
+  },
+  {
+   "at": 112.467,
+   "dur": 3.8,
+   "text": "Production, anonymous visitor: no perks",
+   "tone": "ok"
+  },
+  {
+   "at": 121.836,
+   "dur": 4.0,
+   "text": "Meanwhile a teammate edits production: page size 5",
+   "tone": "warn"
+  },
+  {
+   "at": 125.841,
+   "dur": 9.0,
+   "text": "VOIDED: app_page-size changed since approval",
+   "tone": "bad"
+  },
+  {
+   "at": 135.071,
+   "dur": 2.0,
+   "text": "Nothing overwritten. Re-plan to pick up the delta",
+   "tone": "ok"
+  },
+  {
+   "at": 137.103,
+   "dur": 5.0,
+   "text": "--not-before: schedule the apply",
+   "tone": "info"
+  },
+  {
+   "at": 145.392,
+   "dur": 3.5,
+   "text": "Undo = new plan, approved by a human, applied",
+   "tone": "info"
+  },
+  {
+   "at": 148.933,
+   "dur": 2.9,
+   "text": "Production back on the old release",
+   "tone": "ok"
+  },
+  {
+   "at": 151.824,
+   "dur": 3.8,
+   "text": "Ledger links the undo to the plan it reverses",
+   "tone": "info"
+  },
+  {
+   "at": 157.629,
+   "dur": 6.0,
+   "text": "set_flag \u00b7 tags \u00b7 create / update / delete",
+   "tone": "info"
   }
  ],
  "endcard": {

@@ -125,7 +125,52 @@ put("b7-set-flag.mp4", t_toggle + 1.0, b8s, 15.3, note="fp set-flag app_comments
 # ---- B8: end card (component, not a capture) -----------------------------------------------------
 endcard = dict(at=b8s, dur=round(END + TAIL - b8s, 3))
 
+# attach click sidecar events (with coordinates) for auto-zoom
+for sg in segs:
+    side = CAP / sg["src"].replace(".mp4", ".clicks.json")
+    if side.exists() and sg["layout"] == "full":
+        ev = json.loads(side.read_text())["events"]
+        sg["clicks"] = [{k: e[k] for k in ("t", "x", "y")} for e in ev if "x" in e]
+
+# ---- C3 overlays: lower-thirds per beat, callout chips anchored to narration words ---------------
+TITLES = ["Same app, two environments", "Today: by hand, flag by flag", "Diff with Claude + Flag Promote MCP",
+          "Plan, refused, approved by a human", "Apply, verify, real impact", "Drift voids a stale plan",
+          "Undo is a plan too", "Flag management from the agent", ""]
+lower = [dict(at=b["start"], dur=3.2, text=TITLES[i], n=i) for i, b in enumerate(T["beats"][:8])]
+
+
+def C(phrase, text, dur=4.0, tone="info", nth=1, dt=0.0):
+    return dict(at=round(at(phrase, nth) + dt, 3), dur=dur, text=text, tone=tone)
+
+
+callouts = [
+    C("opening it again", "Same flag, opened again in the other environment", 4.2, "warn"),
+    C("And the override", "Segment override: the one you forget", 6.5, "warn"),
+    C("One call", "One MCP call: the full diff, read-only", 3.4),
+    C("partial", "PARTIAL: app_comments held back (do-not-promote)", 5.5, "warn"),
+    C("premium segment", "New segment override: app_premium", 3.1),
+    C("API token", "app_api-token: masked secret, never shown", 2.6, "ok"),
+    C("Now the agent", "Agent drafts the plan, then tries to apply", 3.6),
+    C("That isn't", "Apply refused: plan not approved", 2.7, "bad"),
+    C("There's no tool", "24 tools. No approve tool.", 5.2, "bad"),
+    C("Even then", "Requester can't approve their own plan", 4.9, "bad"),
+    C("So a teammate", "Teammate approves, bound to plan hash", 6.5, "ok"),
+    C("Apply runs", "APPLIED: five flags", 3.6, "ok"),
+    C("Then verify", "VERIFIED: evaluated as real identities", 7.5, "ok"),
+    C("And here's production", "Production, premium user: perks on", 3.8, "ok"),
+    C("An anonymous", "Production, anonymous visitor: no perks", 3.8, "ok"),
+    C("Here a teammate", "Meanwhile a teammate edits production: page size 5", 4.0, "warn"),
+    C("When the approved", "VOIDED: app_page-size changed since approval", 9.0, "bad"),
+    C("Nothing is overwritten", "Nothing overwritten. Re-plan to pick up the delta", 2.0, "ok"),
+    C("The same check", "--not-before: schedule the apply", 5.0),
+    C("Vedang asks", "Undo = new plan, approved by a human, applied", 3.5),
+    C("production returns", "Production back on the old release", 2.9, "ok"),
+    C("The ledger", "Ledger links the undo to the plan it reverses", 3.8),
+    C("toggle a flag", "set_flag · tags · create / update / delete", 6.0),
+]
+
 out = {"fps": 30, "duration": round(END + TAIL, 3), "narration": "narration.mp3", "segments": segs,
+       "lower": lower, "callouts": callouts,
        "endcard": endcard, "beats": [{k: b[k] for k in ("id", "start", "end")} for b in T["beats"]]}
 (HERE / "src" / "edl.json").write_text(json.dumps(out, indent=1))
 for s in segs:
