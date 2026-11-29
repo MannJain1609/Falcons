@@ -282,7 +282,7 @@ def test_live_withdraw_only_by_the_requesting_account(run, world, accounts):
 
 def test_live_requester_cannot_patch_prod_directly(world, accounts, base_settings):
     """The tool's gate is not the only control: Flagsmith refuses the requester's own token on
-    prod. With VIEW_ENVIRONMENT the write is 403; with no prod permission the state is hidden (404)."""
+    prod — 404 on the `__future__` write path, 403 on the classic featurestates endpoint."""
     f = _seed_change(world)
     tgt = base_settings.target_env_key
     fs_id = next(x["id"] for x in world.client.api("GET", f"/environments/{tgt}/featurestates/?feature={f.id}")
@@ -295,6 +295,15 @@ def test_live_requester_cannot_patch_prod_directly(world, accounts, base_setting
         seen[role] = r.status_code
     assert seen["requester"] == 403, seen
     assert seen["outsider"] in (403, 404), seen
+    # the __future__ write path Flag Promote itself uses hides the environment from a
+    # view-only token (404), while an account with update permission gets through
+    future = f"{base_settings.api_url.rsplit('/v1', 1)[0]}/__future__/environments/{tgt}/features/{f.id}/"
+    same = {"environment_default": {"enabled": False, "value": {"type": "string", "value": "old"}}}
+    r = httpx.patch(future, json=same, timeout=10.0,
+                    headers={"Authorization": f"Token {accounts['requester']['token']}"})
+    assert r.status_code == 404 and r.json().get("code") == "environment_not_found", r.text
+    r = httpx.patch(future, json=same, timeout=10.0, headers={"Authorization": f"Token {accounts['agent']['token']}"})
+    assert r.status_code == 200, r.text
     assert _target_value(world, f.id) == (False, "old")
     # the same token can write the source environment it is allowed to edit
     sfs = next(x["id"] for x in world.client.api(
