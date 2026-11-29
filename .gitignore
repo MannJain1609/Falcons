@@ -41,3 +41,9 @@ htmlcov/
 *.swp
 .idea/
 .vscode/
+
+# --- Internal working notes (not part of the submission) ---
+research/
+CONTEXT.md
+competitor.md
+hackathon-entrants.md
