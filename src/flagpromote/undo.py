@@ -28,6 +28,10 @@ def build_undo_plan(client: FlagsmithClient, store: Store, applied_plan_id: str,
     orig = store.get_plan(applied_plan_id)
     if orig is None:
         raise PlanError(f"plan {applied_plan_id} not found; run `fp ledger` to list recent plan IDs")
+    if orig["kind"] == "delete":
+        raise PlanError(
+            f"plan {applied_plan_id} deleted flags; a config-write undo cannot recreate a "
+            "deleted feature. Restore it with `fp flag recreate` / the `recreate_flags` tool")
     cur = PlanState(orig["state"])
     if cur not in _UNDOABLE:
         raise PlanError(

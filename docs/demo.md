@@ -1,106 +1,134 @@
-# Flag Promote — 3-minute demo runbook
+# Flag Promote — demo runbook (≤3 minutes)
 
-A tight narration that hits every Track 02 judging beat: Flagsmith core, a human
-approves, clear output, real impact. Record against local OSS Flagsmith.
+A tight narration that hits every Track 02 beat: **Flagsmith core · an AI agent drives it ·
+a human approves · clear output · real impact**. Two speaking parts — the **agent** (MCP, e.g.
+in Claude Code) proposes; the **human** (CLI) approves. Record against local OSS Flagsmith.
+
+> Target length **≤ 3:00**. Beat budget below sums to ~2:55. Record, then jump-cut the one
+> unavoidable wait (the scheduler firing in Beat 4). Optional/longer-cut beats are at the end —
+> use them only if the submission allows more time.
 
 ## Setup (before recording)
 
 ```bash
 docker compose -f infra/flagsmith/docker-compose.yml up -d   # Flagsmith up
 uv sync
-uv run python scripts/demo_seed.py                           # seed the scenario
+uv run python scripts/demo_seed.py                           # seed — RE-RUN right before recording to reset
 ```
 
-This seeds four `release-42`-tagged flags from `staging` → `production`:
-`demo_checkout-v2` (value + segment override), `demo_banner-copy` (value),
-`demo_pricing-tiers` (identical — a no-op), and `demo_payouts` (tagged
-`do-not-promote`, a kill-switch).
+Seeds four `release-42`-tagged flags for Source → Target (`staging` → `production`):
+`demo_checkout-v2` (value + segment override), `demo_banner-copy` (value), `demo_pricing-tiers`
+(identical — a no-op), `demo_payouts` (tagged `do-not-promote`, a kill-switch).
+
+Have the **MCP server connected in advance** (`.mcp.json`) so the agent beats are instant.
 
 ---
 
-## Beat 1 — the batch diff (clear output, Flagsmith core)  ~40s
+## Beat 0 — the problem (~12s)
 
-> "I want to ship the `release-42` batch from staging to production. One command."
+> "Copying flags from staging to production is done by hand in a dashboard — no diff, no
+> approval, no undo, and it's easy to miss a segment override. We made it a governed pipeline an
+> **AI agent can drive but never rubber-stamp**."
+
+## Beat 1 — the agent proposes the batch (clear output, Flagsmith core) ~35s
+
+**Agent (MCP):** *"Diff the release-42 batch from staging to production."* It calls `diff`. Point at:
+
+- a **PARTIAL** banner — `demo_payouts` **excluded** (kill-switch tagged);
+- `demo_pricing-tiers` as a **no-op** (identical);
+- `demo_checkout-v2` showing `~ value` **and** a `+ segment:…premium` override — nothing missed.
+
+> "One agent, the whole release — it caught the segment override the dashboard hides and refused
+> to touch the kill-switch."
+
+## Beat 2 — the agent CANNOT approve; a human does (separation of duties) ~35s
+
+**Agent:** *"Create and apply the plan."* It calls `plan`, gets an id, tries to apply → **refused,
+not approved.**
+
+> "Look at the agent's toolbox — there is no `approve` tool. What proposes a change can't bless it."
+
+**Human (CLI):**
 
 ```bash
-uv run fp diff --tag release-42
-```
-
-Point at the output:
-- a **PARTIAL** banner — `demo_payouts` is **excluded** because it's kill-switch tagged;
-- `demo_pricing-tiers` listed under **no-op** (identical), separate from the changes;
-- `demo_checkout-v2` shows `~ value` **and** a `+ segment:…premium` override line — nothing is missed;
-- a summary count. Exit code `2` (changes found).
-
-## Beat 2 — propose a plan, then separation of duties (a human approves)  ~45s
-
-```bash
-uv run fp plan -r mann --reason "ship release-42 to prod" --tag release-42
-# copy the plan id it prints
-uv run fp approve <plan_id> --as mann        # ❌ refused: requester cannot approve
+uv run fp approve <plan_id> --as mann        # ❌ requester cannot approve their own plan
 uv run fp approve <plan_id> --as siddhesh    # ✅ APPROVED, bound to the plan hash
 ```
 
-> "An agent can propose this. It can never approve it. A *different* human does, out-of-band."
-
-## Beat 3 — drift refusal (safety)  ~30s
-
-Before applying, simulate someone editing production:
+## Beat 3 — apply + verify (real impact, clear output) ~30s
 
 ```bash
-# in another shell: edit demo_checkout-v2 on the Target env in the Flagsmith dashboard,
-# or make the same edit through the API client:
-uv run python - <<'PY'
-from flagpromote.client import FlagsmithClient
-from flagpromote.config import Settings
-s = Settings.from_env(); c = FlagsmithClient(s, auth="token")
-f = next(x for x in c.list_features(s.target_env_id) if x["name"] == "demo_checkout-v2")
-c.patch_flag(s.target_env_key, f["id"], {"environment_default": {"enabled": True, "value": {"type": "string", "value": "v1-hotfix"}}})
-PY
-# then:
-uv run fp apply <plan_id> --as siddhesh      # ❌ VOIDED: "target changed: [demo_checkout-v2]"
+uv run fp apply  <plan_id> --as siddhesh     # ✅ APPLIED — per-flag results (re-hashes both sides first)
+uv run fp verify <plan_id>                   # ✅ VERIFIED
 ```
 
-> "We hash both environments at approval. If production moved, we refuse and name the flag — never silently overwrite."
+> "Apply re-hashes both environments first — if production had drifted, it voids instead of
+> overwriting. Then verify evaluates through throwaway identities and confirms the real
+> behaviour, naming the matched segment."
 
-Re-plan to pick up the new delta, approve again, then apply for real:
+## Beat 4 — scheduled promote: approve now, go live later, unattended ~35s
+
+The headline feature. A regional banner that must go live at a set time.
 
 ```bash
-uv run fp plan -r mann --reason "re-plan after drift" --tag release-42
-uv run fp approve <new_id> --as siddhesh
-uv run fp apply   <new_id> --as siddhesh     # ✅ APPLIED, per-flag results
+uv run fp plan    -r mann --reason "india banner go-live" -f demo_banner-copy \
+                  --not-before "$(date -v+45S -u +%Y-%m-%dT%H:%M:%SZ)"   # ~45s out
+uv run fp approve <id> --as siddhesh          # reviewed up front, by a human
+uv run fp apply   <id> --as siddhesh          # ❌ "scheduled: not before … (in 44s)"
+uv run fp scheduler --as scheduler --interval 15   # watch it fire when due  ── JUMP-CUT the wait here
 ```
 
-## Beat 4 — verify (real impact, clear output)  ~25s
+> "Approved now by a human, but the *write* is deferred to go-live. When it fires it re-hashes
+> both sides again — so if production drifted in the meantime, it's **voided, not shipped**.
+> That's what makes 'approve now, apply later' safe. In production, a cron line runs `fp run-due`."
+
+## Beat 5 — undo + the audit trail ~20s
 
 ```bash
-uv run fp verify <new_id>
-```
-
-> "Structural re-diff says the config matches. Then we evaluate through throwaway
-> transient identities and confirm the real behaviour — naming the matched segment."
-VERIFIED.
-
-## Beat 5 — undo restores production  ~25s
-
-```bash
-uv run fp undo <new_id> --as mann            # builds a restore plan (+ honesty statement)
+uv run fp undo    <plan_id> --as mann         # restore plan (through approval too)
 uv run fp approve <undo_id> --as vedang
-uv run fp apply   <undo_id> --as vedang      # production restored exactly
+uv run fp apply   <undo_id> --as vedang       # production restored from the snapshot
+uv run fp ledger  --actor siddhesh            # every plan hash, approver, undo link, drift event
 ```
 
-Note: undo restores the **pre-apply snapshot**, so after the Beat 3 drift production returns to the drifted `v1-hotfix` value (shown in the undo diff), not the original seed value.
+> "Undo is itself an approved plan, restored from the pre-apply snapshot — and every action is in
+> a queryable ledger."
 
-> "Undo is itself an approved plan. It restores config from the snapshot — and tells
-> you honestly what it can't undo: audit rows, fired webhooks, evaluations already served."
+## Beat 6 — criteria card (~8s)
 
-## Beat 6 — the audit trail + criteria card  ~15s
+**Flagsmith CLI + API + MCP ✔ · an AI agent drives it ✔ · a human approves ✔ · saves real time
+(one batch, one approval, verified) ✔ · clear output ✔ · original safety no competitor ships ✔.**
+
+---
+
+## Optional beats (longer cut only — skip for the 3-minute version)
+
+### Live drift refusal (if you have ~30s to spare)
+Before Beat 3's apply, edit `demo_checkout-v2` on **Target** in the dashboard (set value
+`v1-hotfix`), then `uv run fp apply <plan_id> --as siddhesh` → **VOIDED: "target changed:
+[demo_checkout-v2]"**. Visceral, but needs a second window and a manual edit — the same
+drift-safety point is already narrated in Beats 3 and 4.
+
+### Insight views — prove it landed, per environment and per user (~30s)
+Read-only, live data (reliable on camera):
 
 ```bash
-uv run fp ledger --actor siddhesh
+uv run fp flags --env target --tag release-42     # each flag's enabled + value in production
+uv run fp user-flags --trait plan=premium         # what a PREMIUM identity actually evaluates to
+uv run fp users --env target                        # persisted identities
 ```
 
-> "Every plan hash, approver, undo link and drift event is queryable."
+> "I can show production's exact state — and what a premium customer *segment* sees: the override
+> we just promoted is live for them. Secrets are masked automatically."
+>
+> On-camera note: `fp activity` shows Flagsmith's native audit log, but it stays empty on this
+> local OSS instance — so lean on `fp ledger` for audit and `fp flags`/`fp user-flags` for
+> live-state proof.
 
-**Criteria card:** uses Flagsmith CLI + API + MCP ✔ · a human approves ✔ · saves real time
-(batch, one approval, verified) ✔ · clear output ✔ · original safety no competitor ships ✔.
+### More ideas
+- **Kill-switch in seconds** — `fp set-flag demo_payouts --disable --as siddhesh`: governance for
+  planned promotions, an instant lever for incidents (still journaled, drift-checked, undoable).
+- **Governed delete + recreate** — even destroying a flag takes two-person review + a restore snapshot.
+- **`--json` on any verb** — the whole surface is machine-readable, not just pretty output.
+- **The refusal reel** — a 10s montage of everything it *won't* do (kill-switch, running experiment,
+  Change-Request-protected target, self-approval): safety as a feature.

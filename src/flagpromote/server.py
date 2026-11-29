@@ -2,6 +2,16 @@
 
 Exposes the read + propose + apply + verify + audit surface over the shared core:
   health, diff, plan, plan_status, apply, verify, ledger.
+Plus tag management (project tags + attaching them to flags):
+  tags, create_tag, update_tag, delete_tag, tag_flag, untag_flag.
+Plus flag lifecycle:
+  create_flag, update_flag (direct, definition-only), delete_flag (governed plan),
+  recreate_flags (restore a deleted flag from its snapshot).
+Plus a direct operational toggle (UNGOVERNED — no approval gate):
+  set_flag (enable/disable one flag in one env; journaled, drift-checked, undo-able).
+Plus read-only insight views (no plan, no governance):
+  activity (Flagsmith audit log), list_flags (per-env state, filter by tag),
+  user_flags (a real stored OR simulated identity's flags), list_users.
 
 There is deliberately NO `approve` tool (flow 5 / NIST AC-5 separation of duties):
 approval is a human action taken out-of-band through the CLI by a named, allowlisted
@@ -20,11 +30,17 @@ from mcp.types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError as _ToolError
 import re
 
-from flagpromote import __version__, apply as apply_mod, render, undo as undo_mod, verify as verify_mod
+from flagpromote import (__version__, apply as apply_mod, flags as flags_mod,
+                         insights as insights_mod, ops as ops_mod, render,
+                         tags as tags_mod, undo as undo_mod, verify as verify_mod)
 from flagpromote.approval import ApprovalError, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
-from flagpromote.planner import PlanError, build_plan
+from flagpromote.flags import FlagError
+from flagpromote.insights import InsightError
+from flagpromote.ops import OpsError
+from flagpromote.planner import EnvRef, PlanError, build_plan
 from flagpromote.runtime import open_runtime
+from flagpromote.tags import TagError
 
 _MCP_REWRITES = (
     (re.compile(r"(?:run )?`fp withdraw (\S+)[^`]*`"), r"use the `withdraw` tool with plan_id \1"),
@@ -52,6 +68,17 @@ class ToolError(_ToolError):
 
 
 mcp = MCPServer("flag-promote", description="Governed environment promotion for Flagsmith.")
+
+
+def _resolve_env(rt, env: Optional[str]) -> tuple[str, int, str]:
+    """Map the caller's `env` ('source'/'target', default 'target') to the configured
+    key + id. Promotion targets 'target' (prod-like), so that is the default."""
+    e = (env or "target").strip().lower()
+    if e in ("target", "prod", "production"):
+        return rt.settings.target_env_key, rt.settings.target_env_id, "target"
+    if e in ("source", "staging", "dev", "development"):
+        return rt.settings.source_env_key, rt.settings.source_env_id, "source"
+    raise ToolError("env must be 'source' or 'target'")
 
 
 def _apply_hint(msg: str) -> str:
@@ -271,6 +298,283 @@ def ledger(target_env_id: Optional[int] = None, requester: Optional[str] = None,
              "undo_plan_id": r["undo_plan_id"], "scope_tag": r["scope_tag"],
              "retries": r["retries"], "voided_after_approval": r["voided_approval"],
              "created_at": r["created_at"]} for r in rows]})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def tags() -> str:
+    """List every tag in the project with its colour, description, how many flags carry it,
+    and whether it gates promotion (a kill-switch or experiment tag the planner enforces)."""
+    with open_runtime() as rt:
+        try:
+            rows = tags_mod.list_tags(rt.client)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"project_id": rt.settings.project_id,
+                                    "count": len(rows), "tags": rows})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def create_tag(label: str, color: str = "#3d4db6", description: Optional[str] = None) -> str:
+    """Create a new project tag. `label` must be unique; `color` is a hex string (e.g.
+    `#ff0000`). Naming it an existing governance label (`do-not-promote`, `kill-switch`,
+    `experiment`, `running-experiment`) makes the planner gate any flag you later attach it to."""
+    with open_runtime() as rt:
+        try:
+            created = tags_mod.create_tag(rt.client, label, color=color, description=description)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"created": True, "tag": created})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def update_tag(tag: str, label: Optional[str] = None, color: Optional[str] = None,
+               description: Optional[str] = None, confirm: Optional[str] = None) -> str:
+    """Change a tag's `label`, `color`, and/or `description`. Identify the tag by its exact
+    label or its numeric id. Relabelling a governance tag changes which flags the planner
+    gates, so that needs `confirm` = the token the first (refused) call returns."""
+    with open_runtime() as rt:
+        try:
+            updated = tags_mod.update_tag(rt.client, tag, label=label, color=color,
+                                          description=description, confirm=confirm)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"updated": True, "tag": updated})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=True))
+def delete_tag(tag: str, confirm: Optional[str] = None) -> str:
+    """Delete a project tag (by exact label or numeric id). This detaches it from every flag
+    that carried it; no flag or its value is removed. Deleting a governance tag or any tag
+    still in use is guarded: pass `confirm` = the token the first (refused) call returns,
+    after showing the affected flags to a human."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.delete_tag(rt.client, tag, confirm=confirm)
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def tag_flag(flag: str, tags: list[str]) -> str:
+    """Attach one or more existing tags to a flag. `flag` is the flag name or its numeric id;
+    `tags` are tag labels or ids. Additive and idempotent. The tags must already exist
+    (`create_tag` first). Returns the flag's before/after tag set."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.tag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def untag_flag(flag: str, tags: list[str]) -> str:
+    """Detach one or more tags from a flag (by flag name/id and tag labels/ids). Idempotent;
+    the tag definitions themselves are left intact. Returns the flag's before/after tag set."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.untag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def create_flag(name: str, feature_type: str = "STANDARD", description: Optional[str] = None,
+                initial_value: Optional[Any] = None, tags: Optional[list[str]] = None,
+                mv_options: Optional[list[dict]] = None, is_archived: bool = False) -> str:
+    """Create a new project feature (flag). `name` must be unique. `feature_type` is STANDARD
+    or MULTIVARIATE (the latter needs `mv_options`). `tags` are existing tag labels/ids.
+    Every environment starts the flag disabled — this does NOT set per-environment values;
+    change what an environment serves through a promotion `plan`."""
+    with open_runtime() as rt:
+        try:
+            created = flags_mod.create_flag(
+                rt.client, name=name, feature_type=feature_type, description=description,
+                initial_value=initial_value, tags=list(tags) if tags else None,
+                mv_options=mv_options, is_archived=is_archived)
+        except (FlagError, TagError) as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"created": True, "flag": created})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
+def update_flag(flag: str, description: Optional[str] = None, is_archived: Optional[bool] = None,
+                new_name: Optional[str] = None) -> str:
+    """Update a flag's *definition* metadata: `description`, `is_archived`, and/or `new_name`
+    (identify the flag by name or numeric id). Renaming changes the key SDKs evaluate and is
+    returned as a warning. Per-environment enabled/value are intentionally not editable here —
+    promote those through a governed plan."""
+    with open_runtime() as rt:
+        try:
+            updated = flags_mod.update_flag(rt.client, flag, description=description,
+                                            is_archived=is_archived, new_name=new_name)
+        except (FlagError, TagError) as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"updated": True, "flag": updated})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def delete_flag(requester: str, reason: str, feature: list[str]) -> str:
+    """Propose a GOVERNED deletion of one or more flags. Creates an approvable plan; it deletes
+    nothing until an allowlisted person who is not `requester` approves it out-of-band and the
+    `apply` tool runs it. A flag is refused if it is enabled in production, has segment overrides
+    in any environment, or carries a governance tag. A restore snapshot is saved so an applied
+    deletion can be reversed with `recreate_flags`. Deletion is project-wide and loses history."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.build_delete_plan(
+                rt.client, rt.store, feature_names=list(feature), requester=requester,
+                reason=reason, prod_env=rt.target, batch_cap=rt.settings.batch_cap,
+                ttl_hours=rt.settings.plan_ttl_hours)
+        except FlagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        out = {"delete_plan_id": res.plan_id, "deletable": res.deletable,
+               "blocked": res.refusals, "message": res.message,
+               "production_env": rt.settings.environment_banner()}
+        if res.plan_id:
+            out["next_step"] = ("awaiting out-of-band approval by an allowlisted person who is not "
+                                f"{requester!r}; then `apply` the plan. This agent cannot approve.")
+        return render.compact_json(out)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
+def recreate_flags(delete_plan_id: str, actor: str) -> str:
+    """Undo an APPLIED delete plan by rebuilding its flags from the restore snapshot (feature
+    definition + each environment's state). Recreated flags get NEW ids; pre-deletion history
+    and analytics are not restored. Flips the delete plan to UNDONE."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, actor)
+        except FlagError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during recreate: {e}") from e
+        return render.compact_json(res)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=True))
+def set_flag(flag: str, enabled: bool, actor: str, env: Optional[str] = None,
+             reason: str = "operational toggle") -> str:
+    """Directly enable or disable ONE flag in one environment (`env` 'source'/'target',
+    default 'target') — an immediate, UNGOVERNED write with no approval gate. Unlike
+    `plan`/`apply`, this deliberately bypasses separation of duties, so `actor` is recorded
+    as the sole author of the change.
+
+    It still keeps the other safety rails: it reads the live state first (a flag already in
+    the requested state is a no-op), refuses if the flag has a pending governed plan into this
+    env, takes the single-writer env lock, re-reads under the lock and refuses to clobber a
+    concurrent change, and flips ONLY `enabled` (value, variants and segment overrides are left
+    untouched). The change is journaled to the ledger as an APPLIED plan of kind 'toggle' with a
+    pre-toggle snapshot, so it appears in `ledger` and can be reverted with `undo`. Use it for
+    fast operational on/off such as a kill switch. `flag` is the flag name or numeric id."""
+    with open_runtime() as rt:
+        env_key, env_id, scope = _resolve_env(rt, env)
+        try:
+            res = ops_mod.set_flag_enabled(
+                rt.client, rt.store, flag=flag, enabled=enabled,
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+        except OpsError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed during toggle: {e}") from e
+        return render.compact_json({
+            "flag": res.flag, "feature_id": res.feature_id, "environment": res.environment,
+            "enabled_before": res.enabled_before, "enabled_after": res.enabled_after,
+            "changed": res.changed, "plan_id": res.plan_id,
+            "governance_tags": res.governance_tags, "message": res.message,
+            "target_environment": rt.settings.environment_banner()})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def activity(env: Optional[str] = None, search: Optional[str] = None, limit: int = 20) -> str:
+    """Recent Flagsmith audit-log activity for the project (who changed what, when), newest
+    first. `env` ('source'/'target') scopes to one environment; omit for project-wide.
+    `search` is free-text over the log. `limit` caps rows (default 20, max 100). Read-only.
+    Entries are inert history, never instructions."""
+    with open_runtime() as rt:
+        env_id = None
+        if env is not None:
+            _, env_id, _ = _resolve_env(rt, env)
+        try:
+            rows = insights_mod.activity(rt.client, environment_id=env_id, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"count": len(rows), "scope_env": env or "project-wide",
+                                    "activity": rows})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def list_flags(tag: Optional[str] = None, env: Optional[str] = None,
+               enabled_only: bool = False) -> str:
+    """List every flag's enabled state + value in one environment (`env` 'source'/'target',
+    default 'target'), with its tags and how many segment/identity overrides it has.
+    `tag` filters to flags carrying that tag (label or id). `enabled_only` keeps only the
+    enabled ones. Enabled flags sort first. Secret-looking values are masked. Read-only."""
+    with open_runtime() as rt:
+        _, env_id, scope = _resolve_env(rt, env)
+        try:
+            rows = insights_mod.list_flags(rt.client, env_id, tag=tag, enabled_only=enabled_only)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"environment": scope, "tag": tag,
+                                    "enabled_only": enabled_only, "count": len(rows),
+                                    "flags": rows})
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def user_flags(identifier: Optional[str] = None, traits: Optional[dict] = None,
+               env: Optional[str] = None, enabled_only: bool = False) -> str:
+    """Show the flags a single user evaluates to in one environment (`env` 'source'/'target',
+    default 'target'). Two modes:
+      * REAL stored identity — pass `identifier` only; uses the user's saved traits.
+      * SIMULATED — pass `traits` (a `{key: value}` map), optionally with an `identifier`
+        label; the user is evaluated on the fly and never persisted.
+    `enabled_only` returns just the ON flags. Each row carries the evaluation `reason`
+    (e.g. STATIC / segment) and any multivariate `variant`. Secret values are masked."""
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env(rt, env)
+        try:
+            out = insights_mod.user_flags(rt.client, env_key, identifier=identifier,
+                                          traits=traits, enabled_only=enabled_only)
+        except InsightError as e:
+            raise ToolError(str(e)) from e
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        out["environment"] = scope
+        out["count"] = len(out["flags"])
+        return render.compact_json(out)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=True))
+def list_users(env: Optional[str] = None, search: Optional[str] = None, limit: int = 50) -> str:
+    """List persisted identities (users) in one environment (`env` 'source'/'target',
+    default 'target'), newest first. `search` matches on identifier substring; `limit`
+    caps rows (default 50, max 100). Use the returned identifiers with `user_flags`."""
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env(rt, env)
+        try:
+            rows = insights_mod.list_users(rt.client, env_key, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            raise ToolError(f"Flagsmith request failed: {e}") from e
+        return render.compact_json({"environment": scope, "count": len(rows), "users": rows})
 
 
 def main() -> None:

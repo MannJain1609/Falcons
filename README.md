@@ -4,6 +4,8 @@
 
 Built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (WeMakeDevs) — **Track 02, AI Agents & Feature Flags**. Team **Falcons**: Mann, Siddhesh, Vedang.
 
+**Demo video:** _link coming before submission_ · **Docs:** [Setup & usage](docs/SETUP_AND_USAGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo runbook](docs/demo.md)
+
 ---
 
 ## The problem
@@ -24,21 +26,27 @@ diff → plan → approve → apply → verify → undo
 - **Verify** — re-reads the target and re-diffs it against what was intended (structural), then evaluates the flag through **throwaway transient identities** to confirm real behaviour (behavioural). Tri-state: `confirmed / contradicted / inconclusive`.
 - **Undo** — a full-snapshot restore, itself an ordinary plan through the same approval gate, that honestly states what it *cannot* restore (audit rows, fired webhooks, evaluations already served).
 
+Around the pipeline:
+- **Scheduled apply** — `--not-before` defers only the *write*; the plan is still approved by a human up front and is re-hashed at fire time ([details](#scheduled-apply-time-based-go-live)).
+- **Flag & tag lifecycle** — create/update flag definitions and tags directly; **deleting a flag is governed** (plan → approve → apply) with a `recreate` restore from the delete snapshot. Governance tags (kill-switch, running-experiment) need a typed confirm to change.
+- **`set-flag`** — the one deliberately **ungoverned** path: an immediate on/off kill switch for one flag in one environment. Still locked, drift-checked, journaled and undo-able.
+- **Insight views** — read-only `activity`, `flags`, `users` and `user-flags` (real or simulated identity) to answer "what is live right now?", with secrets masked.
+
 ### Governance & safety rules enforced
-- **Separation of duties** — the MCP server has **no `approve` tool**; approval exists only on the human CLI (flow 5).
-- **Per-environment approver allowlists** (flow 6); reject requires a reason, withdraw is author-only (flow 7).
-- **Hash binding on both sides** — drift on source *or* target voids the apply, naming the flags (flow 8).
-- **Refusals by design** — running experiments are blocked (never flattened), kill-switch-tagged flags are excluded unless `--include`, pipeline-managed overrides are skipped, multivariate option-set mismatches are blocked (flows 10–12, 4).
-- **Change-Request-protected targets** are refused, never bypassed (flow 13).
-- **Single-writer apply lock** per target env with stuck-lock recovery (flows 26, 27); **crash resume** and **cooperative abort** leave a resumable/undoable partial (flows 24, 32).
-- **Secret-looking values are masked** everywhere; `--reveal` is explicit (flow 33).
-- Full queryable **ledger**: plan hash, approver, undo link, retries, voided-after-approval events (flow 21).
+- **Separation of duties** — the MCP server has **no `approve` tool**; approval exists only on the human CLI.
+- **Per-environment approver allowlists**; reject requires a reason, withdraw is author-only.
+- **Hash binding on both sides** — drift on source *or* target voids the apply, naming the flags.
+- **Refusals by design** — running experiments are blocked (never flattened), kill-switch-tagged flags are excluded unless `--include`, pipeline-managed overrides are skipped, multivariate option-set mismatches are blocked.
+- **Change-Request-protected targets** are refused, never bypassed.
+- **Single-writer apply lock** per target env with stuck-lock recovery; **crash resume** and **cooperative abort** leave a resumable/undoable partial.
+- **Secret-looking values are masked** everywhere; `--reveal` is explicit.
+- Full queryable **ledger**: plan hash, approver, undo link, retries, voided-after-approval events.
 
 ## How it maps to the Track 02 judging criteria
 
 | Criterion | How Flag Promote meets it |
 |---|---|
-| **Uses the Flagsmith CLI / API / MCP server** | A shared core library drives both a **typer CLI** and an **MCP server** (mcp 2.3.0, stdio) over the Flagsmith REST + `__future__` API. The MCP server exposes `health, diff, plan, plan_status, apply, verify, ledger, withdraw, undo`. |
+| **Uses the Flagsmith CLI / API / MCP server** | A shared core library drives both a **typer CLI** and an **MCP server** (mcp 2.3.0, stdio) over the Flagsmith REST + `__future__` API. The MCP server exposes the promotion pipeline (`diff, plan, plan_status, apply, verify, undo, withdraw, ledger`), flag and tag lifecycle, `set_flag`, and the read-only insight tools. |
 | **Saves real time** | Replaces manual, per-flag dashboard copying with one reviewable batch promotion — tag a release, get one plan, one approval, atomic apply, and a verified result. |
 | **A human approves changes** | Hard separation of duties: agents propose/apply, but only a named, allowlisted human who is **not** the requester can approve, out-of-band, bound to the plan hash. There is deliberately no agent approve path. |
 | **Clear output** | Two-column diffs with per-aspect markers, partial-promotion banners, masked secrets, per-flag apply results, tri-state verify verdicts naming matched segments, and a structured JSON mode for every verb. |
@@ -61,7 +69,7 @@ diff → plan → approve → apply → verify → undo
         journal, locks, aborts)
 ```
 
-`src/flagpromote/`: `client.py` (Flagsmith REST + `__future__`, bounded retries), `models.py`, `diff.py`, `hashing.py` (both-sides content hash), `planner.py`, `approval.py`, `apply.py` (+ `resume_plan`), `verify.py`, `undo.py`, `store.py` (SQLite ledger), `render.py` (masking, banners), `cli.py`, `server.py`.
+`src/flagpromote/`: `client.py` (Flagsmith REST + `__future__`, bounded retries), `models.py`, `diff.py`, `hashing.py` (both-sides content hash), `planner.py`, `approval.py`, `statemachine.py`, `apply.py` (+ `resume_plan`), `scheduler.py` (`run-due` worker), `verify.py`, `undo.py`, `flags.py` / `tags.py` (lifecycle), `ops.py` (`set-flag`), `insights.py` (read-only views), `store.py` (SQLite ledger), `render.py` (masking, banners), `cli.py`, `server.py`. Full walkthrough in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quickstart
 
@@ -112,9 +120,9 @@ As an MCP server (e.g. in Claude Code) — see `.mcp.json`:
     "command": "uv", "args": ["run", "python", "-m", "flagpromote.server"] } } }
 ```
 
-**MCP tools** (all return compact JSON): `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan) and `undo` (proposes a restore plan and returns its diff; needs its own approval), each with read-only/destructive annotations. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. `plan` also accepts `not_before` (ISO-8601) to schedule the apply; it still needs human approval and fires via the `fp run-due`/`fp scheduler` CLI (there is deliberately no agent trigger). There is deliberately no approve or reject tool.
+**MCP tools** (all return compact JSON, each with read-only/destructive annotations): the pipeline — `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan), `undo` (proposes a restore plan and returns its diff; needs its own approval); lifecycle — `tags`, `create_tag`, `update_tag`, `delete_tag`, `tag_flag`, `untag_flag`, `create_flag`, `update_flag`, `delete_flag` (governed), `recreate_flags`, `set_flag`; insight — `activity`, `list_flags`, `user_flags`, `list_users`. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. `plan` also accepts `not_before` (ISO-8601) to schedule the apply; it still needs human approval and fires via the `fp run-due`/`fp scheduler` CLI (there is deliberately no agent trigger). There is deliberately no approve or reject tool.
 
-**CLI exit codes** (Terraform convention, flows 3/38): **0** no changes, **2** changes found, **1** error. `reject` is a reviewer action (reason required); the requester/an editor must use `withdraw`.
+**CLI exit codes** (Terraform convention): **0** no changes, **2** changes found, **1** error. `reject` is a reviewer action (reason required); the requester/an editor must use `withdraw`.
 
 ### Scheduled apply (time-based go-live)
 
@@ -123,11 +131,11 @@ A plan can carry `--not-before <ISO-8601>` (the MCP `plan` tool takes a `not_bef
 - `fp run-due --as <actor>` — idempotent one-shot: applies every approved plan whose `not_before` has passed, then exits. Drive it from **cron/launchd** for a schedule that survives logout and reboot.
 - `fp scheduler --as <actor> --interval <sec>` — a foreground polling loop over the same worker (convenient for a live demo; `--once` runs a single pass).
 
-Because `apply` re-hashes **both** source and target at fire time (flow 8), a plan that was approved earlier but whose source/target **drifted** before the scheduled moment is **VOIDED, not shipped** — the property that makes "approve now, apply later" safe. Scheduling adds no agent trigger: an agent may *propose* a scheduled plan, but a human must still approve it before it can fire. Region-specific config (e.g. an India vs US banner) is modelled with Flagsmith **segments**/overrides, which Flag Promote already diffs and promotes; `--not-before` layers the per-region go-live time on top.
+Because `apply` re-hashes **both** source and target at fire time, a plan that was approved earlier but whose source/target **drifted** before the scheduled moment is **VOIDED, not shipped** — the property that makes "approve now, apply later" safe. Scheduling adds no agent trigger: an agent may *propose* a scheduled plan, but a human must still approve it before it can fire. Region-specific config (e.g. an India vs US banner) is modelled with Flagsmith **segments**/overrides, which Flag Promote already diffs and promotes; `--not-before` layers the per-region go-live time on top.
 
 ## Tests
 
-101 acceptance + unit tests, run from a clean database against a **real local Flagsmith** (not mocks). Each of the 39 flows in [`research/phase1/FLOWS.md`](research/phase1/FLOWS.md) is covered.
+250+ acceptance + unit tests (last full run: 253 passed, 3 skipped), run from a clean database against a **real local Flagsmith**, not mocks. Every governance rule above has at least one test that tries to break it: self-approval, editor approval, drift on either side, kill-switch and running-experiment refusals, crash resume, stuck locks, secret masking.
 
 ```bash
 uv run pytest -q
@@ -142,8 +150,8 @@ Credentials live only in a git-ignored `.env` (see `.env.example` for the shape)
 ## Known limitations
 
 - **Identities are seeded names, not authentication.** Requester/approver names (`siddhesh`, `mann`, `vedang`) are an allowlist for the hackathon; there is no cryptographic auth, and MCP `requester`/`actor` are caller-supplied strings. The server still enforces requester != approver and editor != approver, and exposes no approve tool to agents.
-- **Approval is single-node: the approver needs access to the same ledger.** The separation-of-duties *model* is real and enforced (requester != approver, allowlist membership, approval bound to the plan's content hash, no agent approve tool), but the approval is recorded in a **local SQLite ledger** (`flagpromote.db`, owner-only `0600`, path overridable via `FLAGPROMOTE_DB_PATH`). So a second approver must reach that same database — same host, or a shared filesystem/volume. Making approvers act from their own machines is a deployment change, not a redesign: point `FLAGPROMOTE_DB_PATH` at a shared volume, put the shared core behind a thin auth service (so `--as` becomes a verified identity), or defer cross-user sign-off to Flagsmith's own Change Requests (which this tool already refuses to bypass, flow 13).
-- **"Target newer" warning is informational and over-eager.** The `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to creation order and the note can fire on every changing flag. It is shown once per plan with a per-flag list, never blocks, and drift safety comes from the both-sides content hash (flow 8), not this timestamp.
+- **Approval is single-node: the approver needs access to the same ledger.** The separation-of-duties *model* is real and enforced (requester != approver, allowlist membership, approval bound to the plan's content hash, no agent approve tool), but the approval is recorded in a **local SQLite ledger** (`flagpromote.db`, owner-only `0600`, path overridable via `FLAGPROMOTE_DB_PATH`). So a second approver must reach that same database — same host, or a shared filesystem/volume. Making approvers act from their own machines is a deployment change, not a redesign: point `FLAGPROMOTE_DB_PATH` at a shared volume, put the shared core behind a thin auth service (so `--as` becomes a verified identity), or defer cross-user sign-off to Flagsmith's own Change Requests (which this tool already refuses to bypass).
+- **"Target newer" warning is informational and over-eager.** The `__future__` write path does not bump the feature-state `updated_at` the planner reads, so recency degrades to creation order and the note can fire on every changing flag. It is shown once per plan with a per-flag list, never blocks, and drift safety comes from the both-sides content hash, not this timestamp.
 - Built and verified against **local OSS Flagsmith 2.295.2**; the org-admin token on OSS cannot create projects, so live tests seed throwaway namespaced features in the existing project.
 - Undo restores the **pre-apply snapshot** (including any drift value present at plan time), not an earlier original; it cannot recall audit-log rows, already-fired webhooks, or evaluations already served.
 - A sub-millisecond window remains between a flag's pre-write re-read and its PATCH (Flagsmith exposes no ETag); the re-read narrows but cannot eliminate it.
@@ -151,4 +159,4 @@ Credentials live only in a git-ignored `.env` (see `.env.example` for the shape)
 
 ## Team
 
-Falcons — Siddhesh (lead), Mann, Vedang.
+Falcons —Mann, Siddhesh, Vedang.

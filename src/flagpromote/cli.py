@@ -19,11 +19,18 @@ import typer
 
 from flagpromote import __version__
 from flagpromote import apply as apply_mod
-from flagpromote import render, scheduler as scheduler_mod, undo as undo_mod, verify as verify_mod
+from flagpromote import flags as flags_mod
+from flagpromote import insights as insights_mod
+from flagpromote import ops as ops_mod
+from flagpromote import render, scheduler as scheduler_mod, tags as tags_mod, undo as undo_mod, verify as verify_mod
 from flagpromote.approval import ApprovalError, approve as approve_fn, reject as reject_fn, withdraw as withdraw_fn
 from flagpromote.client import FlagsmithError
-from flagpromote.planner import PlanError, build_plan
+from flagpromote.flags import FlagError
+from flagpromote.insights import InsightError
+from flagpromote.ops import OpsError
+from flagpromote.planner import EnvRef, PlanError, build_plan
 from flagpromote.runtime import open_runtime as _open_runtime
+from flagpromote.tags import TagError
 
 
 def open_runtime(*a, **kw):
@@ -251,6 +258,50 @@ def apply(
         raise typer.Exit(0 if res.state in ("APPLIED",) else 1)
 
 
+@app.command("set-flag", epilog="Example: fp set-flag checkout --on --as mann   (or --off; --env source)")
+def set_flag(
+    flag: str = typer.Argument(..., help="flag name or numeric id"),
+    enabled: bool = typer.Option(..., "--on/--off", help="enable (--on) or disable (--off) the flag"),
+    actor: str = typer.Option(..., "--as", help="actor performing the toggle (recorded as author)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    reason: str = typer.Option("operational toggle", "--reason", help="why (recorded in the ledger)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Directly enable/disable ONE flag in one environment — an immediate, UNGOVERNED write with
+    no approval gate (bypasses separation of duties; `--as` is recorded as sole author). Still
+    journaled to the ledger, drift-checked, and reversible with `fp undo`. No-op if the flag is
+    already in the requested state. Use for fast operational on/off such as a kill switch."""
+    with open_runtime() as rt:
+        env_key, env_id, scope = _resolve_env_cli(rt, env)
+        try:
+            res = ops_mod.set_flag_enabled(
+                rt.client, rt.store, flag=flag, enabled=enabled,
+                env=EnvRef(key=env_key, id=env_id), env_label=scope, actor=actor, reason=reason)
+        except OpsError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed during toggle: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps({
+                "flag": res.flag, "feature_id": res.feature_id, "environment": res.environment,
+                "enabled_before": res.enabled_before, "enabled_after": res.enabled_after,
+                "changed": res.changed, "plan_id": res.plan_id,
+                "governance_tags": res.governance_tags, "message": res.message,
+                "target_environment": rt.settings.environment_banner(),
+            }, indent=2, default=str))
+        else:
+            mark = "●" if res.enabled_after else "○"
+            state = "enabled" if res.enabled_after else "disabled"
+            if res.changed:
+                typer.echo(f"{mark} {res.flag} {state} in {res.environment}  (plan {res.plan_id})")
+                typer.echo(f"  undo with: fp undo {res.plan_id} --as <name>")
+            else:
+                typer.echo(f"{mark} {res.flag} already {state} in {res.environment}; no change")
+            if res.governance_tags:
+                typer.echo(f"  note: carries governance tag(s) {res.governance_tags}", err=True)
+        raise typer.Exit(0)
+
+
 def _print_due_outcomes(outcomes) -> int:
     """Render run-due results; return a process exit code (0 unless an apply errored)."""
     if not outcomes:
@@ -454,6 +505,390 @@ def ledger(
                            f"by {r['requester']}  → env {r['target_env_id']}  {extra}")
             if not rows:
                 typer.echo("(no plans)")
+
+
+tag_app = typer.Typer(
+    help="Manage Flagsmith project tags and attach them to flags (parity with the MCP tag tools).",
+    no_args_is_help=True,
+)
+app.add_typer(tag_app, name="tag")
+
+
+def _tag_confirm(e: TagError, yes: bool) -> str:
+    """A guarded tag mutation refuses with a `confirm='<token>'` in its message (governance
+    delete/relabel). Show it, then either auto-confirm (--yes) or prompt for the exact token."""
+    msg = str(e)
+    if "confirm='" not in msg:
+        typer.echo(f"error: {msg}", err=True); raise typer.Exit(1)
+    token = msg.split("confirm='", 1)[1].split("'", 1)[0]
+    typer.echo(msg, err=True)
+    if yes:
+        return token
+    try:
+        resp = typer.prompt(f"type '{token}' to confirm")
+    except typer.Abort:
+        typer.echo("aborted", err=True); raise typer.Exit(1)
+    if resp.strip() != token:
+        typer.echo("aborted", err=True); raise typer.Exit(1)
+    return token
+
+
+@tag_app.command("list", epilog="Example: fp tag list --json")
+def tag_list(as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output")) -> None:
+    """List every project tag with its flag-usage count and whether it gates promotion."""
+    with open_runtime() as rt:
+        try:
+            rows = tags_mod.list_tags(rt.client)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps(rows, indent=2, default=str)); return
+        if not rows:
+            typer.echo("(no tags)"); return
+        for r in rows:
+            gov = "  [governance]" if r["governance"] else ""
+            typer.echo(f"{r['id']:>5}  {r['label']:<24} {r['color'] or '':<9} "
+                       f"used by {r['flag_count']} flag(s){gov}")
+
+
+@tag_app.command("create", epilog="Example: fp tag create release-43 --color '#ff8800'")
+def tag_create(
+    label: str = typer.Argument(..., help="unique tag label"),
+    color: str = typer.Option("#3d4db6", "--color", help="hex colour, e.g. '#ff8800'"),
+    description: Optional[str] = typer.Option(None, "--description", help="optional description"),
+) -> None:
+    """Create a new project tag (label must be unique)."""
+    with open_runtime() as rt:
+        try:
+            created = tags_mod.create_tag(rt.client, label, color=color, description=description)
+        except TagError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"created tag {created['label']!r} (id {created['id']})")
+
+
+@tag_app.command("update", epilog="Example: fp tag update release-43 --color '#00aa00'")
+def tag_update(
+    tag: str = typer.Argument(..., help="tag label or numeric id to update"),
+    label: Optional[str] = typer.Option(None, "--label", help="new label"),
+    color: Optional[str] = typer.Option(None, "--color", help="new hex colour"),
+    description: Optional[str] = typer.Option(None, "--description", help="new description"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed confirm for a guarded relabel"),
+) -> None:
+    """Change a tag's label/color/description. Relabelling a governance tag needs confirmation."""
+    with open_runtime() as rt:
+        try:
+            out = tags_mod.update_tag(rt.client, tag, label=label, color=color, description=description)
+        except TagError as e:
+            token = _tag_confirm(e, yes)
+            out = tags_mod.update_tag(rt.client, tag, label=label, color=color,
+                                      description=description, confirm=token)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"updated tag {out['label']!r} (id {out['id']})")
+
+
+@tag_app.command("delete", epilog="Example: fp tag delete 123 --yes")
+def tag_delete(
+    tag: str = typer.Argument(..., help="tag label or numeric id to delete"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="skip the typed confirm for a guarded delete"),
+) -> None:
+    """Delete a project tag (detaches it from every flag). Governance/in-use tags are guarded."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.delete_tag(rt.client, tag)
+        except TagError as e:
+            token = _tag_confirm(e, yes)
+            res = tags_mod.delete_tag(rt.client, tag, confirm=token)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        detached = f"; detached from {res['detached_from']}" if res.get("detached_from") else ""
+        typer.echo(f"deleted tag {res['label']!r} (id {res['id']}){detached}")
+
+
+@tag_app.command("add", epilog="Example: fp tag add demo_checkout-v2 release-43 qa")
+def tag_add(
+    flag: str = typer.Argument(..., help="flag name or numeric id"),
+    tags: list[str] = typer.Argument(..., help="one or more tag labels/ids to attach"),
+) -> None:
+    """Attach one or more existing tags to a flag (additive, idempotent)."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.tag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        if res.get("changed"):
+            typer.echo(f"{res['flag']}: {res['before']} -> {res['after']}")
+        else:
+            typer.echo(f"{res['flag']}: no change ({res['tags']})")
+
+
+@tag_app.command("remove", epilog="Example: fp tag remove demo_payouts do-not-promote")
+def tag_remove(
+    flag: str = typer.Argument(..., help="flag name or numeric id"),
+    tags: list[str] = typer.Argument(..., help="one or more tag labels/ids to detach"),
+) -> None:
+    """Detach one or more tags from a flag (idempotent; tag definitions are left intact)."""
+    with open_runtime() as rt:
+        try:
+            res = tags_mod.untag_flag(rt.client, flag, list(tags))
+        except TagError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        if res.get("changed"):
+            typer.echo(f"{res['flag']}: {res['before']} -> {res['after']}")
+        else:
+            typer.echo(f"{res['flag']}: no change ({res['tags']})")
+
+
+flag_app = typer.Typer(
+    help="Create, update and (governed) delete flags, and recreate a deleted one (parity with "
+         "the MCP flag tools).",
+    no_args_is_help=True,
+)
+app.add_typer(flag_app, name="flag")
+
+
+@flag_app.command("create", epilog="Example: fp flag create new_checkout --description 'v3 checkout' --tag qa")
+def flag_create(
+    name: str = typer.Argument(..., help="unique flag name"),
+    feature_type: str = typer.Option("STANDARD", "--type", help="STANDARD or MULTIVARIATE"),
+    description: Optional[str] = typer.Option(None, "--description", help="optional description"),
+    initial_value: Optional[str] = typer.Option(None, "--value", help="initial value (all envs start disabled)"),
+    tag: list[str] = typer.Option([], "--tag", help="existing tag label/id to attach (repeatable)"),
+    archived: bool = typer.Option(False, "--archived", help="create it archived"),
+) -> None:
+    """Create a new project feature. Per-environment values are set later via a promotion plan."""
+    with open_runtime() as rt:
+        try:
+            created = flags_mod.create_flag(
+                rt.client, name=name, feature_type=feature_type, description=description,
+                initial_value=initial_value, tags=list(tag) or None, is_archived=archived)
+        except (FlagError, TagError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        tags_s = f" tags={created['tags']}" if created.get("tags") else ""
+        typer.echo(f"created flag {created['name']!r} (id {created['id']}, {created['type']}){tags_s}")
+
+
+@flag_app.command("update", epilog="Example: fp flag update demo_banner-copy --description 'holiday copy'")
+def flag_update(
+    flag: str = typer.Argument(..., help="flag name or numeric id"),
+    description: Optional[str] = typer.Option(None, "--description", help="new description"),
+    archived: Optional[bool] = typer.Option(None, "--archived/--unarchived", help="set archive state"),
+    rename: Optional[str] = typer.Option(None, "--rename", help="new name (changes the SDK key!)"),
+) -> None:
+    """Update a flag's definition metadata (description / archive / name). Not its env values."""
+    with open_runtime() as rt:
+        try:
+            out = flags_mod.update_flag(rt.client, flag, description=description,
+                                        is_archived=archived, new_name=rename)
+        except (FlagError, TagError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        typer.echo(f"updated flag {out['name']!r} (id {out['id']})")
+        for w in out.get("warnings", []):
+            typer.echo(f"  warning: {w}", err=True)
+
+
+@flag_app.command("delete", epilog="Example: fp flag delete old_flag --as mann --reason 'cleanup'")
+def flag_delete(
+    feature: list[str] = typer.Argument(..., help="one or more flag names to delete"),
+    requester: str = typer.Option(..., "--as", help="who is proposing the deletion"),
+    reason: str = typer.Option(..., "--reason", help="why these flags should be deleted"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Propose a GOVERNED deletion: creates an approvable plan. Nothing is deleted until an
+    allowlisted person other than the requester approves it (`fp approve`) and it is applied
+    (`fp apply`). Flags enabled in prod, with segment overrides, or carrying a governance tag
+    are refused. A restore snapshot is saved for `fp flag recreate`."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.build_delete_plan(
+                rt.client, rt.store, feature_names=list(feature), requester=requester,
+                reason=reason, prod_env=rt.target, batch_cap=rt.settings.batch_cap,
+                ttl_hours=rt.settings.plan_ttl_hours)
+        except FlagError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps({
+                "delete_plan_id": res.plan_id, "deletable": res.deletable,
+                "blocked": res.refusals, "message": res.message}, indent=2, default=str))
+            raise typer.Exit(0 if res.plan_id else 2)
+        for r in res.refusals:
+            typer.echo(f"  blocked {r['name']}: {'; '.join(r['reasons'])}", err=True)
+        if res.plan_id:
+            typer.echo(f"delete plan {res.plan_id} created for: {', '.join(res.deletable)}")
+            typer.echo(f"  next: an allowlisted person who is not {requester!r} runs "
+                       f"`fp approve {res.plan_id} --as <name>`, then `fp apply {res.plan_id} --as <name>`")
+        else:
+            typer.echo(res.message or "no flags eligible to delete", err=True)
+        raise typer.Exit(0 if res.plan_id else 2)
+
+
+@flag_app.command("recreate", epilog="Example: fp flag recreate <delete_plan_id> --as mann")
+def flag_recreate(
+    delete_plan_id: str = typer.Argument(..., help="an APPLIED delete plan ID to restore"),
+    actor: str = typer.Option(..., "--as", help="who is restoring the flags"),
+) -> None:
+    """Undo an applied deletion: rebuild the flags from the plan's restore snapshot. The
+    recreated flags get NEW ids; pre-deletion history/analytics are not restored."""
+    with open_runtime() as rt:
+        try:
+            res = flags_mod.recreate_deleted_flags(rt.client, rt.store, delete_plan_id, actor)
+        except FlagError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        if not res["recreated"]:
+            typer.echo("nothing recreated", err=True)
+        for r in res["recreated"]:
+            typer.echo(f"recreated {r['name']!r} (new id {r['new_feature_id']})")
+        for w in res.get("warnings", []):
+            typer.echo(f"  warning: {w}", err=True)
+        raise typer.Exit(0 if res["recreated"] else 1)
+
+
+def _resolve_env_cli(rt, env: Optional[str]) -> tuple[str, int, str]:
+    """Map --env ('source'/'target', default 'target') to the configured key + id."""
+    e = (env or "target").strip().lower()
+    if e in ("target", "prod", "production"):
+        return rt.settings.target_env_key, rt.settings.target_env_id, "target"
+    if e in ("source", "staging", "dev", "development"):
+        return rt.settings.source_env_key, rt.settings.source_env_id, "source"
+    typer.echo("error: --env must be 'source' or 'target'", err=True)
+    raise typer.Exit(1)
+
+
+def _parse_traits(items: Optional[list[str]]) -> Optional[dict]:
+    """Parse repeated `--trait key=value` options into a dict (None if none given)."""
+    if not items:
+        return None
+    out: dict[str, str] = {}
+    for it in items:
+        if "=" not in it:
+            typer.echo(f"error: --trait must be key=value, got {it!r}", err=True)
+            raise typer.Exit(1)
+        k, v = it.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+@app.command(epilog="Example: fp activity --env target --limit 10")
+def activity(
+    env: Optional[str] = typer.Option(None, "--env", help="scope to 'source'/'target' (default: project-wide)"),
+    search: Optional[str] = typer.Option(None, "--search", help="free-text filter over the log"),
+    limit: int = typer.Option(20, "--limit", help="max rows (newest first, max 100)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Show recent Flagsmith audit-log activity (who changed what, when)."""
+    with open_runtime() as rt:
+        env_id = None
+        if env is not None:
+            _, env_id, _ = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.activity(rt.client, environment_id=env_id, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps(rows, indent=2, default=str))
+        elif not rows:
+            typer.echo("(no activity recorded)")
+        else:
+            for r in rows:
+                sys_ = " [system]" if r["system_event"] else ""
+                where = f" @{r['environment']}" if r.get("environment") else ""
+                typer.echo(f"{r['at']}  {r['author']}{where}{sys_}: {r['log']}")
+
+
+@app.command(epilog="Example: fp flags --tag release-42 --enabled-only")
+def flags(
+    tag: Optional[str] = typer.Option(None, "--tag", help="only flags carrying this tag (label or id)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    enabled_only: bool = typer.Option(False, "--enabled-only", help="only flags that are ON"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """List flags with their enabled state + value in an environment, optionally by tag."""
+    with open_runtime() as rt:
+        _, env_id, scope = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.list_flags(rt.client, env_id, tag=tag, enabled_only=enabled_only)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps({"environment": scope, "flags": rows}, indent=2, default=str))
+        elif not rows:
+            typer.echo(f"(no flags in {scope}" + (f" with tag {tag!r})" if tag else ")"))
+        else:
+            for r in rows:
+                mark = "●" if r["enabled"] else "○"
+                tagstr = f"  [{', '.join(r['tags'])}]" if r["tags"] else ""
+                val = "" if r["value"] in (None, "") else f"  = {r['value']}"
+                typer.echo(f"{mark} {r['flag']}{val}{tagstr}")
+
+
+@app.command("user-flags", epilog="Example: fp user-flags u0   |   fp user-flags --trait plan=premium")
+def user_flags(
+    identifier: Optional[str] = typer.Argument(None, help="real stored identity to look up"),
+    trait: Optional[list[str]] = typer.Option(None, "--trait", help="simulate: key=value (repeatable)"),
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    enabled_only: bool = typer.Option(False, "--enabled-only", help="only flags that are ON"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """Show the flags one user evaluates to: a REAL stored identity (pass its identifier) or
+    a SIMULATED one (pass --trait key=value, optionally with an identifier label)."""
+    traits = _parse_traits(trait)
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env_cli(rt, env)
+        try:
+            out = insights_mod.user_flags(rt.client, env_key, identifier=identifier,
+                                          traits=traits, enabled_only=enabled_only)
+        except InsightError as e:
+            typer.echo(f"error: {e}", err=True); raise typer.Exit(1)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        out["environment"] = scope
+        if as_json:
+            typer.echo(_json.dumps(out, indent=2, default=str))
+        else:
+            typer.echo(f"{out['identifier']} ({out['mode']}) @{scope}  traits={out['traits']}")
+            if not out["flags"]:
+                typer.echo("  (no flags)")
+            for r in out["flags"]:
+                mark = "●" if r["enabled"] else "○"
+                val = "" if r["value"] in (None, "") else f"  = {r['value']}"
+                typer.echo(f"  {mark} {r['flag']}{val}  ({r['reason']})")
+
+
+@app.command(epilog="Example: fp users --search u1 --limit 20")
+def users(
+    env: Optional[str] = typer.Option(None, "--env", help="'source'/'target' (default: target)"),
+    search: Optional[str] = typer.Option(None, "--search", help="match on identifier substring"),
+    limit: int = typer.Option(50, "--limit", help="max rows (newest first, max 100)"),
+    as_json: bool = typer.Option(False, "--json", help="machine-readable JSON output"),
+) -> None:
+    """List persisted identities (users) in an environment. Feed an identifier to `user-flags`."""
+    with open_runtime() as rt:
+        env_key, _, scope = _resolve_env_cli(rt, env)
+        try:
+            rows = insights_mod.list_users(rt.client, env_key, search=search, limit=limit)
+        except (FlagsmithError, httpx.HTTPError) as e:
+            typer.echo(f"error: Flagsmith request failed: {e}", err=True); raise typer.Exit(1)
+        if as_json:
+            typer.echo(_json.dumps(rows, indent=2, default=str))
+        elif not rows:
+            typer.echo(f"(no identities in {scope})")
+        else:
+            for r in rows:
+                typer.echo(f"{r['identifier']}  (id {r['id']})")
 
 
 if __name__ == "__main__":
