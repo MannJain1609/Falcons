@@ -185,7 +185,7 @@ def login(api_url: str, email: str, password: str, *, timeout: float = 20.0) -> 
     """Exchange email + password for the user's personal token (never logged)."""
     try:
         r = httpx.post(f"{api_url.rstrip('/')}/auth/login/", json={"email": email, "password": password},
-                       headers={"Content-Type": "application/json"}, timeout=timeout)
+                       timeout=timeout)
     except httpx.HTTPError as e:
         raise IdentityError(f"login failed: Flagsmith unreachable at {api_url} ({type(e).__name__})") from e
     try:

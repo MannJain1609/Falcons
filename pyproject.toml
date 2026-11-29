@@ -34,3 +34,36 @@ packages = ["src/flagpromote"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+# Mutation testing for the account-auth code. Unit tests only: the live suite is never
+# run against mutants (it takes minutes per run and needs Flagsmith).
+[tool.mutmut]
+source_paths = ["src/flagpromote/"]
+# only the account-auth modules are mutated; the rest are copied so the package imports
+do_not_mutate = [
+    "src/flagpromote/__init__.py",
+    "src/flagpromote/apply.py",
+    "src/flagpromote/cli.py",
+    "src/flagpromote/client.py",
+    "src/flagpromote/config.py",
+    "src/flagpromote/diff.py",
+    "src/flagpromote/flags.py",
+    "src/flagpromote/hashing.py",
+    "src/flagpromote/insights.py",
+    "src/flagpromote/models.py",
+    "src/flagpromote/ops.py",
+    "src/flagpromote/planner.py",
+    "src/flagpromote/render.py",
+    "src/flagpromote/runtime.py",
+    "src/flagpromote/scheduler.py",
+    "src/flagpromote/server.py",
+    "src/flagpromote/statemachine.py",
+    "src/flagpromote/store.py",
+    "src/flagpromote/tags.py",
+    "src/flagpromote/undo.py",
+    "src/flagpromote/verify.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/auth/",
+    "--ignore=tests/auth/test_auth_live_accounts.py",
+]

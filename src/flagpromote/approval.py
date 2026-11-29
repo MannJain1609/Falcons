@@ -171,7 +171,7 @@ def reject(store: Store, plan_id: str, approver: Identity, *, reason: str | None
         store.record_approval(plan_id, who, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])
         store.set_state(plan_id, new.value)
         store.add_journal(plan_id, "REJECTED",
-                          detail=f"rejected by {who.principal} (user {who.user_id}): {reason or ''}")
+                          detail=f"rejected by {who.principal} (user {who.user_id}): {reason}")
         return Decision(plan_id=plan_id, state=new.value, actor=who.principal, actor_id=who.user_id)
 
 
