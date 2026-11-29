@@ -70,8 +70,9 @@ We instrumented [microblog](https://github.com/miguelgrinberg/microblog) (Flask,
 Prerequisites: Docker, Python 3.12, [uv](https://docs.astral.sh/uv/). Full walkthrough in [docs/SETUP_AND_USAGE.md](docs/SETUP_AND_USAGE.md).
 
 ```bash
-# 1. Local Flagsmith OSS (pinned 2.295.2)
+# 1. Local Flagsmith OSS (pinned 2.295.2); first boot runs migrations, so wait for /health
 cd infra/flagsmith && docker compose up -d
+until curl -sf localhost:8000/health >/dev/null; do sleep 3; done
 
 # 2. Create the admin user, then let setup_admin.py create org, project,
 #    the Source (staging) and Target (production) environments, and write .env
@@ -116,4 +117,4 @@ As an MCP server (for example in Claude Code), `.mcp.json`:
 
 ## Team
 
-Falcons — Mann, Siddhesh, Vedang.
+Falcons — [Mann Jain](https://www.linkedin.com/in/mann-kumar-jain-818617202/) · [Siddhesh Kanawade](https://www.linkedin.com/in/siddhesh-kanawade-9a9950208/) · [Vedang Chavan](https://www.linkedin.com/in/vedang-chavan-881771217/)
