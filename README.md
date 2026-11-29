@@ -4,9 +4,11 @@
 
 Toggle Wars hackathon (WeMakeDevs), Track 02 · Team Falcons: Mann, Siddhesh, Vedang
 
-**Demo video:** https://youtu.be/y4o-Zd11qH8 · [Setup & usage](docs/SETUP_AND_USAGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo runbook](docs/demo.md)
+[Setup & usage](docs/SETUP_AND_USAGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo runbook](docs/demo.md)
 
-![fp diff on a tagged release: two flags change, one is identical, the kill-switch is refused](docs/img/diff.png)
+[![Watch the 3-minute demo](https://img.youtube.com/vi/y4o-Zd11qH8/maxresdefault.jpg)](https://youtu.be/y4o-Zd11qH8)
+
+**▶ [Watch the demo on YouTube](https://youtu.be/y4o-Zd11qH8)** (3 min)
 
 ## Why
 
@@ -39,6 +41,8 @@ sequenceDiagram
 - **verify** — re-reads production and evaluates it through throwaway identities, naming the segment that matched.
 - **undo** — restores the pre-apply snapshot, through the same approval gate.
 - **schedule** — `--not-before <time>`: approved now, written later by `fp run-due` (cron) or `fp scheduler`, still drift-checked when it fires.
+
+![fp diff on a tagged release: two flags change, one is identical, the kill-switch is refused](docs/img/diff.png)
 
 ![early apply refused, self-approval refused, reviewer approves](docs/img/approve.png)
 
