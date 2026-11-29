@@ -124,6 +124,15 @@ def test_reject_by_requester_with_permission_still_hits_separation_of_duties(sto
         authz.reject_as(req, store, pid, _who(req), reason="no")
 
 
+def test_requester_without_permission_rejecting_own_plan_gets_the_withdraw_hint(store, client_for):
+    """Separation of duties is checked before the permission lookup for reject, as for approve,
+    so a requester gets the actionable `fp withdraw` hint rather than a permission error."""
+    req = client_for(REQ_TOKEN)
+    pid = _plan(store, _who(req))
+    with pytest.raises(ApprovalError, match=r"separation of duties.*fp withdraw"):
+        authz.reject_as(req, store, pid, _who(req), reason="no")
+
+
 def test_requester_holding_approve_permission_still_cannot_self_approve(store, client_for, fake_fs):
     fake_fs.users["requester"].perms[TGT_KEY].append("APPROVE_CHANGE_REQUEST")
     req = client_for(REQ_TOKEN)
@@ -189,3 +198,44 @@ def test_delete_plans_skip_the_update_lookup_flagsmith_enforces_it(store, client
     fake_fs.calls.clear()
     authz.check_can_apply(req, store, pid, _who(req))
     assert not any(c.startswith("my-permissions") for c in fake_fs.calls)
+
+
+def _plan_with_override_item(store: Store, requester: Identity) -> str:
+    after = {"environment_default": {"enabled": True, "value": None},
+             "segment_overrides": [{"segment": {"id": 7}, "priority": 1, "enabled": True, "value": None}]}
+    snap = {"environment_default": {"enabled": False, "value": None}, "segment_overrides": []}
+    pid = store.create_plan(source_env_id=SRC_ID, source_env_key=SRC_KEY, target_env_id=TGT_ID,
+                            target_env_key=TGT_KEY, plan_hash=H, reason="r", requester=requester)
+    store.add_item(pid, 5, "f", "change", before=[], after=after)
+    store.save_snapshot(pid, 5, snap)
+    store.record_approval(pid, Identity(22, "approver@flagpromote.local"), "APPROVED", bound_hash=H)
+    store.set_state(pid, "APPROVED")
+    return pid
+
+
+def test_apply_writing_segment_overrides_needs_manage_segment_overrides(store, client_for, fake_fs):
+    req, apv = client_for(REQ_TOKEN), client_for(APV_TOKEN)
+    pid = _plan_with_override_item(store, _who(req))
+    with pytest.raises(authz.AuthzError, match="lacks MANAGE_SEGMENT_OVERRIDES.*writes segment overrides"):
+        authz.check_can_apply(apv, store, pid, _who(apv))
+    fake_fs.users["approver"].perms[TGT_KEY].append("MANAGE_SEGMENT_OVERRIDES")
+    authz.check_can_apply(apv, store, pid, _who(apv))
+
+
+def test_removing_target_overrides_also_needs_manage_segment_overrides(store, client_for):
+    req, apv = client_for(REQ_TOKEN), client_for(APV_TOKEN)
+    pid = store.create_plan(source_env_id=SRC_ID, source_env_key=SRC_KEY, target_env_id=TGT_ID,
+                            target_env_key=TGT_KEY, plan_hash=H, reason="r", requester=_who(req))
+    store.add_item(pid, 5, "f", "change", before=[], after={"environment_default": {"enabled": True}})
+    store.save_snapshot(pid, 5, {"environment_default": {"enabled": False},
+                                 "segment_overrides": [{"segment": {"id": 7}, "priority": 1}]})
+    store.record_approval(pid, Identity(22, "approver@flagpromote.local"), "APPROVED", bound_hash=H)
+    store.set_state(pid, "APPROVED")
+    with pytest.raises(authz.AuthzError, match="MANAGE_SEGMENT_OVERRIDES"):
+        authz.check_can_apply(apv, store, pid, _who(apv))
+
+
+def test_environment_admin_satisfies_every_apply_permission(store, client_for):
+    req, adm = client_for(REQ_TOKEN), client_for(ADMIN_TOKEN)
+    pid = _plan_with_override_item(store, _who(req))
+    authz.check_can_apply(adm, store, pid, _who(adm))

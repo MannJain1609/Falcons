@@ -141,6 +141,15 @@ def approve(store: Store, plan_id: str, approver: Identity, *, reason: str | Non
                         actor_id=who.user_id, bound_hash=plan["plan_hash"])
 
 
+def review_refusal(store: Store, plan: dict, who: Identity, verb: str) -> str | None:
+    """The separation-of-duties refusal for `who` reviewing `plan`, with the self-cancel hint
+    a requester needs when they try to reject their own plan; None when they may review."""
+    why = separation_violation(store, plan, who, verb)
+    if why and verb == "reject" and plan.get("requester_id") is not None:
+        why += f"; to cancel your own plan run `fp withdraw {plan['id']}`"
+    return why
+
+
 def reject(store: Store, plan_id: str, approver: Identity, *, reason: str | None = None) -> Decision:
     who = _account(approver, "reviewer")
     with store.transaction():
@@ -155,10 +164,8 @@ def reject(store: Store, plan_id: str, approver: Identity, *, reason: str | None
                 f"rejection of plan {plan_id} requires a reason (flow 7); "
                 f"run `fp reject {plan_id} --reason \"...\"`"
             )
-        why = separation_violation(store, plan, who, "reject")
+        why = review_refusal(store, plan, who, "reject")
         if why:
-            if plan.get("requester_id") is not None:
-                why += f"; to cancel your own plan run `fp withdraw {plan_id}`"
             raise ApprovalError(why)
         new = next_state(cur, "reject")
         store.record_approval(plan_id, who, "REJECTED", reason=reason, bound_hash=plan["plan_hash"])

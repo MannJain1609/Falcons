@@ -7,7 +7,8 @@ permission is read live from Flagsmith with that token
 
   * approve / reject — not the requester or an editor (by user id), and
     APPROVE_CHANGE_REQUEST (or environment admin) on the plan's target environment;
-  * apply / resume / scheduled apply — UPDATE_FEATURE_STATE (or admin) on the target, a
+  * apply / resume / scheduled apply — UPDATE_FEATURE_STATE (or admin) on the target (plus
+    MANAGE_SEGMENT_OVERRIDES when the plan writes segment overrides), a
     binding approval that was itself made by an account, and — when
     FP_APPLY_REQUIRES_APPROVER is on — the applying account must be the approving one.
     Flagsmith independently enforces UPDATE_FEATURE_STATE on the write (404 otherwise);
@@ -15,9 +16,11 @@ permission is read live from Flagsmith with that token
 """
 from __future__ import annotations
 
-from .approval import ApprovalError, Decision, approve, reject, separation_violation
+import json
+
+from .approval import ApprovalError, Decision, approve, reject, review_refusal
 from .client import FlagsmithClient
-from .identity import APPROVE, UPDATE, Identity, env_permissions
+from .identity import APPROVE, MANAGE_SEGMENT_OVERRIDES, UPDATE, Identity, env_permissions
 from .models import PlanState
 from .store import Store
 
@@ -60,10 +63,7 @@ def approve_as(client: FlagsmithClient, store: Store, plan_id: str, who: Identit
                reason: str | None = None) -> Decision:
     who = _account(client, who)
     plan = _plan(store, plan_id)
-    if PlanState(plan["state"]) == PlanState.PLANNED:
-        why = separation_violation(store, plan, who, "approve")
-        if why:
-            raise AuthzError(why)
+    _separation_first(store, plan, who, "approve")
     _require_perm(client, plan, who, APPROVE, "approve")
     return approve(store, plan_id, who, reason=reason)
 
@@ -72,8 +72,17 @@ def reject_as(client: FlagsmithClient, store: Store, plan_id: str, who: Identity
               reason: str | None) -> Decision:
     who = _account(client, who)
     plan = _plan(store, plan_id)
+    _separation_first(store, plan, who, "reject")
     _require_perm(client, plan, who, APPROVE, "reject")
     return reject(store, plan_id, who, reason=reason)
+
+
+def _separation_first(store: Store, plan: dict, who: Identity, verb: str) -> None:
+    """A separation-of-duties refusal is more actionable than a permission one, so it wins."""
+    if PlanState(plan["state"]) == PlanState.PLANNED:
+        why = review_refusal(store, plan, who, verb)
+        if why:
+            raise AuthzError(why)
 
 
 def check_can_apply(client: FlagsmithClient, store: Store, plan_id: str, who: Identity, *,
@@ -96,3 +105,19 @@ def check_can_apply(client: FlagsmithClient, store: Store, plan_id: str, who: Id
             f"you are user id {who.user_id}")
     if plan["kind"] != "delete":
         _require_perm(client, plan, who, UPDATE, "apply")
+        if _touches_segment_overrides(store, plan_id):
+            _require_perm(client, plan, who, MANAGE_SEGMENT_OVERRIDES, "apply (it writes segment overrides)")
+
+
+def _touches_segment_overrides(store: Store, plan_id: str) -> bool:
+    """Flagsmith rejects (403) a feature-state write that carries segment overrides unless
+    the caller also holds MANAGE_SEGMENT_OVERRIDES, so check it before the first write."""
+    snaps = store.snapshots(plan_id)
+    for it in store.items(plan_id):
+        if it["action"] == "refused":
+            continue
+        after = json.loads(it["after_json"] or "{}")
+        if (after.get("segment_overrides") if isinstance(after, dict) else None) or \
+                (snaps.get(it["feature_id"]) or {}).get("segment_overrides"):
+            return True
+    return False

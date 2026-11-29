@@ -32,6 +32,7 @@ ENV_CREDENTIALS = "FP_CREDENTIALS_FILE"
 APPROVE = "APPROVE_CHANGE_REQUEST"
 UPDATE = "UPDATE_FEATURE_STATE"
 VIEW = "VIEW_ENVIRONMENT"
+MANAGE_SEGMENT_OVERRIDES = "MANAGE_SEGMENT_OVERRIDES"
 
 LOGIN_HINT = ("run `fp login` (or set FP_USER_TOKEN to an agent/CI account's own token); "
               "`fp whoami` shows who you are")
