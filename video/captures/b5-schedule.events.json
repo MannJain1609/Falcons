@@ -1,0 +1,50 @@
+{
+ "tape": "video/tapes/b5-schedule.tape",
+ "duration": 32.651,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.235,
+   "kind": "ready"
+  },
+  {
+   "t": 17.097,
+   "kind": "setup",
+   "cmd": "run",
+   "name": null
+  },
+  {
+   "t": 17.898,
+   "kind": "mark",
+   "label": "b5-sched-plan"
+  },
+  {
+   "t": 17.899,
+   "kind": "type",
+   "text": "fp plan -r mann --reason 'go live tonight' --tag oss-batch --not-before 2026-11-29T21:00+05:30"
+  },
+  {
+   "t": 20.941,
+   "kind": "enter"
+  },
+  {
+   "t": 22.455,
+   "kind": "wait",
+   "pattern": "refused",
+   "waited": 1.51
+  },
+  {
+   "t": 26.005,
+   "kind": "enter"
+  },
+  {
+   "t": 26.764,
+   "kind": "wait",
+   "pattern": "scheduled",
+   "waited": 0.76
+  }
+ ]
+}

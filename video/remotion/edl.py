@@ -13,6 +13,11 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
+
+# v1 = the original final cut (kept reproducible); v2 = Compare view in beat 1, real scheduled go-live
+# take in beat 5, red markers on what the narration is talking about, callouts kept off terminal text.
+V2 = "--v2" in sys.argv
 
 HERE = pathlib.Path(__file__).resolve().parent
 CAP = HERE.parent / "captures"
@@ -76,9 +81,16 @@ put("b0-prod.mp4", 0, b1s, 0.4, layout="right", note="prod premium")
 
 # ---- B1: today, by hand (dashboard) -------------------------------------------------------------
 t_again, t_override, b2s = at("opening it again"), at("And the override"), beat(2)["start"]
-put("b1-dash.mp4", b1s, t_again, 3.0, note="staging app_editor-v2")
-put("b1-dash.mp4", t_again, t_override, 9.5, note="switch to Production, open again")
-put("b1-dash.mp4", t_override, b2s, 19.6, note="premium-banner Segment Overrides tab")
+t_nodiff = at("There's no diff")
+if not V2:
+    put("b1-dash-v1.mp4", b1s, t_again, 3.0, note="staging app_editor-v2")
+    put("b1-dash-v1.mp4", t_again, t_override, 9.5, note="switch to Production, open again")
+    put("b1-dash-v1.mp4", t_override, b2s, 19.6, note="premium-banner Segment Overrides tab")
+else:   # retake with Flagsmith's built-in "Compare across environments" (Enabled + Value only)
+    put("b1-dash.mp4", b1s, t_again, 3.0, note="staging app_editor-v2")
+    put("b1-dash.mp4", t_again, t_nodiff, 9.3, note="switch to Production, open again")
+    put("b1-dash.mp4", t_nodiff, t_override, 16.6, note="built-in compare: Enabled + Value only")
+    put("b1-dash.mp4", t_override, b2s, 24.8, note="premium-banner Segment Overrides tab")
 
 # ---- B2: diff via the agent ---------------------------------------------------------------------
 t_ask, b3s = at("I ask Claude"), beat(3)["start"]
@@ -95,7 +107,11 @@ put("b2-agent.mp4", b3s, x, 37.3, rate=2, note="typing plan+apply prompt (2x)")
 y = x + (66.6 - 43.4) / 8
 put("b2-agent.mp4", x, y, 43.4, rate=8, note="agent working (8x)")
 put("b2-agent.mp4", y, t_tool, 66.6, rate=0, note="apply refused: not approved")
-put("b2-agent.mp4", t_tool, t_even, 68.5, note="/mcp -> flag-promote -> tools (no approve)")
+if not V2:
+    put("b2-agent.mp4", t_tool, t_even, 68.5, note="/mcp -> flag-promote -> tools (no approve)")
+else:   # get to the tool list while "There's no tool called approve" is said, then hold on it
+    put("b2-agent.mp4", t_tool, t_tool + 2.2, 68.5, rate=2.5, note="/mcp -> flag-promote (2.5x)")
+    put("b2-agent.mp4", t_tool + 2.2, t_even, 78.5, rate=0, note="tools for flag-promote: 24, no approve")
 put("b3-approve-apply.mp4", t_even, b4s, 2.3, note="approve --as mann refused; --as siddhesh approved")
 
 # ---- B4: apply + verify + real impact -----------------------------------------------------------
@@ -108,7 +124,12 @@ put("b4-prod.mp4", t_anon, b5s, 14.3, note="prod anonymous visitor: no perks")
 t_runs, t_sched, b6s = at("When the approved plan runs"), at("The same check"), beat(6)["start"]
 put("b5-dash.mp4", b5s, t_runs, max(2.7, 9.9 - (t_runs - b5s)), note="teammate edits prod page size -> 5")
 put("b5-void.mp4", t_runs, t_sched, 2.5, note="apply -> VOIDED, names app_page-size")
-put("b5-void.mp4", t_sched, b6s, 8.6, note="fp plan --help: --not-before")
+if not V2:
+    put("b5-void.mp4", t_sched, b6s, 8.6, note="fp plan --help: --not-before")
+else:   # the real scheduled go-live: plan --not-before 21:00, then apply refused until due
+    t_mid = t_sched + 2.8
+    put("b5-schedule.mp4", t_sched, t_mid, 20.6, note="fp plan ... --not-before 2026-11-29T21:00+05:30")
+    put("b5-schedule.mp4", t_mid, b6s, 25.6, note="fp apply -> scheduled: not before ...")
 
 # ---- B6: undo + ledger -------------------------------------------------------------------------
 t_returns, t_ledger, b7s = at("production returns"), at("The ledger"), beat(7)["start"]
@@ -162,6 +183,7 @@ callouts = [
     C("Here a teammate", "Meanwhile a teammate edits production: page size 5", 4.0, "warn"),
     C("When the approved", "VOIDED: app_page-size changed since approval", 9.0, "bad"),
     C("Nothing is overwritten", "Nothing overwritten. Re-plan to pick up the delta", 2.0, "ok"),
+    C("The same check", "Scheduled go-live: same drift check when it fires", 5.0) if V2 else
     C("The same check", "--not-before: schedule the apply", 5.0),
     C("Vedang asks", "Undo = new plan, approved by a human, applied", 3.5),
     C("production returns", "Production back on the old release", 2.9, "ok"),
@@ -172,7 +194,47 @@ callouts = [
 out = {"fps": 30, "duration": round(END + TAIL, 3), "narration": "narration.mp3", "segments": segs,
        "lower": lower, "callouts": callouts,
        "endcard": endcard, "beats": [{k: b[k] for k in ("id", "start", "end")} for b in T["beats"]]}
-(HERE / "src" / "edl.json").write_text(json.dumps(out, indent=1))
+TERMINAL = {"b2-agent.mp4", "b3-approve-apply.mp4", "b5-void.mp4", "b5-schedule.mp4", "b6-undo.mp4",
+            "b7-set-flag.mp4"}
+if V2:
+    callouts.insert(3, C("There's no diff", "Built-in compare: Enabled + Value only. No segment overrides",
+                         3.2, "bad"))
+    callouts.sort(key=lambda c: c["at"])
+    # callouts over terminal captures sit low (output starts at the top of the screen)
+    for c in callouts:
+        live = [sg for sg in segs if sg["at"] <= c["at"] + 0.2 < sg["at"] + sg["dur"]]
+        c["low"] = True   # v2: all callouts low (terminal output and dashboard tabs live at the top)
+
+    # red markers: [narration from, to, capture, x, y, w, h] in the capture's own 1920x1080 pixels
+    def M(t0, t1, src, x, y, w, h, label=""):
+        return dict(at=round(t0, 3), dur=round(t1 - t0, 3), src=src, box=[x, y, w, h], label=label)
+    tb = at("There's no tool")
+    markers = [
+        M(t_nodiff - 0.1, t_nodiff + 0.8, "b1-dash.mp4", 1663, 294, 239, 31),
+        M(t_nodiff + 0.8, t_override, "b1-dash.mp4", 1144, 246, 752, 134, "Enabled + Value only"),
+        M(t_nodiff + 1.2, t_override, "b1-dash.mp4", 1229, 79, 145, 44, "not compared"),
+        M(t_override + 2.7, b2s, "b1-dash.mp4", 1229, 79, 145, 44, "easy to miss"),
+        M(at("partial"), at("premium segment"), "b2-agent.mp4", 60, 752, 880, 30, "held back"),
+        M(at("premium segment"), at("API token"), "b2-agent.mp4", 74, 530, 1394, 44),
+        M(at("API token"), b3s, "b2-agent.mp4", 74, 674, 1394, 44, "masked"),
+        M(y + 0.2, t_tool, "b2-agent.mp4", 418, 420, 112, 30, "refused: not approved"),
+        M(y + 0.2, t_tool, "b2-agent.mp4", 40, 470, 1440, 32),
+        M(tb - 0.3, t_even, "b2-agent.mp4", 74, 476, 560, 560, "24 tools, no approve"),
+        M(t_even + 2.5, t_even + 7.0, "b3-approve-apply.mp4", 40, 112, 1840, 42, "requester can't approve"),
+        M(t_even + 7.3, b4s, "b3-approve-apply.mp4", 40, 234, 720, 30, "approved by another human"),
+        M(b4s + 2.9, b4s + 8.8, "b3-approve-apply.mp4", 40, 112, 1200, 44, "applied"),
+        M(b4s + 9.0, t_prod, "b3-approve-apply.mp4", 40, 238, 960, 300, "verified"),
+        M(t_prod + 0.4, t_anon, "b4-prod.mp4", 1182, 117, 431, 139, "premium perks"),
+        M(at("Here a teammate") - 0.2, t_runs, "b5-dash.mp4", 1144, 218, 752, 58, "teammate sets page size 5"),
+        M(t_runs + 2.3, t_sched, "b5-void.mp4", 40, 110, 1000, 52, "voided: names the flag"),
+        M(t_sched, t_sched + 1.95, "b5-schedule.mp4", 1108, 32, 306, 30, "--not-before"),
+        M(t_sched + 1.95, t_sched + 2.8, "b5-schedule.mp4", 40, 158, 1400, 30, "scheduled"),
+        M(t_sched + 3.9, b6s, "b5-schedule.mp4", 40, 110, 1860, 54, "too early: refused"),
+        M(t_ledger + 2.2, b7s, "b6-undo.mp4", 1598, 134, 214, 28, "undo link"),
+        M(b8s - 3.3, b8s, "b7-set-flag.mp4", 40, 112, 740, 52, "journaled, undo-able"),
+    ]
+    out["callouts"], out["markers"] = callouts, markers
+(HERE / "src" / ("edl-v2.json" if V2 else "edl.json")).write_text(json.dumps(out, indent=1))
 for s in segs:
     print(f'{s["at"]:7.2f} +{s["dur"]:5.2f}  {s["src"]:22s} from {s["frm"]:6.2f} x{s["rate"]:<4} {s["layout"]:5s} {s["note"]}')
 print("end card", endcard, "total", out["duration"])

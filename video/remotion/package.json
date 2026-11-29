@@ -4,7 +4,8 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "rough": "remotion render src/index.ts RoughCut ../out/rough-cut.mp4",
-    "final": "remotion render src/index.ts Final ../out/flag-promote-demo.mp4"
+    "final": "remotion render src/index.ts Final ../out/flag-promote-demo.mp4",
+    "final-v2": "remotion render src/index.ts FinalV2 ../out/flag-promote-demo-v2.mp4"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.547",

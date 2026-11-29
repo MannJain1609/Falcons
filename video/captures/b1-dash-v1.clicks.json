@@ -1,0 +1,65 @@
+{
+ "events": [
+  {
+   "t": 2.655,
+   "label": "nav",
+   "note": "Staging features"
+  },
+  {
+   "t": 4.37,
+   "x": 553,
+   "y": 351,
+   "w": 92,
+   "h": 14,
+   "label": "open app_editor-v2"
+  },
+  {
+   "t": 9.771,
+   "x": 142,
+   "y": 123,
+   "w": 271,
+   "h": 34,
+   "label": "environment picker"
+  },
+  {
+   "t": 10.969,
+   "x": 144,
+   "y": 252,
+   "w": 247,
+   "h": 24,
+   "label": "Production"
+  },
+  {
+   "t": 13.086,
+   "x": 553,
+   "y": 351,
+   "w": 92,
+   "h": 14,
+   "label": "open app_editor-v2"
+  },
+  {
+   "t": 18.42,
+   "x": 618,
+   "y": 301,
+   "w": 213,
+   "h": 34,
+   "label": "search"
+  },
+  {
+   "t": 20.368,
+   "x": 581,
+   "y": 351,
+   "w": 147,
+   "h": 14,
+   "label": "open app_premium-banner"
+  },
+  {
+   "t": 23.502,
+   "x": 1302,
+   "y": 101,
+   "w": 145,
+   "h": 44,
+   "label": "Segment Overrides tab"
+  }
+ ]
+}

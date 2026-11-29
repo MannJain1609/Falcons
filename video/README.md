@@ -23,3 +23,11 @@ To rebuild: `cd remotion && npm i && mkdir -p public/captures && cp ../captures/
 - **Reseeding.** Each story was reseeded before its first take. The continuation takes (agent → approve/apply → prod → undo) deliberately ran on one seed so the plan IDs match across beats.
 - **Agent waits.** These are sped up (5x/8x), and short holds freeze the last real frame.
 - **Recency warning.** The "target updated more recently" warning shown by the diff is real output and is not narrated.
+
+## v2 (`out/flag-promote-demo-v2.mp4`, `npm run final-v2`, built from `python3 edl.py --v2`)
+v1 (`out/flag-promote-demo.mp4`) is left as it was. Its beat-1 take is preserved as `captures/b1-dash-v1.mp4`.
+- **Beat 1:** a reseeded retake that also opens Flagsmith's built-in "Compare across environments". It shows Enabled and Value only, with no segment overrides, and the cut calls this out.
+- **Beat 5:** the real scheduled go-live (new tape `tapes/b5-schedule.tape`, reseeded): `fp plan … --not-before 2026-11-29T21:00+05:30`, then the approved plan refusing to apply early. This replaces the `fp plan --help` frame.
+- **Beat 3:** holds on the agent's real `/mcp` tool list ("24 tools", no approve) while the narration says so.
+- **Red markers** sit on the exact lines and controls being narrated. They are drawn in capture pixel space so they follow the auto-zoom.
+- **Callouts** sit low, so they never cover command output or the dashboard tabs.

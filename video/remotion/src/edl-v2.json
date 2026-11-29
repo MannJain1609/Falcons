@@ -1,0 +1,1043 @@
+{
+ "fps": 30,
+ "duration": 179.961,
+ "narration": "narration.mp3",
+ "segments": [
+  {
+   "src": "b0-staging.mp4",
+   "at": 0,
+   "dur": 13.963,
+   "frm": 1.9,
+   "rate": 1.0,
+   "layout": "left",
+   "note": "staging premium"
+  },
+  {
+   "src": "b0-staging.mp4",
+   "at": 13.963,
+   "dur": 3.162,
+   "frm": 15.863332999999999,
+   "rate": 0,
+   "layout": "left",
+   "note": "staging premium (hold)"
+  },
+  {
+   "src": "b0-prod.mp4",
+   "at": 0,
+   "dur": 13.997,
+   "frm": 0.4,
+   "rate": 1.0,
+   "layout": "right",
+   "note": "prod premium"
+  },
+  {
+   "src": "b0-prod.mp4",
+   "at": 13.997,
+   "dur": 3.128,
+   "frm": 14.396666999999999,
+   "rate": 0,
+   "layout": "right",
+   "note": "prod premium (hold)"
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 17.125,
+   "dur": 2.949,
+   "frm": 3.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "staging app_editor-v2",
+   "clicks": [
+    {
+     "t": 4.427,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.726,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.859,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 12.909,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 17.278,
+     "x": 1783,
+     "y": 310
+    },
+    {
+     "t": 22.029,
+     "x": 1884,
+     "y": 30
+    },
+    {
+     "t": 23.444,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 25.293,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 28.377,
+     "x": 1302,
+     "y": 101
+    }
+   ]
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 20.074,
+   "dur": 4.539,
+   "frm": 9.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "switch to Production, open again",
+   "clicks": [
+    {
+     "t": 4.427,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.726,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.859,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 12.909,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 17.278,
+     "x": 1783,
+     "y": 310
+    },
+    {
+     "t": 22.029,
+     "x": 1884,
+     "y": 30
+    },
+    {
+     "t": 23.444,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 25.293,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 28.377,
+     "x": 1302,
+     "y": 101
+    }
+   ]
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 24.613,
+   "dur": 3.239,
+   "frm": 16.6,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "built-in compare: Enabled + Value only",
+   "clicks": [
+    {
+     "t": 4.427,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.726,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.859,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 12.909,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 17.278,
+     "x": 1783,
+     "y": 310
+    },
+    {
+     "t": 22.029,
+     "x": 1884,
+     "y": 30
+    },
+    {
+     "t": 23.444,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 25.293,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 28.377,
+     "x": 1302,
+     "y": 101
+    }
+   ]
+  },
+  {
+   "src": "b1-dash.mp4",
+   "at": 27.852,
+   "dur": 7.164,
+   "frm": 24.8,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "premium-banner Segment Overrides tab",
+   "clicks": [
+    {
+     "t": 4.427,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 9.726,
+     "x": 142,
+     "y": 123
+    },
+    {
+     "t": 10.859,
+     "x": 144,
+     "y": 252
+    },
+    {
+     "t": 12.909,
+     "x": 553,
+     "y": 351
+    },
+    {
+     "t": 17.278,
+     "x": 1783,
+     "y": 310
+    },
+    {
+     "t": 22.029,
+     "x": 1884,
+     "y": 30
+    },
+    {
+     "t": 23.444,
+     "x": 618,
+     "y": 301
+    },
+    {
+     "t": 25.293,
+     "x": 581,
+     "y": 351
+    },
+    {
+     "t": 28.377,
+     "x": 1302,
+     "y": 101
+    }
+   ]
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 35.016,
+   "dur": 5.921,
+   "frm": 7.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "Claude Code + flag-promote MCP, ready"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 40.937,
+   "dur": 3.0,
+   "frm": 12.95,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "typing the diff prompt"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 43.937,
+   "dur": 3.87,
+   "frm": 15.95,
+   "rate": 5,
+   "layout": "full",
+   "note": "agent working (5x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 47.806999999999995,
+   "dur": 16.571,
+   "frm": 36.6,
+   "rate": 0,
+   "layout": "full",
+   "note": "diff result"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 64.378,
+   "dur": 3.05,
+   "frm": 37.3,
+   "rate": 2,
+   "layout": "full",
+   "note": "typing plan+apply prompt (2x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 67.428,
+   "dur": 2.9,
+   "frm": 43.4,
+   "rate": 8,
+   "layout": "full",
+   "note": "agent working (8x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 70.328,
+   "dur": 4.0,
+   "frm": 66.6,
+   "rate": 0,
+   "layout": "full",
+   "note": "apply refused: not approved"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 74.328,
+   "dur": 2.2,
+   "frm": 68.5,
+   "rate": 2.5,
+   "layout": "full",
+   "note": "/mcp -> flag-promote (2.5x)"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 76.528,
+   "dur": 4.22,
+   "frm": 78.5,
+   "rate": 0,
+   "layout": "full",
+   "note": "tools for flag-promote: 24, no approve"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 80.748,
+   "dur": 12.713,
+   "frm": 2.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "approve --as mann refused; --as siddhesh approved"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 93.461,
+   "dur": 14.263,
+   "frm": 12.1,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "apply, verify"
+  },
+  {
+   "src": "b3-approve-apply.mp4",
+   "at": 107.724,
+   "dur": 0.83,
+   "frm": 26.363333,
+   "rate": 0,
+   "layout": "full",
+   "note": "apply, verify (hold)"
+  },
+  {
+   "src": "b4-prod.mp4",
+   "at": 108.554,
+   "dur": 3.913,
+   "frm": 2.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod premium user: perks",
+   "clicks": [
+    {
+     "t": 4.981,
+     "x": 1397,
+     "y": 186
+    }
+   ]
+  },
+  {
+   "src": "b4-prod.mp4",
+   "at": 112.467,
+   "dur": 4.11,
+   "frm": 14.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod anonymous visitor: no perks",
+   "clicks": [
+    {
+     "t": 4.981,
+     "x": 1397,
+     "y": 186
+    }
+   ]
+  },
+  {
+   "src": "b5-dash.mp4",
+   "at": 116.577,
+   "dur": 9.264,
+   "frm": 2.7,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "teammate edits prod page size -> 5",
+   "clicks": [
+    {
+     "t": 4.371,
+     "x": 554,
+     "y": 351
+    },
+    {
+     "t": 7.339,
+     "x": 1520,
+     "y": 247
+    },
+    {
+     "t": 9.704,
+     "x": 1800,
+     "y": 485
+    }
+   ]
+  },
+  {
+   "src": "b5-void.mp4",
+   "at": 125.841,
+   "dur": 11.262,
+   "frm": 2.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "apply -> VOIDED, names app_page-size"
+  },
+  {
+   "src": "b5-schedule.mp4",
+   "at": 137.103,
+   "dur": 2.8,
+   "frm": 20.6,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "fp plan ... --not-before 2026-11-29T21:00+05:30"
+  },
+  {
+   "src": "b5-schedule.mp4",
+   "at": 139.90300000000002,
+   "dur": 3.016,
+   "frm": 25.6,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "fp apply -> scheduled: not before ..."
+  },
+  {
+   "src": "b6-undo.mp4",
+   "at": 142.919,
+   "dur": 6.014,
+   "frm": 2.3,
+   "rate": 2.0784835384103824,
+   "layout": "full",
+   "note": "undo --as vedang, approve siddhesh, apply"
+  },
+  {
+   "src": "b6-prod.mp4",
+   "at": 148.933,
+   "dur": 2.891,
+   "frm": 2.0,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "prod back to the old release",
+   "clicks": []
+  },
+  {
+   "src": "b6-undo.mp4",
+   "at": 151.824,
+   "dur": 3.878,
+   "frm": 16.5,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "ledger with undo= link"
+  },
+  {
+   "src": "b2-agent.mp4",
+   "at": 155.702,
+   "dur": 2.927,
+   "frm": 78.5,
+   "rate": 0,
+   "layout": "full",
+   "note": "tool list: set_flag, tags, create/update/delete"
+  },
+  {
+   "src": "b7-set-flag.mp4",
+   "at": 158.629,
+   "dur": 6.593,
+   "frm": 15.3,
+   "rate": 1.0,
+   "layout": "full",
+   "note": "fp set-flag app_comments --on"
+  }
+ ],
+ "lower": [
+  {
+   "at": 0.0,
+   "dur": 3.2,
+   "text": "Same app, two environments",
+   "n": 0
+  },
+  {
+   "at": 17.125,
+   "dur": 3.2,
+   "text": "Today: by hand, flag by flag",
+   "n": 1
+  },
+  {
+   "at": 35.016,
+   "dur": 3.2,
+   "text": "Diff with Claude + Flag Promote MCP",
+   "n": 2
+  },
+  {
+   "at": 64.378,
+   "dur": 3.2,
+   "text": "Plan, refused, approved by a human",
+   "n": 3
+  },
+  {
+   "at": 93.461,
+   "dur": 3.2,
+   "text": "Apply, verify, real impact",
+   "n": 4
+  },
+  {
+   "at": 116.577,
+   "dur": 3.2,
+   "text": "Drift voids a stale plan",
+   "n": 5
+  },
+  {
+   "at": 142.919,
+   "dur": 3.2,
+   "text": "Undo is a plan too",
+   "n": 6
+  },
+  {
+   "at": 155.702,
+   "dur": 3.2,
+   "text": "Flag management from the agent",
+   "n": 7
+  }
+ ],
+ "callouts": [
+  {
+   "at": 20.074,
+   "dur": 4.2,
+   "text": "Same flag, opened again in the other environment",
+   "tone": "warn",
+   "low": true
+  },
+  {
+   "at": 24.613,
+   "dur": 3.2,
+   "text": "Built-in compare: Enabled + Value only. No segment overrides",
+   "tone": "bad",
+   "low": true
+  },
+  {
+   "at": 27.852,
+   "dur": 6.5,
+   "text": "Segment override: the one you forget",
+   "tone": "warn",
+   "low": true
+  },
+  {
+   "at": 45.035,
+   "dur": 3.4,
+   "text": "One MCP call: the full diff, read-only",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 49.041,
+   "dur": 5.5,
+   "text": "PARTIAL: app_comments held back (do-not-promote)",
+   "tone": "warn",
+   "low": true
+  },
+  {
+   "at": 56.019,
+   "dur": 3.1,
+   "text": "New segment override: app_premium",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 59.328,
+   "dur": 2.6,
+   "text": "app_api-token: masked secret, never shown",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 64.378,
+   "dur": 3.6,
+   "text": "Agent drafts the plan, then tries to apply",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 71.634,
+   "dur": 2.7,
+   "text": "Apply refused: plan not approved",
+   "tone": "bad",
+   "low": true
+  },
+  {
+   "at": 75.756,
+   "dur": 5.2,
+   "text": "24 tools. No approve tool.",
+   "tone": "bad",
+   "low": true
+  },
+  {
+   "at": 80.748,
+   "dur": 4.9,
+   "text": "Requester can't approve their own plan",
+   "tone": "bad",
+   "low": true
+  },
+  {
+   "at": 86.054,
+   "dur": 6.5,
+   "text": "Teammate approves, bound to plan hash",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 93.461,
+   "dur": 3.6,
+   "text": "APPLIED: five flags",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 97.176,
+   "dur": 7.5,
+   "text": "VERIFIED: evaluated as real identities",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 108.554,
+   "dur": 3.8,
+   "text": "Production, premium user: perks on",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 112.467,
+   "dur": 3.8,
+   "text": "Production, anonymous visitor: no perks",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 121.836,
+   "dur": 4.0,
+   "text": "Meanwhile a teammate edits production: page size 5",
+   "tone": "warn",
+   "low": true
+  },
+  {
+   "at": 125.841,
+   "dur": 9.0,
+   "text": "VOIDED: app_page-size changed since approval",
+   "tone": "bad",
+   "low": true
+  },
+  {
+   "at": 135.071,
+   "dur": 2.0,
+   "text": "Nothing overwritten. Re-plan to pick up the delta",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 137.103,
+   "dur": 5.0,
+   "text": "Scheduled go-live: same drift check when it fires",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 145.392,
+   "dur": 3.5,
+   "text": "Undo = new plan, approved by a human, applied",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 148.933,
+   "dur": 2.9,
+   "text": "Production back on the old release",
+   "tone": "ok",
+   "low": true
+  },
+  {
+   "at": 151.824,
+   "dur": 3.8,
+   "text": "Ledger links the undo to the plan it reverses",
+   "tone": "info",
+   "low": true
+  },
+  {
+   "at": 157.629,
+   "dur": 6.0,
+   "text": "set_flag \u00b7 tags \u00b7 create / update / delete",
+   "tone": "info",
+   "low": true
+  }
+ ],
+ "endcard": {
+  "at": 165.222,
+  "dur": 14.739
+ },
+ "beats": [
+  {
+   "id": "b0",
+   "start": 0.0,
+   "end": 16.614
+  },
+  {
+   "id": "b1",
+   "start": 17.125,
+   "end": 34.772
+  },
+  {
+   "id": "b2",
+   "start": 35.016,
+   "end": 64.053
+  },
+  {
+   "id": "b3",
+   "start": 64.378,
+   "end": 92.857
+  },
+  {
+   "id": "b4",
+   "start": 93.461,
+   "end": 116.252
+  },
+  {
+   "id": "b5",
+   "start": 116.577,
+   "end": 142.594
+  },
+  {
+   "id": "b6",
+   "start": 142.919,
+   "end": 155.527
+  },
+  {
+   "id": "b7",
+   "start": 155.702,
+   "end": 164.525
+  },
+  {
+   "id": "b8",
+   "start": 165.222,
+   "end": 175.961
+  }
+ ],
+ "markers": [
+  {
+   "at": 24.513,
+   "dur": 0.9,
+   "src": "b1-dash.mp4",
+   "box": [
+    1663,
+    294,
+    239,
+    31
+   ],
+   "label": ""
+  },
+  {
+   "at": 25.413,
+   "dur": 2.439,
+   "src": "b1-dash.mp4",
+   "box": [
+    1144,
+    246,
+    752,
+    134
+   ],
+   "label": "Enabled + Value only"
+  },
+  {
+   "at": 25.813,
+   "dur": 2.039,
+   "src": "b1-dash.mp4",
+   "box": [
+    1229,
+    79,
+    145,
+    44
+   ],
+   "label": "not compared"
+  },
+  {
+   "at": 30.552,
+   "dur": 4.464,
+   "src": "b1-dash.mp4",
+   "box": [
+    1229,
+    79,
+    145,
+    44
+   ],
+   "label": "easy to miss"
+  },
+  {
+   "at": 49.041,
+   "dur": 6.978,
+   "src": "b2-agent.mp4",
+   "box": [
+    60,
+    752,
+    880,
+    30
+   ],
+   "label": "held back"
+  },
+  {
+   "at": 56.019,
+   "dur": 3.309,
+   "src": "b2-agent.mp4",
+   "box": [
+    74,
+    530,
+    1394,
+    44
+   ],
+   "label": ""
+  },
+  {
+   "at": 59.328,
+   "dur": 5.05,
+   "src": "b2-agent.mp4",
+   "box": [
+    74,
+    674,
+    1394,
+    44
+   ],
+   "label": "masked"
+  },
+  {
+   "at": 70.528,
+   "dur": 3.8,
+   "src": "b2-agent.mp4",
+   "box": [
+    418,
+    420,
+    112,
+    30
+   ],
+   "label": "refused: not approved"
+  },
+  {
+   "at": 70.528,
+   "dur": 3.8,
+   "src": "b2-agent.mp4",
+   "box": [
+    40,
+    470,
+    1440,
+    32
+   ],
+   "label": ""
+  },
+  {
+   "at": 75.456,
+   "dur": 5.292,
+   "src": "b2-agent.mp4",
+   "box": [
+    74,
+    476,
+    560,
+    560
+   ],
+   "label": "24 tools, no approve"
+  },
+  {
+   "at": 83.248,
+   "dur": 4.5,
+   "src": "b3-approve-apply.mp4",
+   "box": [
+    40,
+    112,
+    1840,
+    42
+   ],
+   "label": "requester can't approve"
+  },
+  {
+   "at": 88.048,
+   "dur": 5.413,
+   "src": "b3-approve-apply.mp4",
+   "box": [
+    40,
+    234,
+    720,
+    30
+   ],
+   "label": "approved by another human"
+  },
+  {
+   "at": 96.361,
+   "dur": 5.9,
+   "src": "b3-approve-apply.mp4",
+   "box": [
+    40,
+    112,
+    1200,
+    44
+   ],
+   "label": "applied"
+  },
+  {
+   "at": 102.461,
+   "dur": 6.093,
+   "src": "b3-approve-apply.mp4",
+   "box": [
+    40,
+    238,
+    960,
+    300
+   ],
+   "label": "verified"
+  },
+  {
+   "at": 108.954,
+   "dur": 3.513,
+   "src": "b4-prod.mp4",
+   "box": [
+    1182,
+    117,
+    431,
+    139
+   ],
+   "label": "premium perks"
+  },
+  {
+   "at": 121.636,
+   "dur": 4.205,
+   "src": "b5-dash.mp4",
+   "box": [
+    1144,
+    218,
+    752,
+    58
+   ],
+   "label": "teammate sets page size 5"
+  },
+  {
+   "at": 128.141,
+   "dur": 8.962,
+   "src": "b5-void.mp4",
+   "box": [
+    40,
+    110,
+    1000,
+    52
+   ],
+   "label": "voided: names the flag"
+  },
+  {
+   "at": 137.103,
+   "dur": 1.95,
+   "src": "b5-schedule.mp4",
+   "box": [
+    1108,
+    32,
+    306,
+    30
+   ],
+   "label": "--not-before"
+  },
+  {
+   "at": 139.053,
+   "dur": 0.85,
+   "src": "b5-schedule.mp4",
+   "box": [
+    40,
+    158,
+    1400,
+    30
+   ],
+   "label": "scheduled"
+  },
+  {
+   "at": 141.003,
+   "dur": 1.916,
+   "src": "b5-schedule.mp4",
+   "box": [
+    40,
+    110,
+    1860,
+    54
+   ],
+   "label": "too early: refused"
+  },
+  {
+   "at": 154.024,
+   "dur": 1.678,
+   "src": "b6-undo.mp4",
+   "box": [
+    1598,
+    134,
+    214,
+    28
+   ],
+   "label": "undo link"
+  },
+  {
+   "at": 161.922,
+   "dur": 3.3,
+   "src": "b7-set-flag.mp4",
+   "box": [
+    40,
+    112,
+    740,
+    52
+   ],
+   "label": "journaled, undo-able"
+  }
+ ]
+}

@@ -1,9 +1,9 @@
 import React from "react";
 import { AbsoluteFill, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import edl from "./edl.json";
+import edl1 from "./edl.json";
 import timing from "./timing.json";
 
-const FPS = edl.fps;
+const FPS = edl1.fps;
 const f = (s: number) => Math.round(s * FPS);
 const FONT = "Inter, Helvetica, Arial, sans-serif";
 const fade = (fr: number, dur: number, k = 8) =>
@@ -69,11 +69,11 @@ const Lower: React.FC<{ text: string; n: number; dur: number }> = ({ text, n, du
   );
 };
 
-const Callout: React.FC<{ text: string; tone: string; dur: number }> = ({ text, tone, dur }) => {
+const Callout: React.FC<{ text: string; tone: string; dur: number; low?: boolean }> = ({ text, tone, dur, low }) => {
   const fr = useCurrentFrame();
   const y = interpolate(fr, [0, 8], [-16, 0], { extrapolateRight: "clamp" });
   return (
-    <div style={{ position: "absolute", top: 36 + y, right: 48, opacity: fade(fr, f(dur), 6), fontFamily: FONT,
+    <div style={{ position: "absolute", ...(low ? { bottom: 150 - y } : { top: 36 + y }), right: 48, opacity: fade(fr, f(dur), 6), fontFamily: FONT,
       background: "rgba(13,17,23,0.94)", color: "#f0f6fc", fontSize: 34, fontWeight: 700, padding: "14px 24px",
       borderRadius: 12, border: `3px solid ${TONE[tone] ?? TONE.info}`, boxShadow: "0 8px 30px rgba(0,0,0,0.45)",
       maxWidth: 1100 }}>
@@ -99,7 +99,31 @@ const Progress: React.FC = () => {
     background: "#1f6feb" }} />;
 };
 
-export const Overlays: React.FC = () => (
+/* ---- red marker: box (capture pixels) + optional tag; drawn inside the zoom transform -------- */
+export const Marker: React.FC<{ m: { at: number; dur: number; box: number[]; label: string }; t: number; scale: number }> =
+  ({ m, t, scale }) => {
+    const [x, y, w, h] = m.box.map((v) => v * scale);
+    const k = interpolate(t, [m.at, m.at + 0.25, m.at + m.dur - 0.2, m.at + m.dur], [0, 1, 1, 0],
+      { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    const pop = interpolate(t, [m.at, m.at + 0.25], [1.25, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    const pad = 6;
+    const right = x + w + pad + 280 < 1920 * scale;   // tag beside the box if there is room
+    const below = !right && y < 120;
+    return (
+      <div style={{ position: "absolute", left: x - pad, top: y - pad, width: w + 2 * pad, height: h + 2 * pad, opacity: k,
+        transform: `scale(${pop})`, transformOrigin: "center", border: "4px solid #ff3b30", borderRadius: 10,
+        boxShadow: "0 0 0 3px rgba(255,59,48,0.25), 0 0 24px rgba(255,59,48,0.55)", pointerEvents: "none" }}>
+        {m.label ? (
+          <div style={{ position: "absolute", ...(right ? { left: w + 2 * pad + 6, top: Math.max(0, (h + 2 * pad) / 2 - 17) }
+            : below ? { left: 0, top: h + 2 * pad + 4 } : { left: 0, bottom: h + 2 * pad + 4 }),
+            background: "#ff3b30", color: "white", fontFamily: FONT, fontSize: 22, fontWeight: 800, whiteSpace: "nowrap",
+            padding: "3px 10px", borderRadius: 6, letterSpacing: 0.3 }}>{m.label}</div>
+        ) : null}
+      </div>
+    );
+  };
+
+export const Overlays: React.FC<{ edl: typeof edl1 }> = ({ edl }) => (
   <AbsoluteFill>
     <Sequence from={0} durationInFrames={f(edl.beats[1].start)} layout="none"><SplitLabels /></Sequence>
     {edl.lower.map((l, i) => (
@@ -109,7 +133,7 @@ export const Overlays: React.FC = () => (
     ))}
     {edl.callouts.map((c, i) => (
       <Sequence key={`c${i}`} from={f(c.at)} durationInFrames={f(c.dur)} layout="none">
-        <Callout text={c.text} tone={c.tone} dur={c.dur} />
+        <Callout text={c.text} tone={c.tone} dur={c.dur} low={(c as { low?: boolean }).low} />
       </Sequence>
     ))}
     <Sequence from={0} durationInFrames={f(edl.endcard.at)} layout="none"><Captions /></Sequence>
