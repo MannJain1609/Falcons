@@ -1,0 +1,39 @@
+{
+ "events": [
+  {
+   "t": 1.728,
+   "label": "nav",
+   "url": ":3002/promo?plan=premium&uid=premium-1795948524",
+   "note": "prod premium user"
+  },
+  {
+   "t": 4.981,
+   "x": 1397,
+   "y": 186,
+   "w": 421,
+   "h": 129,
+   "label": "premium-banner"
+  },
+  {
+   "t": 9.408,
+   "label": "scroll",
+   "dy": 420
+  },
+  {
+   "t": 12.395,
+   "label": "scroll",
+   "dy": -420
+  },
+  {
+   "t": 13.968,
+   "label": "nav",
+   "url": ":3002/promo?uid=visitor-1795948524",
+   "note": "prod anonymous visitor"
+  },
+  {
+   "t": 18.858,
+   "label": "scroll",
+   "dy": 420
+  }
+ ]
+}

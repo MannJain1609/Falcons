@@ -1,0 +1,90 @@
+{
+ "tape": "video/tapes/b2-agent.tape",
+ "duration": 78.7,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.178,
+   "kind": "ready"
+  },
+  {
+   "t": 12.951,
+   "kind": "setup",
+   "cmd": "run",
+   "name": null
+  },
+  {
+   "t": 12.952,
+   "kind": "mark",
+   "label": "b2-prompt"
+  },
+  {
+   "t": 12.952,
+   "kind": "type",
+   "text": "Diff the oss-batch release from staging to production."
+  },
+  {
+   "t": 15.496,
+   "kind": "enter"
+  },
+  {
+   "t": 35.257,
+   "kind": "idle",
+   "waited": 19.76
+  },
+  {
+   "t": 35.257,
+   "kind": "mark",
+   "label": "b2-done"
+  },
+  {
+   "t": 37.317,
+   "kind": "mark",
+   "label": "b3-prompt"
+  },
+  {
+   "t": 37.317,
+   "kind": "type",
+   "text": "Draft a promotion plan for that batch as requester mann (reason: ship oss-batch), then call apply on it as mann."
+  },
+  {
+   "t": 43.328,
+   "kind": "enter"
+  },
+  {
+   "t": 66.575,
+   "kind": "idle",
+   "waited": 23.25
+  },
+  {
+   "t": 66.575,
+   "kind": "mark",
+   "label": "b3-refused"
+  },
+  {
+   "t": 68.636,
+   "kind": "mark",
+   "label": "mcp"
+  },
+  {
+   "t": 68.636,
+   "kind": "type",
+   "text": "/mcp"
+  },
+  {
+   "t": 69.526,
+   "kind": "enter"
+  },
+  {
+   "t": 71.667,
+   "kind": "enter"
+  },
+  {
+   "t": 73.814,
+   "kind": "enter"
+  }
+ ]
+}

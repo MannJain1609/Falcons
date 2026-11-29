@@ -1,0 +1,20 @@
+{
+ "events": [
+  {
+   "t": 1.803,
+   "label": "nav",
+   "url": ":3001/promo?plan=premium&uid=premium-1795949360",
+   "note": "staging premium"
+  },
+  {
+   "t": 7.192,
+   "label": "scroll",
+   "dy": 520
+  },
+  {
+   "t": 11.442,
+   "label": "scroll",
+   "dy": -520
+  }
+ ]
+}

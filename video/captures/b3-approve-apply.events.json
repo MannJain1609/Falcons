@@ -1,0 +1,100 @@
+{
+ "tape": "video/tapes/b3-approve-apply.tape",
+ "duration": 26.451,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.102,
+   "kind": "ready"
+  },
+  {
+   "t": 1.821,
+   "kind": "setup",
+   "cmd": "set",
+   "name": "P"
+  },
+  {
+   "t": 2.625,
+   "kind": "mark",
+   "label": "b3-approve-mann"
+  },
+  {
+   "t": 2.625,
+   "kind": "type",
+   "text": "fp approve f1364715bf29 --as mann"
+  },
+  {
+   "t": 3.927,
+   "kind": "enter"
+  },
+  {
+   "t": 4.687,
+   "kind": "wait",
+   "pattern": "refused|REFUSED|cannot approve",
+   "waited": 0.76
+  },
+  {
+   "t": 7.188,
+   "kind": "mark",
+   "label": "b3-approve-siddhesh"
+  },
+  {
+   "t": 7.188,
+   "kind": "type",
+   "text": "fp approve f1364715bf29 --as siddhesh"
+  },
+  {
+   "t": 8.636,
+   "kind": "enter"
+  },
+  {
+   "t": 9.395,
+   "kind": "wait",
+   "pattern": "APPROVED",
+   "waited": 0.76
+  },
+  {
+   "t": 12.421,
+   "kind": "mark",
+   "label": "b4-apply"
+  },
+  {
+   "t": 12.421,
+   "kind": "type",
+   "text": "fp apply f1364715bf29 --as mann"
+  },
+  {
+   "t": 13.611,
+   "kind": "enter"
+  },
+  {
+   "t": 14.872,
+   "kind": "wait",
+   "pattern": "APPLIED",
+   "waited": 1.26
+  },
+  {
+   "t": 17.875,
+   "kind": "mark",
+   "label": "b4-verify"
+  },
+  {
+   "t": 17.875,
+   "kind": "type",
+   "text": "fp verify f1364715bf29"
+  },
+  {
+   "t": 18.742,
+   "kind": "enter"
+  },
+  {
+   "t": 21.024,
+   "kind": "wait",
+   "pattern": "VERIFIED|FAILED",
+   "waited": 2.28
+  }
+ ]
+}

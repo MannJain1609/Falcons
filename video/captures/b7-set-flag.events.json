@@ -1,0 +1,40 @@
+{
+ "tape": "video/tapes/b7-set-flag.tape",
+ "duration": 23.96,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.096,
+   "kind": "ready"
+  },
+  {
+   "t": 13.23,
+   "kind": "setup",
+   "cmd": "run",
+   "name": null
+  },
+  {
+   "t": 14.034,
+   "kind": "mark",
+   "label": "b7-set-flag"
+  },
+  {
+   "t": 14.034,
+   "kind": "type",
+   "text": "fp set-flag app_comments --on --as mann --reason 'open comments in production'"
+  },
+  {
+   "t": 16.999,
+   "kind": "enter"
+  },
+  {
+   "t": 18.01,
+   "kind": "wait",
+   "pattern": "falcons \\$ $",
+   "waited": 1.01
+  }
+ ]
+}

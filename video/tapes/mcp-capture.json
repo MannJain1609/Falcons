@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "flag-promote": {
+      "command": "bash",
+      "args": ["-c", "uv run python -m flagpromote.server | video/tapes/redact.sh"],
+      "env": {}
+    }
+  }
+}

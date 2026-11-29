@@ -1,0 +1,106 @@
+{
+ "tape": "video/tapes/b6-undo.tape",
+ "duration": 24.669,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.101,
+   "kind": "ready"
+  },
+  {
+   "t": 1.825,
+   "kind": "setup",
+   "cmd": "set",
+   "name": "P"
+  },
+  {
+   "t": 2.628,
+   "kind": "mark",
+   "label": "b6-undo"
+  },
+  {
+   "t": 2.628,
+   "kind": "type",
+   "text": "fp undo f1364715bf29 --as vedang"
+  },
+  {
+   "t": 3.868,
+   "kind": "enter"
+  },
+  {
+   "t": 4.624,
+   "kind": "wait",
+   "pattern": "undo plan",
+   "waited": 0.76
+  },
+  {
+   "t": 8.353,
+   "kind": "setup",
+   "cmd": "set",
+   "name": "U"
+  },
+  {
+   "t": 8.353,
+   "kind": "mark",
+   "label": "b6-approve"
+  },
+  {
+   "t": 8.353,
+   "kind": "type",
+   "text": "fp approve 2b105e71be19 --as siddhesh"
+  },
+  {
+   "t": 9.784,
+   "kind": "enter"
+  },
+  {
+   "t": 10.542,
+   "kind": "wait",
+   "pattern": "APPROVED",
+   "waited": 0.76
+  },
+  {
+   "t": 12.045,
+   "kind": "mark",
+   "label": "b6-apply"
+  },
+  {
+   "t": 12.045,
+   "kind": "type",
+   "text": "fp apply 2b105e71be19 --as vedang"
+  },
+  {
+   "t": 13.394,
+   "kind": "enter"
+  },
+  {
+   "t": 14.655,
+   "kind": "wait",
+   "pattern": "APPLIED",
+   "waited": 1.26
+  },
+  {
+   "t": 16.658,
+   "kind": "mark",
+   "label": "b6-ledger"
+  },
+  {
+   "t": 16.658,
+   "kind": "type",
+   "text": "fp ledger --since 2026-11-29T10:28Z"
+  },
+  {
+   "t": 17.993,
+   "kind": "enter"
+  },
+  {
+   "t": 18.75,
+   "kind": "wait",
+   "pattern": "undo=",
+   "waited": 0.76
+  }
+ ]
+}

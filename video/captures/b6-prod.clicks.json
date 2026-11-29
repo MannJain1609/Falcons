@@ -1,0 +1,15 @@
+{
+ "events": [
+  {
+   "t": 1.773,
+   "label": "nav",
+   "url": ":3002/promo?plan=premium&uid=premium-1795948730",
+   "note": "prod after undo"
+  },
+  {
+   "t": 6.65,
+   "label": "scroll",
+   "dy": 420
+  }
+ ]
+}

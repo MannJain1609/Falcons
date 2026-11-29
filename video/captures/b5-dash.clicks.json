@@ -1,0 +1,33 @@
+{
+ "events": [
+  {
+   "t": 2.656,
+   "label": "nav",
+   "note": "Production features"
+  },
+  {
+   "t": 4.371,
+   "x": 554,
+   "y": 351,
+   "w": 94,
+   "h": 14,
+   "label": "open app_page-size"
+  },
+  {
+   "t": 7.339,
+   "x": 1520,
+   "y": 247,
+   "w": 752,
+   "h": 58,
+   "label": "value field"
+  },
+  {
+   "t": 9.704,
+   "x": 1800,
+   "y": 485,
+   "w": 192,
+   "h": 44,
+   "label": "Update Feature Value"
+  }
+ ]
+}

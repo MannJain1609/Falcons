@@ -1,0 +1,60 @@
+{
+ "tape": "video/tapes/b5-void.tape",
+ "duration": 16.043,
+ "size": [
+  1920,
+  1080
+ ],
+ "events": [
+  {
+   "t": 1.237,
+   "kind": "ready"
+  },
+  {
+   "t": 1.951,
+   "kind": "setup",
+   "cmd": "set",
+   "name": "P"
+  },
+  {
+   "t": 2.753,
+   "kind": "mark",
+   "label": "b5-apply"
+  },
+  {
+   "t": 2.754,
+   "kind": "type",
+   "text": "fp apply 077970a99d3a --as mann"
+  },
+  {
+   "t": 3.957,
+   "kind": "enter"
+  },
+  {
+   "t": 4.714,
+   "kind": "wait",
+   "pattern": "VOIDED|aborted",
+   "waited": 0.76
+  },
+  {
+   "t": 8.783,
+   "kind": "mark",
+   "label": "b5-schedule"
+  },
+  {
+   "t": 8.783,
+   "kind": "type",
+   "text": "fp plan --help"
+  },
+  {
+   "t": 9.357,
+   "kind": "enter"
+  },
+  {
+   "t": 10.115,
+   "kind": "wait",
+   "pattern": "not-before",
+   "waited": 0.76
+  }
+ ]
+}

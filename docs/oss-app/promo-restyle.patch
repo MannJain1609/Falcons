@@ -1,0 +1,142 @@
+--- a/app/templates/promo.html
++++ b/app/templates/promo.html
+@@ -1,33 +1,119 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="utf-8">
+-    <title>Flag Promote demo — {{ env_label }}</title>
+-  </head>
+-  <body>
+-    <h1 data-testid="env-label">Environment: {{ env_label }}</h1>
++{% extends "base.html" %}
+ 
++{# Flag-driven landing page, styled with microblog's own Bootstrap 5.3.
++   Every data-testid node and its text contract is preserved for the Playwright harness:
++   env-label / editor-v2 / comments / premium-banner / page-size / feed / feed-item /
++   onboarding / api-token. #}
++
++{% set sample_posts = [
++  ("susan", "Just shipped the new search page. Feedback welcome!"),
++  ("miguel", "Reminder: the Flask meetup is on Thursday at 7pm."),
++  ("ana", "Anyone else using drafts for long posts? Game changer."),
++  ("dev_tom", "Coffee count today: 4. Bugs fixed: 2. Seems fair."),
++  ("priya", "Wrote up how we cut our test suite from 9 to 3 minutes."),
++  ("luis", "Photos from the weekend hike are up on my profile."),
++  ("mei", "Markdown tables in posts would be lovely."),
++  ("susan", "Thanks everyone for 1,000 followers!"),
++  ("kofi", "Hot take: tabs vs spaces is the wrong argument."),
++  ("ana", "Pairing session notes: always write the test first."),
++] %}
++
++{% block content %}
++<div class="d-flex align-items-center justify-content-between mb-3">
++  <h1 class="h3 mb-0">What's new on Microblog</h1>
++  <span data-testid="env-label"
++        class="badge rounded-pill fs-6 {{ 'text-bg-warning' if env_label == 'staging' else 'text-bg-success' }}">Environment: {{ env_label }}</span>
++</div>
++
++<div class="row g-3">
++  <div class="col-md-8">
++
+     {% if editor_on %}
+-    <div data-testid="editor-v2">New editor: {{ editor_text }}</div>
++    <div class="card border-primary mb-3">
++      <div class="card-header bg-primary-subtle d-flex justify-content-between align-items-center">
++        <strong>Write a post</strong>
++        <span class="badge text-bg-primary">New</span>
++      </div>
++      <div class="card-body">
++        <div data-testid="editor-v2" class="small text-primary-emphasis mb-2">New editor: {{ editor_text }}</div>
++        <div class="btn-toolbar mb-2" role="toolbar" aria-label="Formatting">
++          <div class="btn-group btn-group-sm me-2">
++            <button type="button" class="btn btn-outline-secondary"><b>B</b></button>
++            <button type="button" class="btn btn-outline-secondary"><i>I</i></button>
++            <button type="button" class="btn btn-outline-secondary">Link</button>
++            <button type="button" class="btn btn-outline-secondary">Code</button>
++          </div>
++          <button type="button" class="btn btn-sm btn-outline-secondary">Preview</button>
++        </div>
++        <textarea class="form-control mb-2" rows="3" placeholder="Write in **markdown**…" aria-label="Post text"></textarea>
++        <div class="d-flex gap-2 justify-content-end">
++          <button type="button" class="btn btn-sm btn-outline-secondary">Save draft</button>
++          <button type="button" class="btn btn-sm btn-primary">Post</button>
++        </div>
++      </div>
++    </div>
++    {% else %}
++    <div class="card mb-3">
++      <div class="card-body">
++        <label class="form-label" for="old-post">Say something</label>
++        <textarea id="old-post" class="form-control mb-2" rows="2"></textarea>
++        <button type="button" class="btn btn-sm btn-secondary">Submit</button>
++      </div>
++    </div>
+     {% endif %}
+ 
++    <div class="d-flex justify-content-between align-items-baseline mb-2">
++      <h2 class="h5 mb-0">Latest posts</h2>
++      <small class="text-body-secondary">Showing <span data-testid="page-size">{{ page_size }}</span> posts</small>
++    </div>
++    <ul data-testid="feed" class="list-group mb-3">
++      {% for i in feed_items %}
++      {% set author, body = sample_posts[i % sample_posts|length] %}
++      <li data-testid="feed-item" class="list-group-item d-flex gap-3 py-2">
++        <span class="rounded-circle bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center justify-content-center flex-shrink-0"
++              style="width:2.25rem;height:2.25rem;font-weight:600" aria-hidden="true">{{ author[0]|upper }}</span>
++        <div>
++          <div class="small"><strong>{{ author }}</strong> <span class="text-body-secondary">· {{ i + 1 }}h ago</span></div>
++          <div>{{ body }}</div>
++        </div>
++      </li>
++      {% endfor %}
++    </ul>
++
+     {% if comments_on %}
+-    <section data-testid="comments">Comments are enabled</section>
++    <section data-testid="comments" class="alert alert-info py-2">Comments are enabled</section>
+     {% endif %}
++  </div>
+ 
++  <div class="col-md-4">
+     {% if premium_on %}
+-    <div data-testid="premium-banner">Premium perks{% if plan %} (plan={{ plan }}){% endif %}</div>
++    <div data-testid="premium-banner" class="card text-bg-dark border-warning mb-3">
++      <div class="card-body">
++        <h3 class="h5 card-title text-warning">★ Premium perks{% if plan %} (plan={{ plan }}){% endif %}</h3>
++        <ul class="mb-0 small">
++          <li>Ad-free reading</li>
++          <li>Scheduled posts</li>
++          <li>Follower analytics</li>
++        </ul>
++      </div>
++    </div>
+     {% endif %}
+ 
+-    <div data-testid="page-size">{{ page_size }}</div>
+-    <ul data-testid="feed">
+-      {% for i in feed_items %}<li data-testid="feed-item">post {{ i }}</li>{% endfor %}
+-    </ul>
+-
+     {% if variant is not none %}
+-    <div data-testid="onboarding">{{ variant }}</div>
++    <div class="card mb-3">
++      <div class="card-body">
++        <h3 class="h6 card-title">Getting started</h3>
++        <p class="small mb-1 text-body-secondary">Welcome tour variant</p>
++        <span class="badge text-bg-secondary fs-6"><span data-testid="onboarding">{{ variant }}</span></span>
++      </div>
++    </div>
+     {% endif %}
+ 
+-    <div data-testid="api-token">{{ '(hidden)' if api_token_present else '(none)' }}</div>
+-  </body>
+-</html>
++    <div class="card">
++      <div class="card-body small text-body-secondary">
++        Integrations token: <code data-testid="api-token">{{ '(hidden)' if api_token_present else '(none)' }}</code>
++      </div>
++    </div>
++  </div>
++</div>
++{% endblock %}
