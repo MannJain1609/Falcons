@@ -27,7 +27,7 @@ diff → plan → approve → apply → verify → undo
 - **Undo** — a full-snapshot restore, itself an ordinary plan through the same approval gate, that honestly states what it *cannot* restore (audit rows, fired webhooks, evaluations already served).
 
 Around the pipeline:
-- **Scheduled apply** — `--not-before` defers only the *write*; the plan is still approved by a human up front and is re-hashed at fire time ([details](#scheduled-apply-time-based-go-live)).
+- **Scheduled apply** — add `--not-before <time>` to a plan. A human still approves it now; the write happens at that time via `fp run-due` (cron) or `fp scheduler` (foreground). Early `apply` is refused, and if either environment drifted by then the plan is voided, not shipped.
 - **Flag & tag lifecycle** — create/update flag definitions and tags directly; **deleting a flag is governed** (plan → approve → apply) with a `recreate` restore from the delete snapshot. Governance tags (kill-switch, running-experiment) need a typed confirm to change.
 - **`set-flag`** — the one deliberately **ungoverned** path: an immediate on/off kill switch for one flag in one environment. Still locked, drift-checked, journaled and undo-able.
 - **Insight views** — read-only `activity`, `flags`, `users` and `user-flags` (real or simulated identity) to answer "what is live right now?", with secrets masked.
@@ -120,32 +120,13 @@ As an MCP server (e.g. in Claude Code) — see `.mcp.json`:
     "command": "uv", "args": ["run", "python", "-m", "flagpromote.server"] } } }
 ```
 
-**MCP tools** (all return compact JSON, each with read-only/destructive annotations): the pipeline — `health`, `diff`, `plan`, `plan_status` (summary; `include_journal=true` for the full journal), `apply`, `verify`, `ledger` (newest first, default `limit=20`), `withdraw` (cancel your own pending plan), `undo` (proposes a restore plan and returns its diff; needs its own approval); lifecycle — `tags`, `create_tag`, `update_tag`, `delete_tag`, `tag_flag`, `untag_flag`, `create_flag`, `update_flag`, `delete_flag` (governed), `recreate_flags`, `set_flag`; insight — `activity`, `list_flags`, `user_flags`, `list_users`. `plan(prune=true)` needs `confirm_prune=<token>`: the first call is refused and reports the token plus the removals to show a human. `plan` also accepts `not_before` (ISO-8601) to schedule the apply; it still needs human approval and fires via the `fp run-due`/`fp scheduler` CLI (there is deliberately no agent trigger). There is deliberately no approve or reject tool.
+**MCP tools** (compact JSON, each annotated read-only or destructive):
 
-**CLI exit codes** (Terraform convention): **0** no changes, **2** changes found, **1** error. `reject` is a reviewer action (reason required); the requester/an editor must use `withdraw`.
-
-### Scheduled apply (time-based go-live)
-
-A plan can carry `--not-before <ISO-8601>` (the MCP `plan` tool takes a `not_before` string). The plan is still **approved up front by a human**; only the *write* is deferred. A manual `fp apply` before the scheduled time is refused, and the plan fires automatically once due:
-
-- `fp run-due --as <actor>` — idempotent one-shot: applies every approved plan whose `not_before` has passed, then exits. Drive it from **cron/launchd** for a schedule that survives logout and reboot.
-- `fp scheduler --as <actor> --interval <sec>` — a foreground polling loop over the same worker (convenient for a live demo; `--once` runs a single pass).
-
-Because `apply` re-hashes **both** source and target at fire time, a plan that was approved earlier but whose source/target **drifted** before the scheduled moment is **VOIDED, not shipped** — the property that makes "approve now, apply later" safe. Scheduling adds no agent trigger: an agent may *propose* a scheduled plan, but a human must still approve it before it can fire. Region-specific config (e.g. an India vs US banner) is modelled with Flagsmith **segments**/overrides, which Flag Promote already diffs and promotes; `--not-before` layers the per-region go-live time on top.
-
-## Tests
-
-250+ acceptance + unit tests (last full run: 253 passed, 3 skipped), run from a clean database against a **real local Flagsmith**, not mocks. Every governance rule above has at least one test that tries to break it: self-approval, editor approval, drift on either side, kill-switch and running-experiment refusals, crash resume, stuck locks, secret masking.
-
-```bash
-uv run pytest -q
-```
-
-Live tests auto-skip if Flagsmith isn't reachable or no API token is set, so the pure-logic suite still runs anywhere.
-
-## Security posture
-
-Credentials live only in a git-ignored `.env` (see `.env.example` for the shape). Secret-looking flag values are masked in all output. Flag names and values are treated as inert data, never as instructions (prompt-injection safety). The agent surface can never approve its own changes.
+- Pipeline: `health`, `diff`, `plan`, `plan_status`, `apply`, `verify`, `undo`, `withdraw`, `ledger`
+- Flags: `create_flag`, `update_flag`, `delete_flag` (governed), `recreate_flags`, `set_flag`
+- Tags: `tags`, `create_tag`, `update_tag`, `delete_tag`, `tag_flag`, `untag_flag`
+- Insight: `activity`, `list_flags`, `user_flags`, `list_users`
+- Deliberately absent: `approve`, `reject`, and any trigger for scheduled plans. `plan(not_before=…)` schedules; a human approves on the CLI and `fp run-due` fires it.
 
 ## Known limitations
 

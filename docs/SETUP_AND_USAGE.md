@@ -283,6 +283,8 @@ schedules an apply that still needs human approval and fires only via `fp run-du
 uv run pytest -q
 ```
 
-Tests run from a clean database against a **real local Flagsmith** (not mocks). Live tests
-auto-skip if Flagsmith is unreachable or no API token is set, so the pure-logic suite still
-runs anywhere.
+250+ acceptance + unit tests (last full run: 253 passed, 3 skipped), run from a clean database
+against a **real local Flagsmith**, not mocks. Every governance rule has at least one test that
+tries to break it: self-approval, editor approval, drift on either side, kill-switch and
+running-experiment refusals, crash resume, stuck locks, secret masking. Live tests auto-skip if
+Flagsmith is unreachable or no API token is set, so the pure-logic suite still runs anywhere.
